@@ -1,0 +1,704 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Data model: users/{uid} stores identity and applicant-editable profile fields.
+    // admins/{uid} is a console-managed access list; it is never writable by clients.
+    // programs/{id} stores programme cost, payment configuration, a soft-review threshold,
+    // and five weighted criteria.
+    // applications/{id} stores the admission case; participant/{section} stores learner
+    // submissions, and timeline/{eventId} stores append-only case activity.
+    // payments/{id}, financialAidRequests/{id} and supportTickets/{id} are applicant-owned
+    // operational records. Ticket replies are append-only under supportTickets/{id}/replies.
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function verified() {
+      return signedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return verified()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.enabled == true;
+    }
+
+    function applicationPath(applicationId) {
+      return /databases/$(database)/documents/applications/$(applicationId);
+    }
+
+    function hasApplication(applicationId) {
+      return exists(applicationPath(applicationId));
+    }
+
+    function applicationData(applicationId) {
+      return get(applicationPath(applicationId)).data;
+    }
+
+    function invitationPath(invitationId) {
+      return /databases/$(database)/documents/invitations/$(invitationId);
+    }
+
+    function invitedAccountClaimed(invitationId, uid, email) {
+      let invitation = getAfter(invitationPath(invitationId)).data;
+      let claimedApplicationPath = applicationPath(invitation.applicationId);
+      return existsAfter(invitationPath(invitationId))
+        && invitation.status == 'claimed'
+        && invitation.claimedUid == uid
+        && invitation.targetEmail == email
+        && invitation.expiresAt > request.time
+        && existsAfter(claimedApplicationPath)
+        && getAfter(claimedApplicationPath).data.applicantUid == uid
+        && getAfter(claimedApplicationPath).data.invitationId == invitationId
+        && getAfter(claimedApplicationPath).data.invitationStatus == 'claimed';
+    }
+
+    function hasParticipantAccess(uid) {
+      let profilePath = /databases/$(database)/documents/users/$(uid);
+      let profile = get(profilePath).data;
+      let invitationPathForUser = invitationPath(profile.invitationId);
+      return verified()
+        && request.auth.uid == uid
+        && exists(profilePath)
+        && profile.portalAccess == true
+        && profile.invitationId is string
+        && exists(invitationPathForUser)
+        && get(invitationPathForUser).data.status == 'claimed'
+        && get(invitationPathForUser).data.claimedUid == uid;
+    }
+
+    function ownsApplication(applicationId) {
+      return hasParticipantAccess(request.auth.uid)
+        && hasApplication(applicationId)
+        && applicationData(applicationId).applicantUid == request.auth.uid;
+    }
+
+    function canAccessApplication(applicationId) {
+      return isAdmin() || ownsApplication(applicationId);
+    }
+
+    function applicationAtStage(applicationId, stages) {
+      return ownsApplication(applicationId)
+        && applicationData(applicationId).workflowStage in stages;
+    }
+
+    function validUserProfile(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'email', 'fullName', 'photoURL', 'profileSummary',
+          'themePreference', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'fullName', 'photoURL', 'profileSummary',
+          'themePreference', 'createdAt', 'updatedAt', 'invitationId', 'portalAccess'
+        ])
+        && data.uid == uid
+        && data.email is string
+        && data.email == request.auth.token.email
+        && data.fullName is string
+        && data.fullName.size() <= 120
+        && data.photoURL is string
+        && data.photoURL.size() <= 2048
+        && data.profileSummary is string
+        && data.profileSummary.size() <= 500
+        && data.themePreference in ['light', 'dark']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('invitationId' in data)
+          || (data.invitationId is string
+            && data.invitationId.matches('^[A-Za-z0-9_-]{32,64}$')))
+        && (!('portalAccess' in data) || data.portalAccess is bool);
+    }
+
+    function validCriterion(item) {
+      return item is map
+        && item.keys().hasAll(['id', 'label', 'weight'])
+        && item.keys().hasOnly(['id', 'label', 'weight'])
+        && item.id is string
+        && item.id.size() > 0
+        && item.id.size() <= 40
+        && item.label is string
+        && item.label.size() > 0
+        && item.label.size() <= 100
+        && item.weight is number
+        && item.weight >= 0
+        && item.weight <= 100;
+    }
+
+    function validCriteria(criteria) {
+      return criteria is list
+        && criteria.size() == 5
+        && validCriterion(criteria[0])
+        && validCriterion(criteria[1])
+        && validCriterion(criteria[2])
+        && validCriterion(criteria[3])
+        && validCriterion(criteria[4])
+        && criteria[0].weight + criteria[1].weight + criteria[2].weight
+          + criteria[3].weight + criteria[4].weight == 100;
+    }
+
+    function validProgram(data) {
+      return data.keys().hasAll([
+          'name', 'faculty', 'programCost', 'registrationFee', 'monthlyInstallment',
+          'monthlyDueDay', 'softReviewThreshold', 'acceptingApplications', 'financialProofRequired',
+          'retakeAllowed', 'paymentMethodLabel', 'paymentInstructions',
+          'criteria', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'faculty', 'programCost', 'registrationFee', 'monthlyInstallment',
+          'monthlyDueDay', 'softReviewThreshold', 'acceptingApplications', 'financialProofRequired',
+          'retakeAllowed', 'paymentMethodLabel', 'paymentInstructions',
+          'criteria', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.name is string
+        && data.name.size() > 0
+        && data.name.size() <= 160
+        && data.faculty is string
+        && data.faculty.size() > 0
+        && data.faculty.size() <= 120
+        && data.programCost is number
+        && data.programCost >= 0
+        && data.registrationFee is number
+        && data.registrationFee >= 0
+        && data.monthlyInstallment is number
+        && data.monthlyInstallment >= 0
+        && data.monthlyDueDay is int
+        && data.monthlyDueDay >= 1
+        && data.monthlyDueDay <= 28
+        && data.softReviewThreshold is number
+        && data.softReviewThreshold >= 0
+        && data.softReviewThreshold <= 100
+        && data.acceptingApplications is bool
+        && data.financialProofRequired is bool
+        && data.retakeAllowed is bool
+        && data.paymentMethodLabel is string
+        && data.paymentMethodLabel.size() <= 100
+        && data.paymentInstructions is string
+        && data.paymentInstructions.size() <= 1000
+        && validCriteria(data.criteria)
+        && data.createdBy is string
+        && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function validApplication(data) {
+      return data.keys().hasAll([
+          'applicantUid', 'applicantName', 'applicantEmail', 'studentId',
+          'programId', 'programName', 'status', 'workflowStage',
+          'screeningScores', 'screeningScore', 'source', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'applicantUid', 'applicantName', 'applicantEmail', 'studentId',
+          'programId', 'programName', 'faculty', 'status', 'workflowStage',
+          'screeningScores', 'screeningScore', 'source', 'reference',
+          'financialProofRequired', 'claimedAt', 'invitationId', 'invitationStatus',
+          'sourceFields', 'createdAt', 'updatedAt'
+        ])
+        && (data.applicantUid == null || data.applicantUid is string)
+        && data.applicantName is string
+        && data.applicantName.size() > 0
+        && data.applicantName.size() <= 120
+        && data.applicantEmail is string
+        && data.applicantEmail.size() <= 254
+        && data.studentId is string
+        && data.studentId.size() <= 50
+        && data.programId is string
+        && data.programId.size() <= 128
+        && data.programName is string
+        && data.programName.size() > 0
+        && data.programName.size() <= 160
+        && (!('faculty' in data) || (data.faculty is string && data.faculty.size() <= 120))
+        && data.status is string
+        && data.status.size() > 0
+        && data.status.size() <= 100
+        && data.workflowStage in [
+          'screening', 'affordability', 'assessment', 'review', 'offer', 'enrolled'
+        ]
+        && data.screeningScores is map
+        && data.screeningScores.size() <= 5
+        && data.screeningScore is number
+        && data.screeningScore >= 0
+        && data.screeningScore <= 100
+        && data.source is string
+        && data.source.size() <= 80
+        && (!('reference' in data) || (data.reference is string && data.reference.size() <= 80))
+        && (!('financialProofRequired' in data) || data.financialProofRequired is bool)
+        && (!('claimedAt' in data) || data.claimedAt is timestamp)
+        && (!('invitationId' in data)
+          || (data.invitationId is string
+            && data.invitationId.matches('^[A-Za-z0-9_-]{32,64}$')))
+        && (!('invitationStatus' in data)
+          || data.invitationStatus in ['pending', 'sending', 'sent', 'claimed', 'revoked'])
+        && (!('sourceFields' in data)
+          || (data.sourceFields is map && data.sourceFields.size() <= 50))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function validInvitation(data) {
+      return data.keys().hasAll([
+          'applicationId', 'targetEmail', 'applicantName', 'status',
+          'expiresAt', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'applicationId', 'targetEmail', 'applicantName', 'status',
+          'expiresAt', 'createdBy', 'createdAt', 'updatedAt',
+          'sentAt', 'claimedUid', 'claimedAt'
+        ])
+        && data.applicationId is string
+        && data.applicationId.size() > 0
+        && data.applicationId.size() <= 128
+        && data.targetEmail is string
+        && data.targetEmail.size() <= 254
+        && data.targetEmail.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.applicantName is string
+        && data.applicantName.size() <= 120
+        && data.status in ['pending', 'sending', 'sent', 'claimed', 'revoked']
+        && data.expiresAt is timestamp
+        && data.createdBy is string
+        && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('sentAt' in data) || data.sentAt is timestamp)
+        && (!('claimedUid' in data) || (data.claimedUid is string && data.claimedUid.size() <= 128))
+        && (!('claimedAt' in data) || data.claimedAt is timestamp);
+    }
+
+    function validNewInvitation(invitationId, data) {
+      let linkedApplicationPath = applicationPath(data.applicationId);
+      let linkedApplication = getAfter(linkedApplicationPath).data;
+      return invitationId.matches('^[A-Za-z0-9_-]{32,64}$')
+        && isAdmin()
+        && validInvitation(data)
+        && data.createdBy == request.auth.uid
+        && data.status == 'pending'
+        && data.expiresAt > request.time
+        && existsAfter(linkedApplicationPath)
+        && linkedApplication.applicantUid == null
+        && linkedApplication.applicantEmail == data.targetEmail
+        && linkedApplication.workflowStage == 'screening'
+        && linkedApplication.invitationId == invitationId
+        && linkedApplication.screeningScores.size() == 5;
+    }
+
+    function validAffordability(data) {
+      return data.keys().hasAll([
+          'affordability', 'responsibleParty', 'preferredMethod',
+          'monthlyCapacity', 'notes', 'status', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'affordability', 'responsibleParty', 'preferredMethod',
+          'monthlyCapacity', 'notes', 'status', 'proofPath', 'proofFileName', 'updatedAt'
+        ])
+        && data.affordability in ['yes', 'partially', 'need-support']
+        && data.responsibleParty is string
+        && data.responsibleParty.size() > 0
+        && data.responsibleParty.size() <= 120
+        && data.preferredMethod in ['monthly', 'upfront', 'sponsor', 'financial-aid']
+        && data.monthlyCapacity is number
+        && data.monthlyCapacity >= 0
+        && data.notes is string
+        && data.notes.size() <= 700
+        && data.status == 'submitted'
+        && (!('proofPath' in data) || (data.proofPath is string && data.proofPath.size() <= 500))
+        && (!('proofFileName' in data) || (data.proofFileName is string && data.proofFileName.size() <= 255))
+        && data.updatedAt is timestamp;
+    }
+
+    function validAssessment(data) {
+      return data.keys().hasAll(['status', 'updatedAt'])
+        && data.keys().hasOnly([
+          'mode', 'date', 'time', 'venue', 'status', 'requestedAt',
+          'gradeAggregate', 'result', 'updatedBy', 'updatedAt', 'completedAt',
+          'retakeRequested', 'retakeRequestedAt'
+        ])
+        && data.status in ['requested', 'scheduled', 'completed', 'retake-available']
+        && (!('mode' in data) || data.mode in ['in-person', 'online'])
+        && (!('date' in data) || (data.date is string && data.date.size() <= 30))
+        && (!('time' in data) || (data.time is string && data.time.size() <= 20))
+        && (!('venue' in data) || (data.venue is string && data.venue.size() <= 200))
+        && (!('gradeAggregate' in data) || (data.gradeAggregate is string && data.gradeAggregate.size() <= 50))
+        && (!('result' in data) || data.result in ['pass', 'fail'])
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128))
+        && (!('requestedAt' in data) || data.requestedAt is timestamp)
+        && (!('completedAt' in data) || data.completedAt is timestamp)
+        && (!('retakeRequested' in data) || data.retakeRequested is bool)
+        && (!('retakeRequestedAt' in data) || data.retakeRequestedAt is timestamp)
+        && data.updatedAt is timestamp;
+    }
+
+    function validOffer(data) {
+      return data.keys().hasAll([
+          'totalProgramCost', 'registrationFee', 'monthlyInstallment',
+          'validUntil', 'terms', 'status', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'totalProgramCost', 'registrationFee', 'monthlyInstallment',
+          'validUntil', 'terms', 'status', 'accepted', 'termsAccepted',
+          'acceptedAt', 'presentedAt', 'updatedAt'
+        ])
+        && data.totalProgramCost is number
+        && data.totalProgramCost >= 0
+        && data.registrationFee is number
+        && data.registrationFee >= 0
+        && data.monthlyInstallment is number
+        && data.monthlyInstallment >= 0
+        && data.validUntil is string
+        && data.validUntil.size() <= 30
+        && data.terms is string
+        && data.terms.size() >= 30
+        && data.terms.size() <= 4000
+        && data.status in ['draft', 'presented']
+        && (!('accepted' in data) || data.accepted is bool)
+        && (!('termsAccepted' in data) || data.termsAccepted is bool)
+        && (!('acceptedAt' in data) || data.acceptedAt is timestamp)
+        && (!('presentedAt' in data) || data.presentedAt is timestamp)
+        && data.updatedAt is timestamp;
+    }
+
+    function validPayment(data) {
+      return data.keys().hasAll([
+          'applicantUid', 'applicationId', 'applicantEmail', 'amount',
+          'method', 'reference', 'description', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'applicantUid', 'applicationId', 'applicantEmail', 'amount',
+          'method', 'reference', 'description', 'status', 'createdAt',
+          'proofPath', 'proofFileName', 'reviewedAt', 'updatedAt'
+        ])
+        && data.applicantUid is string
+        && data.applicationId is string
+        && data.applicantEmail is string
+        && data.amount is number
+        && data.amount > 0
+        && data.amount <= 10000000
+        && data.method in ['bank-transfer', 'in-person', 'sponsor', 'other']
+        && data.reference is string
+        && data.reference.size() > 0
+        && data.reference.size() <= 100
+        && data.description is string
+        && data.description.size() <= 120
+        && data.status in ['submitted', 'verified', 'rejected']
+        && data.createdAt is timestamp
+        && (!('proofPath' in data) || (data.proofPath is string && data.proofPath.size() <= 500))
+        && (!('proofFileName' in data) || (data.proofFileName is string && data.proofFileName.size() <= 255))
+        && (!('reviewedAt' in data) || data.reviewedAt is timestamp)
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function validTicket(data) {
+      return data.keys().hasAll([
+          'applicantUid', 'applicantEmail', 'applicantName',
+          'subject', 'message', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'applicantUid', 'applicantEmail', 'applicantName', 'subject',
+          'message', 'status', 'createdAt', 'updatedAt', 'closedAt'
+        ])
+        && data.applicantUid is string
+        && data.applicantEmail is string
+        && data.applicantName is string
+        && data.subject is string
+        && data.subject.size() > 0
+        && data.subject.size() <= 120
+        && data.message is string
+        && data.message.size() >= 10
+        && data.message.size() <= 2000
+        && data.status in ['open', 'in-progress', 'closed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('closedAt' in data) || data.closedAt is timestamp);
+    }
+
+    function validAidRequest(data) {
+      return data.keys().hasAll([
+          'applicantUid', 'applicationId', 'applicantEmail',
+          'requestedAmount', 'reason', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'applicantUid', 'applicationId', 'applicantEmail',
+          'requestedAmount', 'reason', 'status', 'createdAt', 'reviewedAt'
+        ])
+        && data.applicantUid is string
+        && data.applicationId is string
+        && data.applicantEmail is string
+        && data.requestedAmount is number
+        && data.requestedAmount > 0
+        && data.requestedAmount <= 10000000
+        && data.reason is string
+        && data.reason.size() >= 20
+        && data.reason.size() <= 1200
+        && data.status in ['pending', 'approved', 'declined']
+        && data.createdAt is timestamp
+        && (!('reviewedAt' in data) || data.reviewedAt is timestamp);
+    }
+
+    function validTimelineEvent(data) {
+      return data.keys().hasAll(['actorUid', 'actorName', 'action', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['actorUid', 'actorName', 'action', 'summary', 'createdAt'])
+        && data.actorUid == request.auth.uid
+        && data.actorName is string
+        && data.actorName.size() <= 120
+        && data.action is string
+        && data.action.size() > 0
+        && data.action.size() <= 80
+        && data.summary is string
+        && data.summary.size() > 0
+        && data.summary.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    function canReadTicket(ticketId) {
+      return isAdmin()
+        || (hasParticipantAccess(request.auth.uid)
+          && exists(/databases/$(database)/documents/supportTickets/$(ticketId))
+          && get(/databases/$(database)/documents/supportTickets/$(ticketId)).data.applicantUid == request.auth.uid);
+    }
+
+    match /admins/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /users/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if verified()
+        && request.auth.uid == uid
+        && validUserProfile(request.resource.data, uid)
+        && (isAdmin()
+          || (('invitationId' in request.resource.data)
+            && request.resource.data.portalAccess == true
+            && invitedAccountClaimed(
+              request.resource.data.invitationId,
+              uid,
+              request.resource.data.email
+            )));
+      allow update: if verified()
+        && request.auth.uid == uid
+        && validUserProfile(request.resource.data, uid)
+        && (request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'photoURL', 'profileSummary', 'themePreference', 'updatedAt'
+          ])
+          || (resource.data.portalAccess != true
+            && request.resource.data.portalAccess == true
+            && ('invitationId' in request.resource.data)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'portalAccess', 'invitationId', 'updatedAt'
+            ])
+            && invitedAccountClaimed(
+              request.resource.data.invitationId,
+              uid,
+              request.resource.data.email
+            )))
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.uid == resource.data.uid;
+      allow delete: if false;
+    }
+
+    match /programs/{programId} {
+      allow read: if verified();
+      allow create: if isAdmin()
+        && validProgram(request.resource.data)
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isAdmin()
+        && validProgram(request.resource.data)
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false;
+    }
+
+    match /applications/{applicationId} {
+      allow get, list: if isAdmin()
+        || (verified()
+          && hasParticipantAccess(request.auth.uid)
+          && resource.data.applicantUid == request.auth.uid);
+      allow create: if isAdmin() && validApplication(request.resource.data);
+      allow update: if (isAdmin()
+          && validApplication(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt)
+        || (verified()
+          && resource.data.applicantUid == null
+          && resource.data.applicantEmail == request.auth.token.email
+          && ('invitationId' in resource.data)
+          && request.resource.data.applicantUid == request.auth.uid
+          && request.resource.data.invitationStatus == 'claimed'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'applicantUid', 'invitationStatus', 'claimedAt', 'updatedAt'
+          ])
+          && validApplication(request.resource.data)
+          && invitedAccountClaimed(resource.data.invitationId, request.auth.uid, request.auth.token.email));
+      allow delete: if false;
+
+      match /participant/{section} {
+        allow read: if canAccessApplication(applicationId);
+        allow create, update: if isAdmin()
+          && ((section == 'affordability' && validAffordability(request.resource.data))
+            || (section == 'assessment' && validAssessment(request.resource.data))
+            || (section == 'offer' && validOffer(request.resource.data)));
+        allow create, update: if ownsApplication(applicationId)
+          && ((section == 'affordability'
+              && applicationAtStage(applicationId, ['affordability'])
+              && validAffordability(request.resource.data))
+            || (section == 'offer'
+              && applicationAtStage(applicationId, ['offer'])
+              && validOffer(request.resource.data)
+              && resource.data.status == 'presented'
+              && resource.data.accepted != true
+              && request.resource.data.accepted == true
+              && request.resource.data.termsAccepted == true
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'accepted', 'termsAccepted', 'acceptedAt', 'updatedAt'
+              ])));
+        allow create: if section == 'assessment'
+          && ownsApplication(applicationId)
+          && applicationAtStage(applicationId, ['assessment'])
+          && validAssessment(request.resource.data)
+          && request.resource.data.status == 'requested'
+          && !('retakeRequested' in request.resource.data);
+        allow update: if section == 'assessment'
+          && ownsApplication(applicationId)
+          && applicationAtStage(applicationId, ['assessment'])
+          && validAssessment(request.resource.data)
+          && ((resource.data.status == 'requested'
+              && request.resource.data.status == 'requested'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'mode', 'date', 'time', 'venue', 'updatedAt'
+              ]))
+            || (resource.data.status == 'retake-available'
+              && request.resource.data.status == 'retake-available'
+              && resource.data.retakeRequested != true
+              && request.resource.data.retakeRequested == true
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'retakeRequested', 'retakeRequestedAt'
+              ])));
+        allow delete: if false;
+      }
+
+      match /timeline/{eventId} {
+        allow read: if canAccessApplication(applicationId);
+        allow create: if canAccessApplication(applicationId) && validTimelineEvent(request.resource.data);
+        allow update, delete: if false;
+      }
+    }
+
+    match /invitations/{invitationId} {
+      allow get: if isAdmin()
+        || (resource.data.status in ['pending', 'sent']
+          && resource.data.expiresAt > request.time);
+      allow list: if isAdmin();
+      allow create: if validNewInvitation(invitationId, request.resource.data);
+      allow update: if (isAdmin()
+          && validInvitation(request.resource.data)
+          && request.resource.data.applicationId == resource.data.applicationId
+          && request.resource.data.targetEmail == resource.data.targetEmail
+          && request.resource.data.applicantName == resource.data.applicantName
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.expiresAt == resource.data.expiresAt
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'sentAt', 'updatedAt'
+          ])
+          && ((resource.data.status == 'pending'
+              && request.resource.data.status == 'sending')
+            || (resource.data.status == 'sending'
+              && request.resource.data.status in ['pending', 'sent'])
+            || (resource.data.status in ['pending', 'sent']
+              && request.resource.data.status == 'revoked')))
+        || (verified()
+          && resource.data.status in ['pending', 'sent']
+          && resource.data.expiresAt > request.time
+          && resource.data.targetEmail == request.auth.token.email
+          && request.resource.data.status == 'claimed'
+          && request.resource.data.claimedUid == request.auth.uid
+          && request.resource.data.claimedAt is timestamp
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'claimedUid', 'claimedAt', 'updatedAt'
+          ])
+          && validInvitation(request.resource.data)
+          && invitedAccountClaimed(invitationId, request.auth.uid, request.auth.token.email));
+      allow delete: if false;
+    }
+
+    match /payments/{paymentId} {
+      allow get, list: if isAdmin()
+        || (hasParticipantAccess(request.auth.uid)
+          && resource.data.applicantUid == request.auth.uid);
+      allow create: if verified()
+        && validPayment(request.resource.data)
+        && request.resource.data.applicantUid == request.auth.uid
+        && request.resource.data.applicantEmail == request.auth.token.email
+        && request.resource.data.status == 'submitted'
+        && applicationAtStage(request.resource.data.applicationId, ['offer', 'enrolled']);
+      allow update: if isAdmin()
+        && validPayment(request.resource.data)
+        && request.resource.data.applicantUid == resource.data.applicantUid
+        && request.resource.data.applicationId == resource.data.applicationId
+        && request.resource.data.amount == resource.data.amount
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false;
+    }
+
+    match /supportTickets/{ticketId} {
+      allow get, list: if isAdmin()
+        || (hasParticipantAccess(request.auth.uid)
+          && resource.data.applicantUid == request.auth.uid);
+      allow create: if verified()
+        && hasParticipantAccess(request.auth.uid)
+        && validTicket(request.resource.data)
+        && request.resource.data.applicantUid == request.auth.uid
+        && request.resource.data.applicantEmail == request.auth.token.email
+        && request.resource.data.status == 'open';
+      allow update: if isAdmin()
+        && validTicket(request.resource.data)
+        && request.resource.data.applicantUid == resource.data.applicantUid
+        && request.resource.data.applicantEmail == resource.data.applicantEmail
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false;
+
+      match /replies/{replyId} {
+        allow read: if canReadTicket(ticketId);
+        allow create: if canReadTicket(ticketId)
+          && request.resource.data.keys().hasAll(['authorUid', 'authorName', 'message', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['authorUid', 'authorName', 'message', 'createdAt'])
+          && request.resource.data.authorUid == request.auth.uid
+          && request.resource.data.authorName is string
+          && request.resource.data.authorName.size() <= 120
+          && request.resource.data.message is string
+          && request.resource.data.message.size() > 0
+          && request.resource.data.message.size() <= 1200
+          && request.resource.data.createdAt is timestamp;
+        allow update, delete: if false;
+      }
+    }
+
+    match /financialAidRequests/{requestId} {
+      allow get, list: if isAdmin()
+        || (hasParticipantAccess(request.auth.uid)
+          && resource.data.applicantUid == request.auth.uid);
+      allow create: if verified()
+        && validAidRequest(request.resource.data)
+        && request.resource.data.applicantUid == request.auth.uid
+        && request.resource.data.applicantEmail == request.auth.token.email
+        && request.resource.data.status == 'pending'
+        && applicationAtStage(request.resource.data.applicationId, [
+          'affordability', 'assessment', 'review', 'offer', 'enrolled'
+        ]);
+      allow update: if isAdmin()
+        && validAidRequest(request.resource.data)
+        && request.resource.data.applicantUid == resource.data.applicantUid
+        && request.resource.data.applicationId == resource.data.applicationId
+        && request.resource.data.requestedAmount == resource.data.requestedAmount
+        && request.resource.data.reason == resource.data.reason
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

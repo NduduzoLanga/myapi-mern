@@ -1,0 +1,75 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function ownsPortalAccount(uid) {
+      let profilePath = /databases/(default)/documents/users/$(uid);
+      let profile = firestore.get(profilePath).data;
+      let invitationPath = /databases/(default)/documents/invitations/$(profile.invitationId);
+      return signedIn()
+        && request.auth.uid == uid
+        && request.auth.token.email_verified == true
+        && firestore.exists(profilePath)
+        && profile.portalAccess == true
+        && profile.invitationId is string
+        && firestore.exists(invitationPath)
+        && firestore.get(invitationPath).data.status == 'claimed'
+        && firestore.get(invitationPath).data.claimedUid == uid;
+    }
+
+    function isAdmin() {
+      let adminPath = /databases/(default)/documents/admins/$(request.auth.uid);
+      return signedIn()
+        && request.auth.token.email_verified == true
+        && firestore.exists(adminPath)
+        && firestore.get(adminPath).data.enabled == true;
+    }
+
+    function ownsApplication(applicationId, uid) {
+      let appPath = /databases/(default)/documents/applications/$(applicationId);
+      return signedIn()
+        && request.auth.uid == uid
+        && ownsPortalAccount(uid)
+        && firestore.exists(appPath)
+        && firestore.get(appPath).data.applicantUid == uid;
+    }
+
+    function validImageUpload(fileName) {
+      return request.resource != null
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)')
+        && fileName.size() <= 180
+        && fileName.matches('^[A-Za-z0-9._-]+$');
+    }
+
+    function validProofUpload(fileName) {
+      return request.resource != null
+        && request.resource.size <= 10 * 1024 * 1024
+        && request.resource.contentType.matches('(application/pdf|image/(jpeg|png))')
+        && fileName.size() <= 180
+        && fileName.matches('^[A-Za-z0-9._-]+$');
+    }
+
+    match /profile-photos/{uid}/{fileName} {
+      allow read: if ownsPortalAccount(uid) || isAdmin();
+      allow create, update: if signedIn()
+        && (ownsPortalAccount(uid) || isAdmin())
+        && validImageUpload(fileName);
+      allow delete: if ownsPortalAccount(uid) || isAdmin();
+    }
+
+    match /application-files/{applicationId}/{uid}/{fileName} {
+      allow read: if isAdmin() || ownsApplication(applicationId, uid);
+      allow create, update: if (isAdmin() || ownsApplication(applicationId, uid))
+        && validProofUpload(fileName);
+      allow delete: if isAdmin() || ownsApplication(applicationId, uid);
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
