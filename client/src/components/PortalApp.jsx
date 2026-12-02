@@ -90,6 +90,8 @@ const ADMIN_TABS = [
   { id: "payments", label: "Payments", icon: CreditCard },
   { id: "aid", label: "Financial aid", icon: HandCoins },
   { id: "support", label: "Support queue", icon: TicketCheck },
+  { id: "profile", label: "Profile", icon: UserRound },
+  { id: "profile", label: "Profile", icon: UserRound },
 ];
 
 const STAGE_ORDER = ["screening", "affordability", "assessment", "review", "offer", "enrolled"];
