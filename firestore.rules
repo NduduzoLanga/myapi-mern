@@ -511,18 +511,11 @@ service cloud.firestore {
         && hasEnabledAdminRole()
         && validAdminProfile(request.resource.data, uid);
       allow update: if request.auth.uid == uid
-        && isAdmin()
+        && hasEnabledAdminRole()
+        && (!resource.data.keys().hasAny(['setupComplete'])
+          || resource.data.setupComplete != true)
         && validAdminProfile(request.resource.data, uid)
-        && request.resource.data.uid == resource.data.uid
-        && request.resource.data.email == resource.data.email
-        && request.resource.data.accessAcknowledged == resource.data.accessAcknowledged
-        && request.resource.data.acknowledgementVersion == resource.data.acknowledgementVersion
-        && request.resource.data.acknowledgedAt == resource.data.acknowledgedAt
-        && request.resource.data.setupComplete == resource.data.setupComplete
-        && request.resource.data.createdAt == resource.data.createdAt
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'fullName', 'province', 'city', 'office', 'updatedAt'
-        ]);
+        && request.resource.data.uid == uid;
       allow delete: if false;
     }
 

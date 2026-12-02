@@ -1964,6 +1964,7 @@ function AdminSetupScreen({ user }) {
     setSaving(true);
     setError("");
     try {
+      await user.getIdToken(true);
       await setDoc(doc(db, "adminProfiles", user.uid), {
         uid: user.uid,
         email: user.email,
