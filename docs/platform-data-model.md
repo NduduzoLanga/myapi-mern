@@ -8,7 +8,8 @@ uses the modular Firebase Web SDK.
 
 | Path | Purpose | Client access |
 | --- | --- | --- |
-| `admins/{uid}` | Staff access allowlist. `enabled: true` grants staff access. | A user may read their own access record; clients cannot write records. Seed staff through Firebase Console or a trusted server. |
+| `admins/{uid}` | Staff access allowlist. `enabled: true` assigns the staff role. | A user may read their own access record; clients cannot write records. Seed staff through Firebase Console or a trusted server. |
+| `adminProfiles/{uid}` | Verified staff member's name, work location and versioned access acknowledgement. | An enabled administrator may create and update only their own profile; admin data remains inaccessible until setup is complete. Other fully set-up administrators may read staff profiles. |
 | `invitations/{invitationId}` | Random, one-time password-setup capability with recipient, linked application, expiry and delivery/claim state. | Staff create and manage invitations after a completed pre-review. An unexpired pending link can read its own invitation and can be claimed only by its matching verified email. |
 | `users/{uid}` | Verified account identity, portal-access marker, editable profile summary, picture URL and theme preference. | New participant profiles and legacy profiles gain portal access only in a valid invitation claim. The owner may then update only summary, picture, theme and update timestamp. Staff can read profiles. |
 | `programs/{programId}` | Programme costs, payment instructions, application availability, proof/retake policy, exactly five weighted pre-review criteria and a 0–100 soft-review threshold. | Verified accounts may read; staff create and update. Programmes start closed. |
@@ -24,7 +25,10 @@ Unknown paths are denied by default. Records are not client-deletable. The
 rules validate required fields and types on creates and updates, restrict
 applicant writes to their own records, keep staff membership out of
 user-controlled profiles, and require an emailed, unexpired, one-time invitation
-and verified matching email before participant access is granted. Previously
+and verified matching email before participant access is granted. Staff access
+is seeded separately in `admins/{uid}`; a verified administrator must complete
+their own `adminProfiles/{uid}` setup and acknowledge the portal's access and
+data-handling requirements before staff workspace data loads. Previously
 self-registered profiles do not retain participant access without that claim.
 
 ## Workflow values

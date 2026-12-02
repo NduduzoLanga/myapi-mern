@@ -95,6 +95,7 @@ const ADMIN_TABS = [
 const STAGE_ORDER = ["screening", "affordability", "assessment", "review", "offer", "enrolled"];
 const ADMISSIONS_API_URL = "https://azania-paragon.vercel.app/api/admissions";
 const DRIVE_FILE_LIMIT = 3 * 1024 * 1024;
+const ADMIN_ACKNOWLEDGEMENT_VERSION = "azania-admin-access-v1";
 
 const uploadApplicationFile = async (applicationId, category, file) => {
   if (file.size > DRIVE_FILE_LIMIT) throw new Error("Files must be 3 MB or smaller.");
@@ -133,6 +134,7 @@ function PortalApp() {
   const [authLoading, setAuthLoading] = useState(true);
   const [authGeneration, setAuthGeneration] = useState(0);
   const [profile, setProfile] = useState(null);
+  const [adminProfile, setAdminProfile] = useState(null);
   const [accessResolved, setAccessResolved] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [applications, setApplications] = useState([]);
@@ -147,7 +149,8 @@ function PortalApp() {
   const [authError, setAuthError] = useState("");
   const [notice, setNotice] = useState(null);
   const [dataError, setDataError] = useState("");
-  const hasPortalAccess = isAdmin || profile?.portalAccess === true;
+  const hasPortalAccess = (isAdmin && adminProfile?.setupComplete === true)
+    || profile?.portalAccess === true;
 
   const notify = (message, kind = "success") => {
     setNotice({ message, kind });
@@ -169,6 +172,7 @@ function PortalApp() {
     setUser(currentUser);
     setAuthLoading(false);
     setProfile(null);
+    setAdminProfile(null);
     setAccessResolved(false);
     setApplications([]);
     setPrograms([]);
@@ -183,8 +187,9 @@ function PortalApp() {
     if (!user || !user.emailVerified) return undefined;
     let profileLoaded = false;
     let adminLoaded = false;
+    let adminProfileLoaded = false;
     const resolveAccess = () => {
-      if (profileLoaded && adminLoaded) setAccessResolved(true);
+      if (profileLoaded && adminLoaded && adminProfileLoaded) setAccessResolved(true);
     };
     const unsubscribeProfile = onSnapshot(doc(db, "users", user.uid), (snapshot) => {
       setProfile(snapshot.exists() ? { id: snapshot.id, ...snapshot.data() } : null);
@@ -206,9 +211,20 @@ function PortalApp() {
       resolveAccess();
     });
 
+    const unsubscribeAdminProfile = onSnapshot(doc(db, "adminProfiles", user.uid), (snapshot) => {
+      setAdminProfile(snapshot.exists() ? { id: snapshot.id, ...snapshot.data() } : null);
+      adminProfileLoaded = true;
+      resolveAccess();
+    }, (error) => {
+      setDataError(error.message);
+      adminProfileLoaded = true;
+      resolveAccess();
+    });
+
     return () => {
       unsubscribeProfile();
       unsubscribeAdmin();
+      unsubscribeAdminProfile();
     };
   }, [user, authGeneration]);
 
@@ -373,6 +389,9 @@ function PortalApp() {
     );
   }
   if (!accessResolved) return <LoadingScreen label="Checking your admissions access" />;
+  if (isAdmin && adminProfile?.setupComplete !== true) {
+    return <AdminSetupScreen user={user} />;
+  }
   if (!isAdmin && !profile) return <AccessDeniedScreen email={user.email} onSignOut={() => signOut(auth)} />;
 
   const tabs = isAdmin ? ADMIN_TABS : PARTICIPANT_TABS;
@@ -383,7 +402,7 @@ function PortalApp() {
     <div className="portal-shell">
       <aside className="sidebar">
         <div className="portal-brand">
-          <span className="brand-mark"><GraduationCap size={22} /></span>
+          <span className="brand-mark"><img src="/favicon.png" alt="" /></span>
           <span>AZANIA <b>PARAGON</b><small>ADMISSIONS PORTAL</small></span>
         </div>
         <div className="sidebar-label">{isAdmin ? "STAFF WORKSPACE" : "YOUR JOURNEY"}</div>
@@ -1927,6 +1946,134 @@ function useLiveCollection(parentCollection, parentId, childCollection) {
     }, (error) => console.error(error));
   }, [parentCollection, parentId, childCollection, key]);
   return snapshotState.key === key ? snapshotState.items : [];
+}
+
+function AdminSetupScreen({ user }) {
+  const [form, setForm] = useState({
+    fullName: user.displayName || "",
+    province: "",
+    city: "",
+    office: "",
+  });
+  const [acknowledged, setAcknowledged] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const saveSetup = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      await setDoc(doc(db, "adminProfiles", user.uid), {
+        uid: user.uid,
+        email: user.email,
+        fullName: form.fullName.trim(),
+        province: form.province,
+        city: form.city.trim(),
+        office: form.office.trim(),
+        accessAcknowledged: true,
+        acknowledgementVersion: ADMIN_ACKNOWLEDGEMENT_VERSION,
+        acknowledgedAt: serverTimestamp(),
+        setupComplete: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (saveError) {
+      setError(saveError.message || "Your admin profile could not be saved.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <main className="login-shell admin-setup-shell">
+      <section className="admin-setup-card">
+        <span className="login-icon"><ShieldCheck size={23} /></span>
+        <p className="eyebrow">ADMINISTRATOR ACCOUNT SETUP</p>
+        <h1>Complete your staff profile</h1>
+        <p className="admin-setup-intro">
+          Complete this profile before opening the admissions workspace. Your role and account email are managed separately.
+        </p>
+        <form className="admin-setup-form" onSubmit={saveSetup}>
+          <label>
+            Full name
+            <input
+              type="text"
+              maxLength={120}
+              autoComplete="name"
+              value={form.fullName}
+              onChange={(event) => setForm({ ...form, fullName: event.target.value })}
+              required
+            />
+          </label>
+          <label>
+            Work email
+            <input type="email" value={user.email || ""} readOnly />
+          </label>
+          <label>
+            Province
+            <select
+              value={form.province}
+              onChange={(event) => setForm({ ...form, province: event.target.value })}
+              required
+            >
+              <option value="">Select province</option>
+              {[
+                "Eastern Cape", "Free State", "Gauteng", "KwaZulu-Natal",
+                "Limpopo", "Mpumalanga", "Northern Cape", "North West", "Western Cape",
+              ].map((province) => <option key={province} value={province}>{province}</option>)}
+            </select>
+          </label>
+          <label>
+            City or town
+            <input
+              type="text"
+              maxLength={100}
+              autoComplete="address-level2"
+              value={form.city}
+              onChange={(event) => setForm({ ...form, city: event.target.value })}
+              required
+            />
+          </label>
+          <label className="admin-office-field">
+            Office or campus
+            <input
+              type="text"
+              maxLength={120}
+              value={form.office}
+              onChange={(event) => setForm({ ...form, office: event.target.value })}
+              placeholder="Office, campus or team"
+              required
+            />
+          </label>
+          <section className="admin-acknowledgement" aria-labelledby="admin-acknowledgement-title">
+            <h2 id="admin-acknowledgement-title">Admin access & data-handling acknowledgement</h2>
+            <p>As an admissions administrator, I acknowledge that I will:</p>
+            <ul>
+              <li>Access applicant information only for authorized admissions duties and on a need-to-know basis.</li>
+              <li>Keep personal and financial records confidential and use approved institute systems and channels.</li>
+              <li>Protect my account, keep case notes accurate, and promptly report suspected data exposure or account compromise.</li>
+              <li>Use screening scores as guidance only; admission decisions remain subject to consistent criteria and human review.</li>
+            </ul>
+            <label className="admin-acknowledgement-check">
+              <input
+                type="checkbox"
+                checked={acknowledged}
+                onChange={(event) => setAcknowledged(event.target.checked)}
+                required
+              />
+              <span>I have read and acknowledge these access and data-handling requirements.</span>
+            </label>
+          </section>
+          {error && <p className="form-error admin-setup-error" role="alert">{error}</p>}
+          <button type="submit" className="button button-primary admin-setup-submit" disabled={saving || !acknowledged}>
+            {saving ? "Saving profile..." : "Save profile and continue"}
+            {!saving && <ArrowRight size={17} />}
+          </button>
+        </form>
+      </section>
+    </main>
+  );
 }
 
 function VerifyEmailScreen({ user, busy, onResend, onSignOut }) {

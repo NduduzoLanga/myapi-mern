@@ -2,7 +2,8 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // Data model: users/{uid} stores identity and applicant-editable profile fields.
-    // admins/{uid} is a console-managed access list; it is never writable by clients.
+    // admins/{uid} is a console-managed access list; adminProfiles/{uid} stores
+    // the verified staff member's own setup details and access acknowledgement.
     // programs/{id} stores programme cost, payment configuration, a soft-review threshold,
     // and five weighted criteria.
     // applications/{id} stores the admission case; participant/{section} stores learner
@@ -18,10 +19,16 @@ service cloud.firestore {
       return signedIn() && request.auth.token.email_verified == true;
     }
 
-    function isAdmin() {
+    function hasEnabledAdminRole() {
       return verified()
         && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
         && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.enabled == true;
+    }
+
+    function isAdmin() {
+      return hasEnabledAdminRole()
+        && exists(/databases/$(database)/documents/adminProfiles/$(request.auth.uid))
+        && get(/databases/$(database)/documents/adminProfiles/$(request.auth.uid)).data.setupComplete == true;
     }
 
     function applicationPath(applicationId) {
@@ -108,6 +115,41 @@ service cloud.firestore {
           || (data.invitationId is string
             && data.invitationId.matches('^[A-Za-z0-9_-]{32,64}$')))
         && (!('portalAccess' in data) || data.portalAccess is bool);
+    }
+
+    function validAdminProfile(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'email', 'fullName', 'province', 'city', 'office',
+          'accessAcknowledged', 'acknowledgementVersion', 'acknowledgedAt',
+          'setupComplete', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'fullName', 'province', 'city', 'office',
+          'accessAcknowledged', 'acknowledgementVersion', 'acknowledgedAt',
+          'setupComplete', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == uid
+        && data.email is string
+        && data.email == request.auth.token.email
+        && data.fullName is string
+        && data.fullName.size() > 0
+        && data.fullName.size() <= 120
+        && data.province in [
+          'Eastern Cape', 'Free State', 'Gauteng', 'KwaZulu-Natal',
+          'Limpopo', 'Mpumalanga', 'Northern Cape', 'North West', 'Western Cape'
+        ]
+        && data.city is string
+        && data.city.size() > 0
+        && data.city.size() <= 100
+        && data.office is string
+        && data.office.size() > 0
+        && data.office.size() <= 120
+        && data.accessAcknowledged == true
+        && data.acknowledgementVersion == 'azania-admin-access-v1'
+        && data.acknowledgedAt is timestamp
+        && data.setupComplete == true
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
     }
 
     function validCriterion(item) {
@@ -460,6 +502,28 @@ service cloud.firestore {
       allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow list: if isAdmin();
       allow create, update, delete: if false;
+    }
+
+    match /adminProfiles/{uid} {
+      allow get: if verified() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if request.auth.uid == uid
+        && hasEnabledAdminRole()
+        && validAdminProfile(request.resource.data, uid);
+      allow update: if request.auth.uid == uid
+        && isAdmin()
+        && validAdminProfile(request.resource.data, uid)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.accessAcknowledged == resource.data.accessAcknowledged
+        && request.resource.data.acknowledgementVersion == resource.data.acknowledgementVersion
+        && request.resource.data.acknowledgedAt == resource.data.acknowledgedAt
+        && request.resource.data.setupComplete == resource.data.setupComplete
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'fullName', 'province', 'city', 'office', 'updatedAt'
+        ]);
+      allow delete: if false;
     }
 
     match /users/{uid} {
