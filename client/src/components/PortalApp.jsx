@@ -350,8 +350,6 @@ function PortalApp() {
       />
     );
   }
-  if (!accessResolved) return <LoadingScreen label="Checking your admissions access" />;
-  if (!isAdmin && !profile) return <AccessDeniedScreen email={user.email} onSignOut={() => signOut(auth)} />;
   if (!user.emailVerified) {
     return (
       <VerifyEmailScreen
@@ -362,6 +360,8 @@ function PortalApp() {
       />
     );
   }
+  if (!accessResolved) return <LoadingScreen label="Checking your admissions access" />;
+  if (!isAdmin && !profile) return <AccessDeniedScreen email={user.email} onSignOut={() => signOut(auth)} />;
 
   const tabs = isAdmin ? ADMIN_TABS : PARTICIPANT_TABS;
   const selectedTab = isAdmin ? adminTab : activeTab;
