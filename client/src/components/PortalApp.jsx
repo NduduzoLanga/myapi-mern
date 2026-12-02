@@ -26,6 +26,7 @@ import {
   ArrowRight,
   BadgeCheck,
   BookOpen,
+  Bot,
   CalendarDays,
   Check,
   CheckCircle2,
@@ -48,11 +49,13 @@ import {
   Settings2,
   ShieldCheck,
   Sun,
+  Star,
   TicketCheck,
   Upload,
   UserRound,
   Users,
   Wallet,
+  X,
 } from "lucide-react";
 import { auth, db, googleProvider } from "../firebase";
 import Login from "./Login";
@@ -91,13 +94,33 @@ const ADMIN_TABS = [
   { id: "aid", label: "Financial aid", icon: HandCoins },
   { id: "support", label: "Support queue", icon: TicketCheck },
   { id: "profile", label: "Profile", icon: UserRound },
-  { id: "profile", label: "Profile", icon: UserRound },
 ];
 
 const STAGE_ORDER = ["screening", "affordability", "assessment", "review", "offer", "enrolled"];
 const ADMISSIONS_API_URL = "https://azania-paragon.vercel.app/api/admissions";
+const SUPPORT_API_URL = "https://azania-paragon.vercel.app/api/support/tickets";
 const DRIVE_FILE_LIMIT = 3 * 1024 * 1024;
 const ADMIN_ACKNOWLEDGEMENT_VERSION = "azania-admin-access-v1";
+
+async function requestSupport(action, payload, currentUser = auth.currentUser) {
+  if (!currentUser) throw new Error("Sign in again before sending a support request.");
+  const response = await fetch(SUPPORT_API_URL, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${await currentUser.getIdToken(true)}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ action, ...payload }),
+  });
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error("The support service returned an unreadable response.");
+  }
+  if (!response.ok) throw new Error(result.error || "The support request could not be completed.");
+  return result;
+}
 
 const uploadApplicationFile = async (applicationId, category, file) => {
   if (file.size > DRIVE_FILE_LIMIT) throw new Error("Files must be 3 MB or smaller.");
@@ -500,6 +523,16 @@ function PortalApp() {
           />
         )}
       </main>
+      {!isAdmin && (
+        <PortalSupportAssistant
+          user={user}
+          profile={profile}
+          application={currentApplication}
+          activeTab={selectedTab}
+          onOpenHelp={() => setSelectedTab("help")}
+          onTicketCreated={(message) => notify(message)}
+        />
+      )}
       {notice && <div className={`toast ${notice.kind === "error" ? "toast-error" : ""}`}>{notice.message}</div>}
     </div>
   );
@@ -516,17 +549,16 @@ function ParticipantWorkspace(props) {
   const createSupportTicket = async (event) => {
     event.preventDefault();
     await runAction(async () => {
-      await addDoc(collection(db, "supportTickets"), {
-        applicantUid: user.uid,
-        applicantEmail: normalizeEmail(user.email),
-        applicantName: profile?.fullName || user.displayName || "",
+      const result = await requestSupport("create", {
+        name: profile?.fullName || user.displayName || "Applicant",
+        email: normalizeEmail(user.email),
         subject: supportForm.subject.trim(),
         message: supportForm.message.trim(),
-        status: "open",
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+        category: supportForm.category || "other",
+        applicationId: currentApplication?.id || "",
       });
-      setSupportForm({ subject: "", message: "" });
+      setSupportForm({ subject: "", message: "", category: "other" });
+      if (result.emailWarning) throw new Error(result.emailWarning);
     }, "Your support request has been sent.");
   };
 
@@ -1101,19 +1133,32 @@ function HelpPage({ tickets, form, setForm, onSubmit }) {
   const selectedTicket = tickets.find((ticket) => ticket.id === selectedTicketId);
   const replies = useLiveCollection("supportTickets", selectedTicketId, "replies");
   const [reply, setReply] = useState("");
+  const [rating, setRating] = useState(0);
+  const [ratingComment, setRatingComment] = useState("");
+  const [actionError, setActionError] = useState("");
   const sendReply = async (event) => {
     event.preventDefault();
     if (!selectedTicket || !reply.trim()) return;
     try {
-      await addDoc(collection(db, "supportTickets", selectedTicket.id, "replies"), {
-        authorUid: auth.currentUser.uid,
-        authorName: auth.currentUser.displayName || auth.currentUser.email,
-        message: reply.trim(),
-        createdAt: serverTimestamp(),
-      });
+      const result = await requestSupport("reply", { ticketId: selectedTicket.id, message: reply.trim() });
       setReply("");
+      setActionError(result.emailWarning || "");
     } catch (error) {
-      window.alert(error.message);
+      setActionError(error.message);
+    }
+  };
+  const rateSupport = async (event) => {
+    event.preventDefault();
+    if (!selectedTicket || !rating) return;
+    try {
+      await requestSupport("rate", {
+        ticketId: selectedTicket.id,
+        rating,
+        ratingComment: ratingComment.trim(),
+      });
+      setActionError("");
+    } catch (error) {
+      setActionError(error.message);
     }
   };
 
@@ -1128,10 +1173,12 @@ function HelpPage({ tickets, form, setForm, onSubmit }) {
         <section className="panel">
           <PanelHeading eyebrow="CONTACT ADMISSIONS" title="Create a support ticket" />
           <form className="form-stack" onSubmit={onSubmit}>
+            <label>Topic<select value={form.category || "other"} onChange={(event) => setForm({ ...form, category: event.target.value })}><option value="admissions">Admissions</option><option value="portal-account">Portal access</option><option value="application">Application progress</option><option value="payments">Fees and payments</option><option value="financial-aid">Financial aid</option><option value="technical">Website or technical issue</option><option value="other">Something else</option></select></label>
             <label>Subject<input required maxLength={120} value={form.subject} onChange={(event) => setForm({ ...form, subject: event.target.value })} placeholder="What do you need help with?" /></label>
             <label>Message<textarea required minLength={10} maxLength={2000} rows="5" value={form.message} onChange={(event) => setForm({ ...form, message: event.target.value })} placeholder="Describe your question or issue..." /></label>
             <button className="button button-primary" type="submit">Send to admissions <Send size={16} /></button>
           </form>
+          <p className="page-footnote top-space">Keep follow-ups about the same issue on one ticket. This helps the team respond without splitting the conversation.</p>
         </section>
         <section className="panel">
           <PanelHeading eyebrow="YOUR REQUESTS" title="Ticket history" />
@@ -1152,9 +1199,143 @@ function HelpPage({ tickets, form, setForm, onSubmit }) {
           <PanelHeading eyebrow="TICKET CONVERSATION" title={selectedTicket.subject} />
           <p className="ticket-original">{selectedTicket.message}</p>
           <TimelineEvents events={replies.map((item) => ({ ...item, actorName: item.authorName, summary: item.message }))} />
-          {selectedTicket.status !== "closed" && <form className="reply-form" onSubmit={sendReply}><input value={reply} onChange={(event) => setReply(event.target.value)} placeholder="Write a reply..." maxLength={1200} required /><button className="button button-primary" type="submit"><Send size={16} /> Reply</button></form>}
+          {actionError && <p className="notice notice-error" role="alert">{actionError}</p>}
+          <form className="reply-form" onSubmit={sendReply}><input value={reply} onChange={(event) => setReply(event.target.value)} placeholder="Add a follow-up to this ticket..." maxLength={1200} required /><button className="button button-primary" type="submit"><Send size={16} /> Follow up</button></form>
+          {selectedTicket.status === "closed" && !selectedTicket.rating && selectedTicket.assignedAdminUid && (
+            <form className="support-rating-form" onSubmit={rateSupport}>
+              <strong>Rate the support you received</strong>
+              <div className="support-rating-stars">{[1, 2, 3, 4, 5].map((value) => <button key={value} type="button" aria-label={`${value} out of 5`} onClick={() => setRating(value)}><Star size={20} fill={rating >= value ? "currentColor" : "none"} /></button>)}</div>
+              <label>Optional feedback<textarea value={ratingComment} onChange={(event) => setRatingComment(event.target.value)} rows="3" maxLength={600} /></label>
+              <button type="submit" className="button button-primary" disabled={!rating}>Submit rating</button>
+            </form>
+          )}
+          {selectedTicket.rating && <p className="page-footnote top-space">Thank you. You rated this support {selectedTicket.rating}/5.</p>}
         </section>
       )}
+    </div>
+  );
+}
+
+function PortalSupportAssistant({ user, profile, application, activeTab, onOpenHelp, onTicketCreated }) {
+  const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState([]);
+  const [question, setQuestion] = useState("");
+  const [draft, setDraft] = useState("");
+  const [subject, setSubject] = useState("");
+  const [flow, setFlow] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const addMessage = (role, text) => setMessages((items) => [...items, { role, text }]);
+  const answerQuestion = (value) => {
+    const queryText = value.toLowerCase();
+    const match = FAQS
+      .map((faq) => ({
+        faq,
+        score: faq.question.toLowerCase().split(/\W+/).filter((word) => word.length > 3 && queryText.includes(word)).length,
+      }))
+      .sort((left, right) => right.score - left.score)[0];
+    if (match?.score) {
+      addMessage("assistant", match.faq.answer);
+      addMessage("assistant", "If this does not address your situation, I can help you create a ticket for the same support team.");
+      setFlow("offer-ticket");
+    } else {
+      addMessage("assistant", "I could not find a confirmed answer in the portal guidance. I can help create one ticket and keep your follow-ups together.");
+      setFlow("offer-ticket");
+    }
+  };
+  const askQuestion = (event) => {
+    event.preventDefault();
+    const value = question.trim();
+    if (!value) return;
+    addMessage("user", value);
+    setQuestion("");
+    answerQuestion(value);
+  };
+  const startTicket = () => {
+    setError("");
+    setFlow("subject");
+    addMessage("assistant", "Let’s keep this in one ticket. What short subject describes the issue?");
+  };
+  const submitTicketDetail = async (event) => {
+    event.preventDefault();
+    const value = draft.trim();
+    if (!value) return;
+    addMessage("user", value);
+    setDraft("");
+    setError("");
+    if (flow === "subject") {
+      if (value.length > 120) {
+        setError("Keep the subject under 120 characters.");
+        return;
+      }
+      setSubject(value);
+      setFlow("message");
+      addMessage("assistant", "Describe what happened and what help you need. Please do not include passwords or banking details.");
+      return;
+    }
+    if (value.length < 10 || value.length > 2000) {
+      setError("Please describe the issue in 10 to 2,000 characters.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const categories = {
+        payments: "payments",
+        aid: "financial-aid",
+        applications: "application",
+        profile: "portal-account",
+        help: "other",
+      };
+      const result = await requestSupport("create", {
+        name: profile?.fullName || user.displayName || "Applicant",
+        email: normalizeEmail(user.email),
+        subject,
+        message: value,
+        category: categories[activeTab] || "admissions",
+        applicationId: application?.id || "",
+      }, user);
+      setFlow("submitted");
+      addMessage("assistant", `Ticket ${result.ticketId.slice(0, 10)} has been added to the shared support queue. The team will reply by email. You can continue this issue in Help & Support → Ticket History.${result.emailWarning ? ` ${result.emailWarning}` : ""}`);
+      if (result.emailWarning) setError(result.emailWarning);
+      onTicketCreated(result.emailWarning ? "Ticket created; its email notification needs attention." : "Support ticket created.");
+    } catch (requestError) {
+      setError(requestError.message);
+      addMessage("assistant", "I could not create the ticket yet. Please try again or open the full Help & Support page.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="portal-support-assistant">
+      {open && (
+        <section className="portal-support-window" role="dialog" aria-label="myAPI support assistant">
+          <header><span><Bot size={18} /><span><strong>myAPI Support</strong><small>Admissions help, always here</small></span></span><button type="button" onClick={() => setOpen(false)} aria-label="Close support assistant"><X size={18} /></button></header>
+          <div className="portal-support-messages">
+            {!messages.length && <div className="portal-support-message assistant">Hello {profile?.fullName?.split(" ")[0] || "there"} — I can help with your admissions journey. Choose a quick question or ask about the page you are viewing.</div>}
+            {messages.map((item, index) => <div className={`portal-support-message ${item.role}`} key={`${item.role}-${index}`}>{item.text}</div>)}
+          </div>
+          {!messages.length && <div className="portal-support-quick">{FAQS.slice(0, 3).map((faq) => <button type="button" key={faq.question} onClick={() => { addMessage("user", faq.question); answerQuestion(faq.question); }}>{faq.question}</button>)}</div>}
+          {flow === "offer-ticket" && <div className="portal-support-quick"><button type="button" onClick={startTicket}>Create a support ticket <ArrowRight size={14} /></button><button type="button" onClick={() => { setFlow(""); onOpenHelp(); }}>Open ticket history</button></div>}
+          {error && <p className="portal-support-error" role="alert">{error}</p>}
+          {flow === "subject" || flow === "message" ? (
+            <form className="portal-support-input" onSubmit={submitTicketDetail}>
+              {flow === "message" ? <textarea value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={2000} placeholder="Describe the issue..." required /> : <input value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={120} placeholder="Short ticket subject" required />}
+              <button type="submit" disabled={busy || !draft.trim()} aria-label="Continue">{busy ? <LoaderCircle className="portal-support-spin" size={18} /> : <Send size={17} />}</button>
+            </form>
+          ) : flow !== "submitted" && (
+            <form className="portal-support-input" onSubmit={askQuestion}>
+              <input value={question} onChange={(event) => setQuestion(event.target.value)} maxLength={500} placeholder="Ask a question..." aria-label="Ask support a question" />
+              <button type="submit" disabled={!question.trim()} aria-label="Ask question"><Send size={17} /></button>
+            </form>
+          )}
+          <p className="portal-support-footnote">For one issue, add follow-ups to the same ticket in Help. Never share passwords or banking credentials.</p>
+        </section>
+      )}
+      <button className="portal-support-launcher" type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-label={open ? "Close support assistant" : "Open support assistant"}>
+        {open ? <X size={19} /> : <><Headphones size={19} /><span>Support</span></>}
+      </button>
     </div>
   );
 }
@@ -1259,7 +1440,7 @@ function AdminWorkspace({ tab, applications, programs, payments, tickets, aidReq
   }
   if (tab === "payments") return <AdminPayments payments={payments} applications={applications} runAction={runAction} downloadPrivateFile={downloadPrivateFile} />;
   if (tab === "aid") return <AdminAidRequests requests={aidRequests} runAction={runAction} />;
-  if (tab === "support") return <AdminSupportQueue tickets={tickets} runAction={runAction} />;
+  if (tab === "support") return <AdminSupportQueue tickets={tickets} user={user} runAction={runAction} />;
   return <AdminOverview applications={applications} programs={programs} payments={payments} tickets={tickets} aidRequests={aidRequests} />;
 }
 
@@ -1886,39 +2067,67 @@ function AdminAidRequests({ requests, runAction }) {
   );
 }
 
-function AdminSupportQueue({ tickets, runAction }) {
+function AdminSupportQueue({ tickets, user, runAction }) {
   const [selectedId, setSelectedId] = useState("");
   const selected = tickets.find((ticket) => ticket.id === selectedId);
   const replies = useLiveCollection("supportTickets", selectedId, "replies");
   const [message, setMessage] = useState("");
+  const [actionError, setActionError] = useState("");
+  const myRatings = tickets.filter((ticket) => ticket.assignedAdminUid === user.uid && Number.isInteger(ticket.rating));
+  const averageRating = myRatings.length
+    ? (myRatings.reduce((sum, ticket) => sum + ticket.rating, 0) / myRatings.length).toFixed(1)
+    : "—";
+  const teamStandings = Object.values(tickets.reduce((standing, ticket) => {
+    if (!ticket.assignedAdminUid || !Number.isInteger(ticket.rating)) return standing;
+    const current = standing[ticket.assignedAdminUid] || {
+      uid: ticket.assignedAdminUid,
+      name: ticket.assignedAdminName || "Admissions team",
+      total: 0,
+      count: 0,
+    };
+    current.total += ticket.rating;
+    current.count += 1;
+    standing[ticket.assignedAdminUid] = current;
+    return standing;
+  }, {})).map((item) => ({ ...item, average: item.total / item.count }))
+    .sort((left, right) => right.average - left.average || right.count - left.count);
+  const claimTicket = () => runAction(async () => {
+    await requestSupport("claim", { ticketId: selected.id }, user);
+  }, "Ticket claimed. You now own the response and resolution.");
   const replyToTicket = async (event) => {
     event.preventDefault();
     if (!selected || !message.trim()) return;
     await runAction(async () => {
-      await addDoc(collection(db, "supportTickets", selected.id, "replies"), {
-        authorUid: auth.currentUser.uid,
-        authorName: auth.currentUser.displayName || auth.currentUser.email,
+      const result = await requestSupport("adminReply", {
+        ticketId: selected.id,
         message: message.trim(),
-        createdAt: serverTimestamp(),
-      });
-      await updateDoc(doc(db, "supportTickets", selected.id), {
-        status: "in-progress",
-        updatedAt: serverTimestamp(),
-      });
+      }, user);
       setMessage("");
+      setActionError(result.emailWarning || "");
+      if (result.emailWarning) throw new Error(result.emailWarning);
     }, "Reply sent to applicant.");
   };
-  const closeTicket = () => runAction(() => updateDoc(doc(db, "supportTickets", selected.id), {
-    status: "closed",
-    closedAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  }), "Ticket closed.");
+  const closeTicket = () => runAction(async () => {
+    const result = await requestSupport("close", { ticketId: selected.id }, user);
+    setActionError(result.emailWarning || "");
+    if (result.emailWarning) throw new Error(result.emailWarning);
+  }, "Ticket resolved. The applicant has been emailed a secure follow-up and rating link.");
   return (
     <div className="page-stack">
-      <div className="page-intro"><div><p className="eyebrow">LEARNER SERVICES</p><h2>Support queue</h2><p>Respond to learner requests and keep the conversation attached to its ticket.</p></div><span className="count-pill">{tickets.filter((ticket) => ticket.status === "open").length} open</span></div>
+      <div className="page-intro"><div><p className="eyebrow">LEARNER SERVICES</p><h2>Support queue</h2><p>Claim a request before responding. Replies are emailed and remain in the shared ticket conversation.</p></div><span className="count-pill">{tickets.filter((ticket) => ticket.status === "open").length} open</span></div>
+      <div className="stat-grid admin-stat-grid">
+        <StatCard label="Tickets assigned to you" value={String(tickets.filter((ticket) => ticket.assignedAdminUid === user.uid).length)} icon={TicketCheck} tone="green" />
+        <StatCard label="Resolved tickets rated" value={String(myRatings.length)} icon={Star} tone="gold" />
+        <StatCard label="Your support standing" value={myRatings.length ? `${averageRating}/5` : "Not rated yet"} icon={BadgeCheck} tone="blue" />
+        <StatCard label="Team queue" value={String(tickets.filter((ticket) => !ticket.assignedAdminUid && ticket.status !== "closed").length)} icon={Users} tone="lavender" />
+      </div>
+      <section className="panel">
+        <PanelHeading eyebrow="RESOLVED-CASE FEEDBACK" title="Administrator support standing" />
+        {teamStandings.length ? <div className="support-standing-list">{teamStandings.map((standing) => <div className="support-standing-row" key={standing.uid}><span><strong>{standing.name}</strong><small>{standing.count} rated {standing.count === 1 ? "ticket" : "tickets"}</small></span><b>{standing.average.toFixed(1)} / 5</b></div>)}</div> : <p className="muted">Ratings will appear after assigned administrators resolve tickets and applicants submit feedback.</p>}
+      </section>
       <div className="content-grid support-grid">
-        <section className="panel"><PanelHeading eyebrow="INCOMING REQUESTS" title="Ticket queue" />{tickets.length ? <div className="ticket-list">{tickets.map((ticket) => <button type="button" className={`ticket-row ${selectedId === ticket.id ? "selected" : ""}`} key={ticket.id} onClick={() => setSelectedId(ticket.id)}><span><strong>{ticket.subject}</strong><small>{ticket.applicantName || ticket.applicantEmail} · {formatDate(ticket.createdAt)}</small></span><span className={`status-pill status-${statusClass(ticket.status)}`}>{humanize(ticket.status)}</span></button>)}</div> : <p className="muted">The support queue is empty.</p>}</section>
-        {selected ? <section className="panel"><PanelHeading eyebrow={selected.applicantEmail} title={selected.subject} /><p className="ticket-original">{selected.message}</p><TimelineEvents events={replies.map((item) => ({ ...item, actorName: item.authorName, summary: item.message }))} /><form className="reply-form" onSubmit={replyToTicket}><input value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Reply to applicant..." required maxLength={1200} /><button className="button button-primary" type="submit"><Send size={16} /> Send</button></form>{selected.status !== "closed" && <button type="button" className="button button-outline top-space" onClick={closeTicket}>Close ticket <Check size={16} /></button>}</section> : <section className="panel"><EmptyState icon={Headphones} title="Choose a ticket" body="Select a support request to review and respond." /></section>}
+        <section className="panel"><PanelHeading eyebrow="INCOMING REQUESTS" title="Ticket queue" />{tickets.length ? <div className="ticket-list">{tickets.map((ticket) => <button type="button" className={`ticket-row ${selectedId === ticket.id ? "selected" : ""}`} key={ticket.id} onClick={() => { setSelectedId(ticket.id); setActionError(""); }}><span><strong>{ticket.subject}</strong><small>{ticket.applicantName || ticket.applicantEmail} · {ticket.source === "website" ? "Website" : "Admissions portal"} · {formatDate(ticket.createdAt)}</small></span><span className={`status-pill status-${statusClass(ticket.status)}`}>{humanize(ticket.status)}</span></button>)}</div> : <p className="muted">The support queue is empty.</p>}</section>
+        {selected ? <section className="panel"><PanelHeading eyebrow={selected.applicantEmail} title={selected.subject} /><div className="ticket-assignment"><span>{selected.assignedAdminUid ? `Claimed by ${selected.assignedAdminName || "an administrator"}` : "Unclaimed · first come, first served"}{selected.applicationId ? ` · ${selected.programName || "Application"} #${selected.applicationId}` : ""}</span>{!selected.assignedAdminUid ? <button type="button" className="button button-outline" onClick={claimTicket}>Claim ticket <Check size={15} /></button> : selected.assignedAdminUid === user.uid ? <span className="status-pill status-approved">Assigned to you</span> : <span className="status-pill status-pending">Assigned to another admin</span>}</div><p className="ticket-original">{selected.message}</p><TimelineEvents events={replies.map((item) => ({ ...item, actorName: item.authorName, summary: item.message }))} />{actionError && <p className="notice notice-error" role="alert">{actionError}</p>}{selected.assignedAdminUid === user.uid && selected.status !== "closed" && <form className="reply-form" onSubmit={replyToTicket}><input value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Reply to applicant..." required maxLength={1200} /><button className="button button-primary" type="submit"><Send size={16} /> Email reply</button></form>}{selected.assignedAdminUid === user.uid && selected.status !== "closed" && <button type="button" className="button button-outline top-space" onClick={closeTicket}>Mark resolved <Check size={16} /></button>}{selected.assignedAdminUid === user.uid && selected.status === "closed" && <p className="page-footnote">Applicant rating: {selected.rating ? `${selected.rating}/5${selected.ratingComment ? ` · ${selected.ratingComment}` : ""}` : "Awaiting applicant rating."}</p>}</section> : <section className="panel"><EmptyState icon={Headphones} title="Choose a ticket" body="Select a support request to review and respond." /></section>}
       </div>
     </div>
   );

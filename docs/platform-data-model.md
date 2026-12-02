@@ -18,8 +18,8 @@ uses the modular Firebase Web SDK.
 | `applications/{applicationId}/timeline/{eventId}` | Append-only activity trail with actor, action, summary and timestamp. | Applicant and staff can read; the authenticated actor can append; clients cannot edit or delete events. |
 | `payments/{paymentId}` | Payment amount, reference, optional private proof path and verification status. | Applicant submits; staff verify or reject. Only verified records reduce the balance. |
 | `financialAidRequests/{requestId}` | Applicant aid request and staff decision. | Applicant submits and reads; staff reviews and updates status. |
-| `supportTickets/{ticketId}` | Applicant support request, owner and status. | Applicant submits and reads; staff manages status. |
-| `supportTickets/{ticketId}/replies/{replyId}` | Append-only support conversation messages. | Ticket owner and staff read and add messages. |
+| `supportTickets/{ticketId}` | Shared support request from the website or admissions portal, owner, category, page context, admin claim, status and optional resolution rating. | Applicants read their own portal tickets; staff read the queue. Ticket mutations go through the website support API. |
+| `supportTickets/{ticketId}/replies/{replyId}` | Append-only conversation messages shared by website follow-up links and portal tickets. | Ticket owner and staff read replies; the support API appends replies and sends email notifications. |
 
 Unknown paths are denied by default. Records are not client-deletable. The
 rules validate required fields and types on creates and updates, restrict
@@ -63,6 +63,21 @@ reads. The authenticated website API reads the existing `Admissions` Google
 Sheet and upserts current application rows into Firestore; waitlist rows are
 excluded. It uses the website's existing Google service-account variables and
 Firebase ID tokens, so no additional Firebase service-account key is needed.
+
+The website's `/api/support/tickets` endpoint creates tickets from public
+website pages and authenticated admissions accounts in the same collection.
+It sends Zoho notifications to the support mailbox and applicant, keeps web
+follow-ups attached to the original ticket, and lets claimed administrators
+reply or resolve tickets. Resolved tickets may receive one 1–5 rating and an
+optional comment; the admin queue calculates each administrator's average
+from their assigned, rated tickets. The Vercel Google service account must
+have permission to access Cloud Firestore in addition to its existing Sheets
+access. Public follow-up links use an opaque ticket reference and keyed access
+token; the Firestore document stores only the token hash.
+
+Public website answers are a page-aware, curated guidance matcher, not a
+generative AI response. It offers approved quick answers and routes individual
+cases to a support ticket rather than inventing policy or admissions decisions.
 
 ## Invitations and website integration
 
