@@ -146,10 +146,10 @@ service cloud.firestore {
         && data.office.size() <= 120
         && data.accessAcknowledged == true
         && data.acknowledgementVersion == 'azania-admin-access-v1'
-        && data.acknowledgedAt is timestamp
+        && data.acknowledgedAt == request.time
         && data.setupComplete == true
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
     }
 
     function validCriterion(item) {
