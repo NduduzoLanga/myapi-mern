@@ -474,6 +474,7 @@ function PortalApp() {
             tickets={tickets}
             aidRequests={aidRequests}
             user={user}
+            adminProfile={adminProfile}
             runAction={runAction}
             downloadPrivateFile={downloadPrivateFile}
           />
@@ -1227,10 +1228,13 @@ function ProfilePage({ user, profile, applications, theme, setTheme, runAction }
   );
 }
 
-function AdminWorkspace({ tab, applications, programs, payments, tickets, aidRequests, user, runAction, downloadPrivateFile }) {
+function AdminWorkspace({ tab, applications, programs, payments, tickets, aidRequests, user, adminProfile, runAction, downloadPrivateFile }) {
   const [selectedApplicationId, setSelectedApplicationId] = useState("");
   const selectedApplication = applications.find((item) => item.id === selectedApplicationId) || applications[0];
 
+  if (tab === "profile") {
+    return <AdminProfilePage user={user} profile={adminProfile} />;
+  }
   if (tab === "applicants") {
     return <AdminApplicants applications={applications} programs={programs} user={user} runAction={runAction} />;
   }
@@ -1288,6 +1292,31 @@ function AdminOverview({ applications, programs, payments, tickets, aidRequests 
         <PanelHeading eyebrow="PROGRAMME CATALOGUE" title="Currently accepting applications" />
         <div className="program-mini-grid">{programs.filter((program) => program.acceptingApplications).map((program) => <div className="program-mini" key={program.id}><span className="status-dot" /><strong>{program.name}</strong><span>{formatMoney(program.programCost)}</span></div>)}</div>
         {!programs.some((program) => program.acceptingApplications) && <p className="muted">No programmes are currently accepting applications.</p>}
+      </section>
+    </div>
+  );
+}
+
+function AdminProfilePage({ user, profile }) {
+  return (
+    <div className="page-stack">
+      <div className="page-intro">
+        <div>
+          <p className="eyebrow">STAFF DETAILS</p>
+          <h2>Administrator profile</h2>
+          <p>Your staff information and acknowledgement recorded during account setup.</p>
+        </div>
+      </div>
+      <section className="panel">
+        <PanelHeading eyebrow="ACCOUNT INFORMATION" title={profile?.fullName || user.displayName || "Administrator"} />
+        <div className="readback-grid profile-data">
+          <Readback label="Full name" value={profile?.fullName || user.displayName} />
+          <Readback label="Work email" value={profile?.email || user.email} />
+          <Readback label="Province" value={profile?.province} />
+          <Readback label="City or town" value={profile?.city} />
+          <Readback label="Office or campus" value={profile?.office} />
+          <Readback label="Access acknowledgement" value={profile?.accessAcknowledged ? "Recorded" : "Not recorded"} />
+        </div>
       </section>
     </div>
   );
