@@ -14,6 +14,7 @@ import {
 } from "firebase/firestore";
 import {
   onAuthStateChanged,
+  reload,
   sendEmailVerification,
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -130,6 +131,7 @@ const uploadApplicationFile = async (applicationId, category, file) => {
 function PortalApp() {
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [authGeneration, setAuthGeneration] = useState(0);
   const [profile, setProfile] = useState(null);
   const [accessResolved, setAccessResolved] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -208,7 +210,7 @@ function PortalApp() {
       unsubscribeProfile();
       unsubscribeAdmin();
     };
-  }, [user]);
+  }, [user, authGeneration]);
 
   useEffect(() => {
     if (!user || !user.emailVerified || !accessResolved || !hasPortalAccess) return undefined;
@@ -219,7 +221,7 @@ function PortalApp() {
       setApplications(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
     }, (error) => setDataError(error.message));
     return unsubscribe;
-  }, [user, isAdmin, hasPortalAccess, accessResolved]);
+  }, [user, isAdmin, hasPortalAccess, accessResolved, authGeneration]);
 
   useEffect(() => {
     if (!user || !user.emailVerified || !accessResolved || !hasPortalAccess) return undefined;
@@ -227,7 +229,7 @@ function PortalApp() {
       setPrograms(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
     }, (error) => setDataError(error.message));
     return unsubscribe;
-  }, [user, isAdmin, hasPortalAccess, accessResolved]);
+  }, [user, isAdmin, hasPortalAccess, accessResolved, authGeneration]);
 
   useEffect(() => {
     if (!user || !user.emailVerified || !accessResolved || !hasPortalAccess) return undefined;
@@ -257,7 +259,7 @@ function PortalApp() {
       unsubscribeTickets();
       unsubscribeAid();
     };
-  }, [user, isAdmin, hasPortalAccess, accessResolved]);
+  }, [user, isAdmin, hasPortalAccess, accessResolved, authGeneration]);
 
   const runAction = async (action, successMessage) => {
     setBusy(true);
@@ -309,7 +311,12 @@ function PortalApp() {
     setBusy(true);
     setAuthError("");
     try {
-      await signInWithEmailAndPassword(auth, normalizeEmail(email), password);
+      const credential = await signInWithEmailAndPassword(auth, normalizeEmail(email), password);
+      await credential.user.reload();
+      await credential.user.getIdToken(true);
+      setAccessResolved(false);
+      setDataError("");
+      setAuthGeneration((generation) => generation + 1);
     } catch (error) {
       setAuthError(authMessage(error));
     } finally {
@@ -321,7 +328,12 @@ function PortalApp() {
     setBusy(true);
     setAuthError("");
     try {
-      await signInWithPopup(auth, googleProvider);
+      const credential = await signInWithPopup(auth, googleProvider);
+      await credential.user.reload();
+      await credential.user.getIdToken(true);
+      setAccessResolved(false);
+      setDataError("");
+      setAuthGeneration((generation) => generation + 1);
     } catch (error) {
       setAuthError(authMessage(error));
     } finally {
@@ -1277,7 +1289,7 @@ function AdminApplicants({ applications, programs, user, runAction }) {
       setSyncSummary("");
       const response = await fetch(`${ADMISSIONS_API_URL}/sync`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${await user.getIdToken()}` },
+        headers: { Authorization: `Bearer ${await user.getIdToken(true)}` },
       });
       let result;
       try {
@@ -1560,7 +1572,7 @@ function AdminApplicationProgress({ applications, programs, selectedApplication,
       const response = await fetch(`${ADMISSIONS_API_URL}/send-invitation`, {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${await user.getIdToken()}`,
+          Authorization: `Bearer ${await user.getIdToken(true)}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ invitationId }),
@@ -1918,15 +1930,67 @@ function useLiveCollection(parentCollection, parentId, childCollection) {
 }
 
 function VerifyEmailScreen({ user, busy, onResend, onSignOut }) {
+  const [verified, setVerified] = useState(false);
+  const [secondsRemaining, setSecondsRemaining] = useState(10);
+  const [verificationError, setVerificationError] = useState("");
+
+  useEffect(() => {
+    if (verified) {
+      const countdown = window.setInterval(() => {
+        setSecondsRemaining((remaining) => Math.max(remaining - 1, 0));
+      }, 1000);
+      const redirect = window.setTimeout(() => window.location.replace("/"), 10000);
+      return () => {
+        window.clearInterval(countdown);
+        window.clearTimeout(redirect);
+      };
+    }
+
+    let active = true;
+    let checking = false;
+    const checkVerification = async () => {
+      if (checking) return;
+      checking = true;
+      try {
+        await reload(user);
+        if (user.emailVerified) {
+          await user.getIdToken(true);
+          if (active) {
+            setVerificationError("");
+            setVerified(true);
+          }
+        }
+      } catch (error) {
+        if (active) setVerificationError(error.message || "Email verification status could not be refreshed.");
+      } finally {
+        checking = false;
+      }
+    };
+
+    checkVerification();
+    const poll = window.setInterval(checkVerification, 2500);
+    return () => {
+      active = false;
+      window.clearInterval(poll);
+    };
+  }, [user, verified]);
+
   return (
     <main className="login-shell">
       <section className="verify-card">
         <span className="login-icon"><ShieldCheck size={23} /></span>
         <p className="eyebrow">ONE QUICK SECURITY STEP</p>
-        <h1>Verify your email</h1>
-        <p>We sent a verification link to <strong>{user.email}</strong>. Verify it, then sign in again to link your application.</p>
-        <button type="button" className="button button-primary" onClick={onResend} disabled={busy}>Resend verification email <ArrowRight size={17} /></button>
-        <button type="button" className="text-button" onClick={onSignOut}>Back to sign in</button>
+        <h1>{verified ? "Email verified" : "Verify your email"}</h1>
+        <p>{verified
+          ? `Your email is verified. Redirecting to the admissions portal in ${secondsRemaining} seconds.`
+          : <>We sent a verification link to <strong>{user.email}</strong>. This page will continue automatically after you verify.</>}</p>
+        {verificationError && <p className="form-error" role="alert">{verificationError}</p>}
+        {verified
+          ? <button type="button" className="button button-primary" onClick={() => window.location.replace("/")}>Continue to admissions now <ArrowRight size={17} /></button>
+          : <>
+            <button type="button" className="button button-primary" onClick={onResend} disabled={busy}>Resend verification email <ArrowRight size={17} /></button>
+            <button type="button" className="text-button" onClick={onSignOut}>Back to sign in</button>
+          </>}
       </section>
     </main>
   );
