@@ -20,12 +20,6 @@ import {
   signOut,
 } from "firebase/auth";
 import {
-  getBytes,
-  getDownloadURL,
-  ref,
-  uploadBytes,
-} from "firebase/storage";
-import {
   Activity,
   ArrowDownToLine,
   ArrowRight,
@@ -59,7 +53,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { auth, db, googleProvider, storage } from "../firebase";
+import { auth, db, googleProvider } from "../firebase";
 import Login from "./Login";
 import CreatePassword from "./CreatePassword";
 import {
@@ -99,12 +93,38 @@ const ADMIN_TABS = [
 
 const STAGE_ORDER = ["screening", "affordability", "assessment", "review", "offer", "enrolled"];
 const ADMISSIONS_API_URL = "https://azania-paragon.vercel.app/api/admissions";
+const DRIVE_FILE_LIMIT = 3 * 1024 * 1024;
 
-const uploadApplicationFile = async (applicationId, uid, category, file) => {
-  const safeName = file.name.replace(/[^\w.-]/g, "_").slice(0, 100);
-  const path = `application-files/${applicationId}/${uid}/${category}-${Date.now()}-${safeName}`;
-  await uploadBytes(ref(storage, path), file, { contentType: file.type });
-  return { path, fileName: file.name };
+const uploadApplicationFile = async (applicationId, category, file) => {
+  if (file.size > DRIVE_FILE_LIMIT) throw new Error("Files must be 3 MB or smaller.");
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  const response = await fetch(`${ADMISSIONS_API_URL}/files`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${await auth.currentUser.getIdToken()}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      action: "upload",
+      applicationId: category === "profile-photo" ? undefined : applicationId,
+      category,
+      fileName: file.name,
+      mimeType: file.type,
+      fileBase64: btoa(binary),
+    }),
+  });
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error("The secure file service returned an unreadable response.");
+  }
+  if (!response.ok) throw new Error(result.error || "The file could not be uploaded.");
+  return result;
 };
 
 function PortalApp() {
@@ -253,8 +273,27 @@ function PortalApp() {
 
   const downloadPrivateFile = async (path, fileName) => {
     try {
-      const bytes = await getBytes(ref(storage, path));
-      const blob = new Blob([bytes]);
+      if (typeof path !== "string" || !path.startsWith("drive:")) {
+        throw new Error("This file is not stored in the admissions Drive.");
+      }
+      const response = await fetch(`${ADMISSIONS_API_URL}/files`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${await auth.currentUser.getIdToken()}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ action: "download", fileId: path.slice("drive:".length) }),
+      });
+      if (!response.ok) {
+        let errorMessage = "The file could not be downloaded.";
+        try {
+          errorMessage = (await response.json()).error || errorMessage;
+        } catch {
+          errorMessage = "The secure file service returned an unreadable response.";
+        }
+        throw new Error(errorMessage);
+      }
+      const blob = await response.blob();
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
@@ -679,13 +718,13 @@ function ApplicationDetail({ application, program, user, runAction }) {
   const attachFinancialProof = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
-    if (file.size > 10 * 1024 * 1024 || !/^(application\/pdf|image\/(jpeg|png))$/.test(file.type)) {
-      window.alert("Choose a PDF, JPG or PNG smaller than 10 MB.");
+    if (file.size > DRIVE_FILE_LIMIT || !/^(application\/pdf|image\/(jpeg|png))$/.test(file.type)) {
+      window.alert("Choose a PDF, JPG or PNG smaller than 3 MB.");
       return;
     }
     setProofUploading(true);
     try {
-      const attachment = await uploadApplicationFile(application.id, user.uid, "financial-proof", file);
+      const attachment = await uploadApplicationFile(application.id, "financial-proof", file);
       setProofAttachment({ proofPath: attachment.path, proofFileName: attachment.fileName });
     } catch (error) {
       window.alert(`Proof could not be uploaded: ${error.message}`);
@@ -805,7 +844,7 @@ function ApplicationDetail({ application, program, user, runAction }) {
               {proofRequired && (
                 <label className="full-span upload-proof"><FileCheck2 size={17} /> Attach proof of affordability
                   <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={attachFinancialProof} disabled={proofUploading} />
-                  <span>{proofUploading ? "Uploading proof..." : proofAttachment?.proofFileName || "PDF, JPG or PNG · up to 10 MB"}</span>
+                  <span>{proofUploading ? "Uploading proof..." : proofAttachment?.proofFileName || "PDF, JPG or PNG · up to 3 MB"}</span>
                 </label>
               )}
               <div className="full-span"><button className="button button-primary" type="submit">Save declaration <ArrowRight size={16} /></button></div>
@@ -933,13 +972,13 @@ function PaymentsPage({ application, program, payments, user, runAction, downloa
   const attachPaymentProof = async (event) => {
     const file = event.target.files?.[0];
     if (!file || !application) return;
-    if (file.size > 10 * 1024 * 1024 || !/^(application\/pdf|image\/(jpeg|png))$/.test(file.type)) {
-      window.alert("Choose a PDF, JPG or PNG smaller than 10 MB.");
+    if (file.size > DRIVE_FILE_LIMIT || !/^(application\/pdf|image\/(jpeg|png))$/.test(file.type)) {
+      window.alert("Choose a PDF, JPG or PNG smaller than 3 MB.");
       return;
     }
     setUploadingProof(true);
     try {
-      const attachment = await uploadApplicationFile(application.id, user.uid, "payment-proof", file);
+      const attachment = await uploadApplicationFile(application.id, "payment-proof", file);
       setForm((current) => ({ ...current, proofPath: attachment.path, proofFileName: attachment.fileName }));
     } catch (error) {
       window.alert(`Payment proof could not be uploaded: ${error.message}`);
@@ -983,7 +1022,7 @@ function PaymentsPage({ application, program, payments, user, runAction, downloa
             <label>Payment method<select value={form.method} onChange={(event) => setForm({ ...form, method: event.target.value })}><option value="bank-transfer">Bank transfer</option><option value="in-person">In-person payment</option><option value="sponsor">Sponsor / employer</option><option value="other">Other method</option></select></label>
             <label>Payment reference<input required maxLength={100} value={form.reference} onChange={(event) => setForm({ ...form, reference: event.target.value })} placeholder="Bank or receipt reference" /></label>
             <label>Description <span className="optional">(optional)</span><input maxLength={120} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="e.g. June tuition instalment" /></label>
-            <label>Proof of payment <span className="optional">(optional)</span><input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={attachPaymentProof} disabled={uploadingProof} /><span className="field-note">{uploadingProof ? "Uploading..." : form.proofFileName || "PDF, JPG or PNG · up to 10 MB"}</span></label>
+            <label>Proof of payment <span className="optional">(optional)</span><input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={attachPaymentProof} disabled={uploadingProof} /><span className="field-note">{uploadingProof ? "Uploading..." : form.proofFileName || "PDF, JPG or PNG · up to 3 MB"}</span></label>
             <button type="submit" className="button button-primary">Submit for verification <ArrowRight size={17} /></button>
           </form>
             : <div className="soft-note"><CircleHelp size={17} /> Payment submission opens once admissions issues an offer. Your current programme costs are shown above.</div>}
@@ -1100,17 +1139,14 @@ function ProfilePage({ user, profile, applications, theme, setTheme, runAction }
   const uploadPhoto = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
-      window.alert("Choose a JPG, PNG or WebP image smaller than 5 MB.");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > DRIVE_FILE_LIMIT) {
+      window.alert("Choose a JPG, PNG or WebP image smaller than 3 MB.");
       return;
     }
     setUploading(true);
     try {
-      const extension = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[file.type];
-      const fileRef = ref(storage, `profile-photos/${user.uid}/avatar.${extension}`);
-      await uploadBytes(fileRef, file, { contentType: file.type });
-      const photoURL = await getDownloadURL(fileRef);
-      await updateDoc(doc(db, "users", user.uid), { photoURL, updatedAt: serverTimestamp() });
+      const { path } = await uploadApplicationFile("", "profile-photo", file);
+      await updateDoc(doc(db, "users", user.uid), { photoURL: path, updatedAt: serverTimestamp() });
     } catch (error) {
       window.alert(`Profile picture could not be uploaded: ${error.message}`);
     } finally {
@@ -1933,7 +1969,40 @@ function QueueLine({ icon: Icon, label, value }) {
 }
 
 function Avatar({ src, name, large = false }) {
-  return <span className={`avatar ${large ? "avatar-large" : ""}`}>{src ? <img src={src} alt="" /> : (name || "A").trim().charAt(0).toUpperCase()}</span>;
+  const [imageUrl, setImageUrl] = useState(src?.startsWith("drive:") ? "" : src);
+  useEffect(() => {
+    if (!src?.startsWith("drive:")) {
+      setImageUrl(src || "");
+      return undefined;
+    }
+    let objectUrl;
+    let active = true;
+    const loadImage = async () => {
+      try {
+        const response = await fetch(`${ADMISSIONS_API_URL}/files`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${await auth.currentUser.getIdToken()}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ action: "download", fileId: src.slice("drive:".length) }),
+        });
+        if (!response.ok) throw new Error("The profile image could not be loaded.");
+        const blob = await response.blob();
+        objectUrl = URL.createObjectURL(blob);
+        if (active) setImageUrl(objectUrl);
+        else URL.revokeObjectURL(objectUrl);
+      } catch {
+        if (active) setImageUrl("");
+      }
+    };
+    loadImage();
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [src]);
+  return <span className={`avatar ${large ? "avatar-large" : ""}`}>{imageUrl ? <img src={imageUrl} alt="" /> : (name || "A").trim().charAt(0).toUpperCase()}</span>;
 }
 
 function EmptyState({ icon: Icon, title, body }) {
