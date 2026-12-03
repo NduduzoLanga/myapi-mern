@@ -639,10 +639,11 @@ td small { margin-top: 4px; color: var(--muted); font-size: 9px; }
 .support-standing-row b { color: var(--gold-dark); font-size: 13px; white-space: nowrap; }
 
 .portal-support-assistant {
+  --portal-support-bottom: max(22px, env(safe-area-inset-bottom));
   position: fixed;
   z-index: 1100;
   right: max(22px, env(safe-area-inset-right));
-  bottom: max(22px, env(safe-area-inset-bottom));
+  bottom: var(--portal-support-bottom);
   font-family: "DM Sans", sans-serif;
 }
 
@@ -665,8 +666,8 @@ td small { margin-top: 4px; color: var(--muted); font-size: 9px; }
 .portal-support-window {
   display: flex;
   width: min(370px, calc(100vw - 28px));
-  height: min(600px, calc(100dvh - 95px));
-  min-height: 350px;
+  height: min(600px, calc(100dvh - var(--portal-support-bottom) - 73px));
+  min-height: 0;
   flex-direction: column;
   overflow: hidden;
   margin-bottom: 11px;
@@ -817,7 +818,14 @@ td small { margin-top: 4px; color: var(--muted); font-size: 9px; }
 @keyframes portal-support-spin { to { transform: rotate(360deg); } }
 
 @media (max-width: 760px) {
-  .portal-support-assistant { right: 12px; bottom: 12px; }
-  .portal-support-window { width: calc(100vw - 24px); height: min(580px, calc(100dvh - 82px)); }
+  .portal-support-assistant {
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    --portal-support-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .portal-support-window { width: 100%; height: min(580px, calc(100dvh - var(--portal-support-bottom) - 73px)); }
   .ticket-assignment { align-items: flex-start; flex-direction: column; }
 }

@@ -75,6 +75,7 @@ import {
   normalizeEmail,
   stageProgress,
 } from "../lib/portal";
+import { getProgramDurationMonths } from "../lib/programDuration";
 
 const PARTICIPANT_TABS = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -674,6 +675,7 @@ function ApplicantDashboard({ user, profile, program, application, payments, tic
   const activeAid = aidRequests.find((request) => request.applicationId === application.id && request.status === "pending");
   const progress = stageProgress(application.workflowStage || "screening");
   const dueDate = getNextDueDate(program?.monthlyDueDay);
+  const durationMonths = getProgramDurationMonths(program);
 
   return (
     <div className="page-stack">
@@ -714,6 +716,7 @@ function ApplicantDashboard({ user, profile, program, application, payments, tic
           </div>
           <div className="detail-row"><span>Applicant ID</span><strong>{application.id.slice(0, 10).toUpperCase()}</strong></div>
           <div className="detail-row"><span>Programme cost</span><strong>{formatMoney(application.offer?.totalProgramCost || program?.programCost || 0)}</strong></div>
+          <div className="detail-row"><span>Programme duration</span><strong>{durationMonths ? `${durationMonths} months` : "To be confirmed"}</strong></div>
           <div className="detail-row"><span>Financial aid</span><strong>{activeAid ? "Under review" : "No active request"}</strong></div>
           <div className="soft-note"><ShieldCheck size={16} /> Your application details are visible only to you and authorized admissions staff.</div>
         </section>
@@ -1008,6 +1011,7 @@ function PaymentsPage({ application, program, payments, user, runAction, downloa
   const totalPaid = verified.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
   const totalCost = getTotalProgramCost(application, program);
   const balance = Math.max(0, totalCost - totalPaid);
+  const durationMonths = getProgramDurationMonths(program);
   const submitPayment = async (event) => {
     event.preventDefault();
     if (!application) return;
@@ -1077,6 +1081,7 @@ function PaymentsPage({ application, program, payments, user, runAction, downloa
             <h4>Programme fee breakdown</h4>
             <div className="detail-row"><span>Programme tuition</span><strong>{formatMoney(program?.programCost || totalCost)}</strong></div>
             <div className="detail-row"><span>Registration fee</span><strong>{formatMoney(application.offer?.registrationFee || program?.registrationFee || 0)}</strong></div>
+            <div className="detail-row"><span>Estimated duration</span><strong>{durationMonths ? `${durationMonths} months` : "To be confirmed"}</strong></div>
             <div className="detail-row total-row"><span>Total programme cost</span><strong>{formatMoney(totalCost)}</strong></div>
             <p className="page-footnote">Monthly due day: {program?.monthlyDueDay || "To be confirmed"} · Monthly instalment: {formatMoney(application.offer?.monthlyInstallment || program?.monthlyInstallment || 0)}</p>
           </div>
@@ -1609,6 +1614,7 @@ function AdminPrograms({ programs, user, runAction }) {
     softReviewThreshold: "60", paymentMethodLabel: "Bank transfer or in-person", paymentInstructions: "",
     criteria: DEFAULT_SCREENING_CRITERIA,
   });
+  const formDurationMonths = getProgramDurationMonths(form);
   const updateCriterion = (index, key, value) => {
     const criteria = form.criteria.map((item, itemIndex) => itemIndex === index
       ? { ...item, [key]: key === "weight" ? Number(value) : value }
@@ -1677,7 +1683,22 @@ function AdminPrograms({ programs, user, runAction }) {
       <div className="page-intro"><div><p className="eyebrow">PROGRAMME GOVERNANCE</p><h2>Programs & criteria</h2><p>Only open programmes can be attached to a new applicant record. Screening is a staff aid, not an automatic decision.</p></div></div>
       <section className="panel">
         <PanelHeading eyebrow="CURRENT CATALOGUE" title="Programme availability" />
-        <div className="program-list">{programs.map((program) => <div className="program-row" key={program.id}><div><strong>{program.name}</strong><span>{program.faculty} · {formatMoney(program.programCost)}</span><small>{program.criteria?.length || 5} pre-review criteria · {program.financialProofRequired ? "Proof may be required" : "No default proof requirement"} · {program.retakeAllowed ? "Retake available" : "No retake by default"}</small></div><div className="inline-actions"><button type="button" className="button button-outline" onClick={() => editProgram(program)}>Edit</button><button type="button" className={`status-pill ${program.acceptingApplications ? "status-approved" : "status-neutral"}`} onClick={() => toggleAccepting(program)}>{program.acceptingApplications ? "Accepting applications" : "Closed"}</button></div></div>)}
+        <div className="program-list">{programs.map((program) => {
+          const durationMonths = getProgramDurationMonths(program);
+          return (
+            <div className="program-row" key={program.id}>
+              <div>
+                <strong>{program.name}</strong>
+                <span>{program.faculty} · {formatMoney(program.programCost)} · {durationMonths ? `${durationMonths} months` : "Duration to be confirmed"}</span>
+                <small>{program.criteria?.length || 5} pre-review criteria · {program.financialProofRequired ? "Proof may be required" : "No default proof requirement"} · {program.retakeAllowed ? "Retake available" : "No retake by default"}</small>
+              </div>
+              <div className="inline-actions">
+                <button type="button" className="button button-outline" onClick={() => editProgram(program)}>Edit</button>
+                <button type="button" className={`status-pill ${program.acceptingApplications ? "status-approved" : "status-neutral"}`} onClick={() => toggleAccepting(program)}>{program.acceptingApplications ? "Accepting applications" : "Closed"}</button>
+              </div>
+            </div>
+          );
+        })}
           {!programs.length && <p className="muted">Add programmes below. No programme is assumed to be open by default.</p>}</div>
       </section>
       <section className="panel">
@@ -1688,6 +1709,10 @@ function AdminPrograms({ programs, user, runAction }) {
           <label>Programme tuition (ZAR)<input required type="number" min="0" step="0.01" value={form.programCost} onChange={(event) => setForm({ ...form, programCost: event.target.value })} /></label>
           <label>Registration fee (ZAR)<input type="number" min="0" step="0.01" value={form.registrationFee} onChange={(event) => setForm({ ...form, registrationFee: event.target.value })} /></label>
           <label>Monthly instalment (ZAR)<input type="number" min="0" step="0.01" value={form.monthlyInstallment} onChange={(event) => setForm({ ...form, monthlyInstallment: event.target.value })} /></label>
+          <p className="full-span field-note">
+            Estimated programme duration: {formDurationMonths ? `${formDurationMonths} months` : "enter tuition and a monthly instalment to calculate"}.
+            {formDurationMonths ? " Based on the monthly instalments plus one final month." : ""}
+          </p>
           <label>Monthly due day<input type="number" min="1" max="28" value={form.monthlyDueDay} onChange={(event) => setForm({ ...form, monthlyDueDay: event.target.value })} /></label>
           <label>Soft-review threshold<input type="number" min="0" max="100" required value={form.softReviewThreshold} onChange={(event) => setForm({ ...form, softReviewThreshold: event.target.value })} /></label>
           <label>Payment method label<input value={form.paymentMethodLabel} onChange={(event) => setForm({ ...form, paymentMethodLabel: event.target.value })} /></label>
