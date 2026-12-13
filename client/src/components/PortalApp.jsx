@@ -3,12 +3,14 @@ import {
   addDoc,
   collection,
   doc,
+  getDoc,
   onSnapshot,
   query,
   serverTimestamp,
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from "firebase/firestore";
 import {
   onAuthStateChanged,
@@ -1790,13 +1792,46 @@ function AdminApplicationProgress({ applications, programs, selectedApplication,
 
     setInvitationBusy(true);
     return runAction(async () => {
+      const invitationId = crypto.randomUUID().replace(/-/g, "");
+      const invitationRef = doc(db, "invitations", invitationId);
+      const applicationRef = doc(db, "applications", selectedApplication.id);
+      const batch = writeBatch(db);
+
+      if (selectedApplication.invitationId) {
+        const previousInvitationRef = doc(db, "invitations", selectedApplication.invitationId);
+        const previousInvitation = await getDoc(previousInvitationRef);
+        if (previousInvitation.exists() && ["pending", "sent"].includes(previousInvitation.data().status)) {
+          batch.update(previousInvitationRef, {
+            status: "revoked",
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+
+      batch.set(invitationRef, {
+        applicationId: selectedApplication.id,
+        targetEmail: normalizeEmail(selectedApplication.applicantEmail),
+        applicantName: selectedApplication.applicantName || "",
+        status: "pending",
+        expiresAt: new Date(Date.now() + 72 * 60 * 60 * 1000),
+        createdBy: user.uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      batch.update(applicationRef, {
+        invitationId,
+        invitationStatus: "pending",
+        updatedAt: serverTimestamp(),
+      });
+      await batch.commit();
+
       const response = await fetch(`${ADMISSIONS_API_URL}/send-invitation`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${await user.getIdToken(true)}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ applicationId: selectedApplication.id }),
+        body: JSON.stringify({ invitationId }),
       });
       let result;
       try {
