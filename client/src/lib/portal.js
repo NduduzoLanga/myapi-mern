@@ -17,6 +17,8 @@ export const APPLICATION_STAGE_LABELS = {
   review: "Application review",
   offer: "Offer of study",
   enrolled: "Registration",
+  unsuccessful: "Unsuccessful",
+  forfeited: "Accepted another offer",
 };
 
 export const DEFAULT_SCREENING_CRITERIA = [
@@ -94,8 +96,14 @@ export const getNextDueDate = (dueDay = 1) => {
 };
 
 export const getTotalProgramCost = (application, program) => {
-  const offerCost = Number(application?.offer?.totalProgramCost);
-  if (offerCost > 0) return offerCost;
+  const offer = application?.offer;
+  const offerCost = Number(offer?.totalProgramCost);
+  if (application?.offer && Number.isFinite(offerCost)) {
+    const netTuition = offer.netTuition != null && Number.isFinite(Number(offer.netTuition))
+      ? Number(offer.netTuition)
+      : Math.max(0, offerCost - Number(offer.approvedSupportAmount || 0));
+    return netTuition + Number(offer.registrationFee || 0);
+  }
   return Number(program?.programCost || 0) + Number(program?.registrationFee || 0);
 };
 
@@ -114,9 +122,18 @@ export const addTimelineEvent = async ({
     createdAt: serverTimestamp(),
   });
 
-export const downloadStatement = ({ application, payments, totalCost }) => {
+export const downloadStatement = ({ application, payments, totalCost, offer }) => {
   const verifiedPayments = payments.filter((payment) => payment.status === "verified");
   const paid = verifiedPayments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+  const grossTuition = Number(offer?.totalProgramCost ?? totalCost) || 0;
+  const approvedSupport = Math.min(grossTuition, Math.max(0, Number(offer?.approvedSupportAmount) || 0));
+  const netTuition = Number.isFinite(Number(offer?.netTuition))
+    ? Number(offer.netTuition)
+    : grossTuition - approvedSupport;
+  const registrationFee = Number(offer?.registrationFee) || 0;
+  const oneTimeTuitionSupport = Number(offer?.oneTimeTuitionSupportAmount) || 0;
+  const monthlyTuitionSupport = Number(offer?.monthlySupportAmount) || 0;
+  const registrationWaiver = Number(offer?.registrationWaiverAmount) || 0;
   const rows = [
     ["Azania Paragon Institute — Fee Statement"],
     ["Applicant", application.applicantName || ""],
@@ -132,7 +149,38 @@ export const downloadStatement = ({ application, payments, totalCost }) => {
       Number(payment.amount || 0).toFixed(2),
     ]),
     [],
-    ["Programme cost", "", "", "", Number(totalCost || 0).toFixed(2)],
+    ["Programme tuition", "", "", "", grossTuition.toFixed(2)],
+    ...(oneTimeTuitionSupport > 0
+      ? [["One-off tuition support", "", "", "", (-oneTimeTuitionSupport).toFixed(2)]]
+      : []),
+    ...(monthlyTuitionSupport > 0
+      ? [[`Monthly tuition support · ${Number(offer.monthlySupportMonths) || 0} month(s)`, "", "", "", (-monthlyTuitionSupport).toFixed(2)]]
+      : []),
+    ...(!oneTimeTuitionSupport && !monthlyTuitionSupport && approvedSupport > 0
+      ? [["Approved financial support", "", "", "", (-approvedSupport).toFixed(2)]]
+      : []),
+    ["Net tuition payable", "", "", "", netTuition.toFixed(2)],
+    ...(Number(offer?.grossRegistrationFee) > registrationFee
+      ? [["Registration fee before support", "", "", "", Number(offer.grossRegistrationFee).toFixed(2)]]
+      : []),
+    ...(registrationWaiver > 0
+      ? [["Registration discount / waiver", "", "", "", (-registrationWaiver).toFixed(2)]]
+      : []),
+    ["Registration fee", "", "", "", registrationFee.toFixed(2)],
+    ["Total payable", "", "", "", Number(totalCost || 0).toFixed(2)],
+    ...(Array.isArray(offer?.paymentSchedule) && offer.paymentSchedule.length
+      ? [
+        [],
+        ["Monthly payment schedule"],
+        ["Month", "Tuition before aid", "Monthly support", "Amount due"],
+        ...offer.paymentSchedule.map((installment) => [
+          installment.month,
+          Number(installment.grossAmount || 0).toFixed(2),
+          Number(installment.supportAmount || 0).toFixed(2),
+          Number(installment.amount || 0).toFixed(2),
+        ]),
+      ]
+      : []),
     ["Verified payments", "", "", "", paid.toFixed(2)],
     ["Outstanding balance", "", "", "", Math.max(0, Number(totalCost || 0) - paid).toFixed(2)],
   ];

@@ -1,0 +1,17 @@
+{
+  "name": "azania-entrance-assessment",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --format=esm --outfile=assets/main.js",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@tensorflow-models/blazeface": "0.1.0",
+    "@tensorflow-models/coco-ssd": "2.2.3",
+    "@tensorflow/tfjs": "4.22.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.0"
+  }
+}

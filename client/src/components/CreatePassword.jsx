@@ -7,7 +7,6 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
-  updateProfile,
 } from "firebase/auth";
 import { doc, getDoc, serverTimestamp, writeBatch } from "firebase/firestore";
 import { ArrowRight, CheckCircle2, LoaderCircle, LockKeyhole, ShieldCheck } from "lucide-react";
@@ -28,6 +27,8 @@ export default function CreatePassword() {
   const [invitation, setInvitation] = useState(null);
   const [invitationState, setInvitationState] = useState("checking");
   const [user, setUser] = useState(null);
+  const [email, setEmail] = useState("");
+  const [authRevision, setAuthRevision] = useState(0);
   const [mode, setMode] = useState("create");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -71,7 +72,7 @@ export default function CreatePassword() {
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
-      } else if (profileSnapshot.data().portalAccess !== true) {
+      } else if (profileSnapshot.data().portalAccess !== true || profileSnapshot.data().invitationId !== invitationId) {
         batch.update(profileRef, {
           invitationId,
           portalAccess: true,
@@ -99,6 +100,12 @@ export default function CreatePassword() {
       setInvitationState("invalid");
       return undefined;
     }
+    if (!user?.emailVerified) {
+      setInvitation(null);
+      setInvitationState("authenticate");
+      return undefined;
+    }
+    setInvitationState("checking");
 
     getDoc(doc(db, "invitations", invitationId)).then((snapshot) => {
       if (!active) return;
@@ -120,7 +127,7 @@ export default function CreatePassword() {
     });
 
     return () => { active = false; };
-  }, [invitationId]);
+  }, [authRevision, invitationId, user?.email, user?.emailVerified]);
 
   useEffect(() => onAuthStateChanged(auth, (currentUser) => {
     setUser(currentUser);
@@ -135,6 +142,10 @@ export default function CreatePassword() {
     event.preventDefault();
     setError("");
     setMessage("");
+    if (!email.trim()) {
+      setError("Enter the email address that received this invitation.");
+      return;
+    }
     if (password.length < 6) {
       setError("Choose a password with at least six characters.");
       return;
@@ -146,11 +157,10 @@ export default function CreatePassword() {
 
     setBusy(true);
     try {
-      const credential = await createUserWithEmailAndPassword(auth, invitation.targetEmail, password);
-      if (invitation.applicantName) await updateProfile(credential.user, { displayName: invitation.applicantName });
+      const credential = await createUserWithEmailAndPassword(auth, normalizeEmail(email), password);
       await sendEmailVerification(credential.user, { url: window.location.href });
       setUser(credential.user);
-      setMessage("Your password is set. Verify your email using the Firebase message, then return to this page to activate portal access.");
+      setMessage("Your password is set. Verify this email, then return to this page to validate your invitation and activate portal access.");
     } catch (createError) {
       setError(authMessage(createError));
     } finally {
@@ -166,7 +176,7 @@ export default function CreatePassword() {
     try {
       await signInWithEmailAndPassword(
         auth,
-        normalizeEmail(invitation.targetEmail),
+        normalizeEmail(String(form.get("email") || "")),
         String(form.get("password") || ""),
       );
     } catch (signInError) {
@@ -194,9 +204,14 @@ export default function CreatePassword() {
     setError("");
     try {
       await reload(auth.currentUser);
+      await auth.currentUser.getIdToken(true);
       const refreshedUser = auth.currentUser;
       setUser(refreshedUser);
-      if (refreshedUser.emailVerified) await claimAccess(refreshedUser);
+      setAuthRevision((value) => value + 1);
+      if (refreshedUser.emailVerified) {
+        setMessage("Email verified. Checking your invitation securely.");
+        setBusy(false);
+      }
       else {
         setMessage("Your email is not verified yet. Open the verification message and try again.");
         setBusy(false);
@@ -207,13 +222,96 @@ export default function CreatePassword() {
     }
   };
 
+  const resendVerification = async () => {
+    if (!auth.currentUser) return;
+    setBusy(true);
+    setError("");
+    try {
+      await sendEmailVerification(auth.currentUser, { url: window.location.href });
+      setMessage("A new verification link has been sent to your email.");
+    } catch (verificationError) {
+      setError(verificationError.message || "Could not send another verification email.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (invitationState === "checking") return <SetupLoading />;
   if (invitationState !== "ready") {
-    const title = invitationState === "used" ? "Invitation already used" : "Invitation unavailable";
-    const body = invitationState === "used"
-      ? "This one-time access link has already been claimed. Sign in through the admissions portal or contact admissions if you need help."
-      : "This access link is invalid, expired or no longer active. Contact admissions to request a new invitation.";
-    return <SetupMessage title={title} body={body} />;
+    if (user?.emailVerified) {
+      return (
+        <SetupCard>
+          <span className="setup-icon"><ShieldCheck size={22} /></span>
+          <p className="eyebrow">MYAPI ADMISSIONS</p>
+          <h1>Invitation unavailable</h1>
+          <p className="muted">This invitation could not be verified for the signed-in email. Sign out and use the email address that received the invitation.</p>
+          {error && <p className="form-error" role="alert">{error}</p>}
+          <button type="button" className="button button-primary full-button" onClick={() => signOut(auth)}>Switch accounts</button>
+        </SetupCard>
+      );
+    }
+    if (user && !user.emailVerified) {
+      return (
+        <SetupCard>
+          <span className="setup-icon"><ShieldCheck size={22} /></span>
+          <p className="eyebrow">ONE QUICK SECURITY STEP</p>
+          <h1>Verify your email</h1>
+          <p className="muted">We sent a verification link to <strong>{user.email}</strong>. Verify it, return to this page, and we'll check the invitation against that address.</p>
+          {message && <p className="setup-message" role="status">{message}</p>}
+          {error && <p className="form-error" role="alert">{error}</p>}
+          <button type="button" className="button button-primary full-button" onClick={refreshVerification} disabled={busy}>
+            {busy ? "Checking..." : "I've verified my email"} <ArrowRight size={17} />
+          </button>
+          <button type="button" className="button button-outline setup-google" onClick={resendVerification} disabled={busy}>Resend verification email</button>
+          <button type="button" className="text-button setup-secondary" onClick={() => signOut(auth)}>Sign out</button>
+        </SetupCard>
+      );
+    }
+    if (invitationState === "invalid" || invitationState === "used" || invitationState === "expired") {
+      const title = invitationState === "used" ? "Invitation already used" : "Invitation unavailable";
+      const body = invitationState === "used"
+        ? "This one-time access link has already been claimed. Sign in through the admissions portal or contact admissions if you need help."
+        : "This access link is invalid, expired or no longer active. Contact admissions to request a new invitation.";
+      return <SetupMessage title={title} body={body} />;
+    }
+    return (
+      <SetupCard>
+        <span className="setup-icon"><LockKeyhole size={22} /></span>
+        <p className="eyebrow">MYAPI ADMISSIONS</p>
+        <h1>{mode === "create" ? "Create your password" : "Welcome back"}</h1>
+        <p className="muted">Use the verified email address that received this one-time invitation. We only reveal invitation details after verifying that address.</p>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        {message && <p className="setup-message" role="status">{message}</p>}
+        {mode === "create" ? (
+          <form className="login-form" onSubmit={createAccount}>
+            <label>Invited email<input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
+            <label>Password<input type="password" autoComplete="new-password" minLength={6} value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
+            <label>Confirm password<input type="password" autoComplete="new-password" minLength={6} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required /></label>
+            <button type="submit" className="button button-primary login-submit" disabled={busy}>
+              {busy ? "Setting up..." : "Create password"} {!busy && <ArrowRight size={17} />}
+            </button>
+          </form>
+        ) : (
+          <form className="login-form" onSubmit={signIn}>
+            <label>Invited email<input type="email" name="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
+            <label>Password<input type="password" name="password" autoComplete="current-password" required /></label>
+            <button type="submit" className="button button-primary login-submit" disabled={busy}>
+              {busy ? "Signing in..." : "Sign in and activate"} {!busy && <ArrowRight size={17} />}
+            </button>
+          </form>
+        )}
+        <button type="button" className="button button-outline setup-google" onClick={signInWithGoogle} disabled={busy}>
+          Continue with Google
+        </button>
+        <p className="setup-switch">
+          {mode === "create" ? "Already have an account?" : "Need to set a password?"}
+          <button type="button" onClick={() => { setError(""); setMode(mode === "create" ? "signin" : "create"); }}>
+            {mode === "create" ? "Sign in" : "Create password"}
+          </button>
+        </p>
+        <p className="login-footnote">This link expires after 72 hours and can be used once. If you did not expect this invitation, contact admissions.</p>
+      </SetupCard>
+    );
   }
 
   if (user && normalizeEmail(user.email) !== normalizeEmail(invitation.targetEmail)) {

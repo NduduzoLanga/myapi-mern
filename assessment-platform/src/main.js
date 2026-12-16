@@ -1,0 +1,680 @@
+import { ASSESSMENT_API, PRIVACY_CONSENT, PRIVACY_NOTICE } from "./config.js";
+import { prepareProctoring, startProctoring } from "./proctoring.js";
+
+const app = document.querySelector("#app");
+const params = new URLSearchParams(location.search);
+let reference = (params.get("ref") || "").trim().toUpperCase();
+let candidateApplicationId = "";
+let candidateDetails = null;
+let exam = null;
+let timerHandle = null;
+let saveHandle = null;
+let answers = {};
+let expiredAt = 0;
+let saving = false;
+let submitting = false;
+let attemptToken = "";
+let attemptStorageWarning = "";
+let navigationVersion = 1;
+let currentQuestion = 1;
+let sectionIntroPending = false;
+let cameraStream = null;
+let screenStream = null;
+let proctoringStop = null;
+let proctoringModelsReady = false;
+
+function attemptStorageKey() {
+  return `azania-assessment-attempt:${reference}`;
+}
+
+function loadAttemptToken() {
+  try {
+    return sessionStorage.getItem(attemptStorageKey()) || "";
+  } catch (error) {
+    console.error("Could not read the assessment resume token from this browser session.", error);
+    attemptStorageWarning = "This browser cannot store a private resume token. Keep this tab open until you submit, or contact admissions if you lose access.";
+    return "";
+  }
+}
+
+function escapeHtml(value = "") {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character]);
+}
+
+async function request(action, payload = {}) {
+  const response = await fetch(ASSESSMENT_API, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      action,
+      reference,
+      ...(candidateApplicationId ? { applicationId: candidateApplicationId } : {}),
+      ...(attemptToken ? { attemptToken } : {}),
+      ...payload,
+    }),
+  });
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error("The assessment service returned an unreadable response. Contact admissions.");
+  }
+  if (!response.ok) throw new Error(result.error || "The assessment request could not be completed.");
+  return result;
+}
+
+function renderError(message) {
+  app.innerHTML = `
+    <section class="card message-card" role="alert">
+      <span class="mark"><img class="brand-icon" src="/favicon.png" alt="" /></span>
+      <p class="eyebrow">ASSESSMENT ACCESS</p>
+      <h1>We could not open this assessment</h1>
+      <p>${escapeHtml(message)}</p>
+      <p class="muted">Open the unique access link from your appointment email or contact admissions for help.</p>
+    </section>`;
+}
+
+function renderApplicationIdEntry(message = "") {
+  app.innerHTML = `
+    <section class="card message-card">
+      <span class="mark"><img class="brand-icon" src="/favicon.png" alt="" /></span>
+      <p class="eyebrow">AZANIA PARAGON INSTITUTE</p>
+      <h1>Confirm your application</h1>
+      <p class="muted">Enter the Application ID shown in your admissions portal. We will confirm the appointment details before you continue.</p>
+      ${message ? `<p class="storage-warning" role="alert">${escapeHtml(message)}</p>` : ""}
+      <form id="application-form">
+        <label class="reference-entry-label" for="application-input">Application ID</label>
+        <input id="application-input" name="applicationId" type="text" inputmode="text" maxlength="128" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Application ID" required />
+        <button class="button primary" type="submit">Confirm application</button>
+      </form>
+    </section>`;
+  document.querySelector("#application-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const entered = document.querySelector("#application-input").value.trim();
+    if (!entered || entered.length > 128) {
+      renderApplicationIdEntry("Enter the Application ID shown in your portal.");
+      return;
+    }
+    const button = document.querySelector("#application-form button");
+    button.disabled = true;
+    button.textContent = "Verifying securely…";
+    try {
+      const result = await request("verify", { applicationId: entered });
+      candidateApplicationId = entered;
+      candidateDetails = result.candidate;
+      renderCandidateConfirmation();
+    } catch (error) {
+      renderApplicationIdEntry(error.message);
+    }
+  });
+}
+
+function renderCandidateConfirmation() {
+  app.innerHTML = `
+    <section class="card message-card">
+      <span class="mark"><img class="brand-icon" src="/favicon.png" alt="" /></span>
+      <p class="eyebrow">AZANIA PARAGON INSTITUTE</p>
+      <h1>Confirm your details</h1>
+      <p class="muted">Check that these details match you and your appointment before continuing.</p>
+      <dl class="ticket-grid">
+        <div><dt>Candidate</dt><dd>${escapeHtml(candidateDetails.name)}</dd></div>
+        <div><dt>Application ID</dt><dd>${escapeHtml(candidateDetails.applicationId)}</dd></div>
+        <div><dt>Programme</dt><dd>${escapeHtml(candidateDetails.programme)}</dd></div>
+        <div><dt>Email on application</dt><dd>${escapeHtml(candidateDetails.email || "Not recorded")}</dd></div>
+        <div><dt>Date</dt><dd>${escapeHtml(candidateDetails.date)}</dd></div>
+        <div><dt>Time</dt><dd>${escapeHtml(candidateDetails.time)}</dd></div>
+        <div class="wide"><dt>Venue / session details</dt><dd>${escapeHtml(candidateDetails.venue)}</dd></div>
+      </dl>
+      <label class="consent"><input id="details-confirmed" type="checkbox" /> <span>These details are mine and match my appointment.</span></label>
+      <button class="button primary" id="continue-button" disabled>Continue to setup instructions</button>
+    </section>`;
+  const checkbox = document.querySelector("#details-confirmed");
+  const button = document.querySelector("#continue-button");
+  checkbox.addEventListener("change", () => { button.disabled = !checkbox.checked; });
+  button.addEventListener("click", renderInstructions);
+}
+
+function renderInstructions(isResuming = false) {
+  const appointmentTiming = [candidateDetails?.date, candidateDetails?.time].filter(Boolean).join(" at ");
+  const timerMessage = isResuming
+    ? "Your original timer continues while you restore the required permissions."
+    : "The 90-minute timer starts only after you select Begin test.";
+  app.innerHTML = `
+    <section class="card assessment-landing-card">
+      <div class="assessment-landing-heading">
+        <span class="mark"><img class="brand-icon" src="/favicon.png" alt="" /></span>
+        <div><p class="eyebrow">AZANIA PARAGON INSTITUTE</p><span class="landing-status"><i></i> ${isResuming ? "Assessment in progress" : "Appointment confirmed"}</span></div>
+      </div>
+      <p class="eyebrow">ASSESSMENT SETUP</p>
+      <h1>${isResuming ? "Reconnect to your assessment" : "Prepare your workspace"}</h1>
+      <p class="muted">${appointmentTiming ? `Your appointment is confirmed for ${escapeHtml(appointmentTiming)}. ` : ""}${timerMessage}</p>
+      <div class="assessment-readiness-cards">
+        <article><span>01</span><strong>One question at a time</strong><small>Move forward when you are ready; previous questions lock.</small></article>
+        <article><span>02</span><strong>90-minute session</strong><small>${isResuming ? "Your original timer continues while you reconnect." : "Your timer starts when you begin the test."}</small></article>
+        <article><span>03</span><strong>On-device proctoring</strong><small>AI checks for multiple people, missing candidate, and phones.</small></article>
+      </div>
+      <ul class="instructions">
+        <li>Use a charged device and a stable internet connection. Keep the assessment tab open.</li>
+        <li>Choose a quiet space where you can work without interruption for 90 minutes.</li>
+        <li>Read the introduction before each section and review one question and its assets per screen. You cannot return to a previous question after continuing.</li>
+        <li>Your responses save automatically. Answer the current question before moving forward.</li>
+        <li>Submit when finished. At the deadline, responses are locked and submitted for admissions review.</li>
+        <li>Three qualifying AI alerts, or loss of required permissions, ends the attempt for human review; it is not an automatic fail.</li>
+        <li>Your result is not displayed here; admissions will communicate the outcome through your portal.</li>
+      </ul>
+      <div class="privacy"><strong>Privacy and session monitoring</strong><p>${escapeHtml(PRIVACY_NOTICE)}</p></div>
+      ${attemptStorageWarning ? `<p class="storage-warning" role="status">${escapeHtml(attemptStorageWarning)}</p>` : ""}
+      <label class="consent"><input id="privacy-consent" type="checkbox" /> <span>${escapeHtml(PRIVACY_CONSENT)}</span></label>
+      <section class="proctoring-setup" aria-labelledby="proctoring-heading">
+        <h2 id="proctoring-heading">Set up required permissions</h2>
+        <p id="proctoring-status" class="muted" role="status">Grant camera and microphone access, then share your entire screen. Begin test stays locked until checks are ready.</p>
+        <div class="proctoring-preview">
+          <video id="camera-preview" autoplay muted playsinline aria-label="Local camera preview"></video>
+          <div class="proctoring-access-status">
+            <span id="camera-access-status">Camera and microphone: not granted</span>
+            <span id="screen-access-status">Screen sharing: not granted</span>
+            <span id="model-access-status">On-device AI: not loaded</span>
+          </div>
+        </div>
+        <div class="proctoring-controls">
+          <button class="button secondary" id="camera-access-button" type="button">Grant camera and microphone</button>
+          <button class="button secondary" id="screen-access-button" type="button">Share entire screen</button>
+        </div>
+      </section>
+      <button class="button primary" id="start-button" disabled>${isResuming ? "Resume assessment" : "Begin test"}</button>
+    </section>`;
+  const checkbox = document.querySelector("#privacy-consent");
+  const button = document.querySelector("#start-button");
+  const status = document.querySelector("#proctoring-status");
+  const cameraButton = document.querySelector("#camera-access-button");
+  const screenButton = document.querySelector("#screen-access-button");
+  const readiness = () => {
+    const cameraReady = cameraStream?.getTracks().some((track) => track.kind === "video" && track.readyState === "live")
+      && cameraStream?.getTracks().some((track) => track.kind === "audio" && track.readyState === "live");
+    const screenReady = screenStream?.getVideoTracks().some((track) => track.readyState === "live");
+    button.disabled = !checkbox.checked || !cameraReady || !screenReady || !proctoringModelsReady;
+  };
+  checkbox.addEventListener("change", readiness);
+  cameraButton.addEventListener("click", async () => {
+    cameraButton.disabled = true;
+    status.textContent = "Waiting for camera and microphone permission…";
+    try {
+      cameraStream?.getTracks().forEach((track) => track.stop());
+      cameraStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      document.querySelector("#camera-preview").srcObject = cameraStream;
+      document.querySelector("#camera-access-status").textContent = "Camera and microphone: ready";
+      document.querySelector("#model-access-status").textContent = "Loading on-device AI checks…";
+      await prepareProctoring();
+      proctoringModelsReady = true;
+      document.querySelector("#model-access-status").textContent = "On-device AI: ready";
+      status.textContent = "Camera and microphone are active. Grant screen sharing to continue.";
+    } catch (error) {
+      proctoringModelsReady = false;
+      cameraStream?.getTracks().forEach((track) => track.stop());
+      cameraStream = null;
+      document.querySelector("#camera-access-status").textContent = "Camera and microphone: permission or model setup failed";
+      document.querySelector("#model-access-status").textContent = "On-device AI: unavailable";
+      status.textContent = error.message || "Allow camera and microphone access, then try again.";
+    } finally {
+      cameraButton.disabled = false;
+      readiness();
+    }
+  });
+  screenButton.addEventListener("click", async () => {
+    screenButton.disabled = true;
+    status.textContent = "Choose your entire screen in the browser sharing prompt…";
+    try {
+      screenStream?.getTracks().forEach((track) => track.stop());
+      screenStream = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: "monitor" }, audio: false });
+      const track = screenStream.getVideoTracks()[0];
+      if (!track || (track.getSettings().displaySurface && track.getSettings().displaySurface !== "monitor")) {
+        screenStream.getTracks().forEach((item) => item.stop());
+        screenStream = null;
+        throw new Error("Select Entire Screen in the browser prompt to continue.");
+      }
+      document.querySelector("#screen-access-status").textContent = "Screen sharing: ready";
+      status.textContent = "Screen sharing is active. Keep it enabled throughout your assessment.";
+    } catch (error) {
+      screenStream?.getTracks().forEach((track) => track.stop());
+      screenStream = null;
+      document.querySelector("#screen-access-status").textContent = "Screen sharing: permission not granted";
+      status.textContent = error.message || "Allow screen sharing, then try again.";
+    } finally {
+      screenButton.disabled = false;
+      readiness();
+    }
+  });
+  button.addEventListener("click", () => startAssessment(isResuming));
+}
+
+function renderExam() {
+  const openEnded = new Set(exam.openEnded);
+  const questions = Array.from({ length: exam.questionCount }, (_, index) => {
+    const number = index + 1;
+    if (openEnded.has(number)) {
+      const prompt = number === 42 ? exam.finalQuestion : "";
+      return `<label class="answer-row written"><span>Question ${number} · written response${prompt ? `<small>${escapeHtml(prompt)}</small>` : ""}</span><textarea data-question="${number}" maxlength="3000" rows="3" placeholder="Write your answer and reasoning…">${escapeHtml(answers[number] || "")}</textarea></label>`;
+    }
+    return `<label class="answer-row"><span>Question ${number}</span><select data-question="${number}"><option value="">Select an answer</option>${["A", "B", "C", "D", "E"].map((choice) => `<option value="${choice}" ${answers[number] === choice ? "selected" : ""}>${choice}</option>`).join("")}</select></label>`;
+  }).join("");
+  app.innerHTML = `
+    <header class="exam-header">
+      <div><p class="eyebrow">AZANIA PARAGON INSTITUTE</p><h1>Entrance assessment</h1></div>
+      <div class="timer-wrap"><span>TIME REMAINING</span><strong id="timer">90:00</strong></div>
+    </header>
+    ${attemptStorageWarning ? `<p class="storage-warning">${escapeHtml(attemptStorageWarning)}</p>` : ""}
+    <div class="exam-layout">
+      <section class="paper-panel"><h2>Candidate paper</h2><p class="muted">The paper is read-only. Enter responses in the answer panel.</p><iframe title="Assigned entrance assessment paper" src="${escapeHtml(exam.paper)}#toolbar=0&navpanes=0"></iframe></section>
+      <section class="answers-panel"><h2>Your responses</h2><p id="save-status" class="muted" aria-live="polite">Responses save automatically.</p><p id="monitoring-status" class="muted" aria-live="polite">On-device checks are active. Raw camera and screen video are not recorded or uploaded.</p><div class="answer-list">${questions}</div><button class="button primary" id="submit-button">Submit assessment</button></section>
+    </div>`;
+  app.classList.add("exam-active");
+  document.querySelectorAll("[data-question]").forEach((input) => {
+    input.addEventListener("input", () => {
+      answers[input.dataset.question] = input.value;
+      document.querySelector("#save-status").textContent = "Saving responses…";
+      window.clearTimeout(saveHandle);
+      saveHandle = window.setTimeout(saveAnswers, 500);
+    });
+  });
+  document.querySelector("#submit-button").addEventListener("click", () => submitAssessment(Date.now() >= expiredAt));
+  timerHandle = window.setInterval(updateTimer, 1000);
+  updateTimer();
+}
+
+function currentSection() {
+  return exam.sections.find((section) => (
+    currentQuestion >= section.start && currentQuestion <= section.end
+  ));
+}
+
+function examHeader() {
+  return `
+    <header class="exam-header">
+      <div class="assessment-brand">
+        <span class="mark"><img class="brand-icon" src="/favicon.png" alt="" /></span>
+        <div><p class="eyebrow">AZANIA PARAGON INSTITUTE</p><h1>Entrance assessment</h1></div>
+      </div>
+      <div class="timer-wrap"><span>TIME REMAINING</span><strong id="timer">90:00</strong></div>
+    </header>`;
+}
+
+function renderSequentialAssessment() {
+  app.classList.add("exam-active");
+  if (sectionIntroPending) {
+    renderSectionIntroduction();
+  } else {
+    renderSequentialQuestion();
+  }
+  if (!timerHandle) {
+    timerHandle = window.setInterval(updateTimer, 1000);
+  }
+  updateTimer();
+}
+
+function renderSectionIntroduction() {
+  const section = currentSection();
+  if (!section) {
+    renderError("The assessment section could not be loaded. Contact admissions before continuing.");
+    return;
+  }
+  app.innerHTML = `
+    <div class="sequential-exam">
+      ${examHeader()}
+      <main class="sequential-main">
+        <div class="section-stepper" aria-label="Assessment section progress">
+          ${exam.sections.map((item, index) => `<div class="${item.start === section.start ? "active" : item.end < currentQuestion ? "complete" : ""}"><span>${item.end < currentQuestion ? "✓" : index + 1}</span><small>${escapeHtml(item.title)}</small></div>`).join("")}
+        </div>
+        <section class="section-introduction card">
+          <p class="eyebrow">SECTION ${exam.sections.indexOf(section) + 1} OF ${exam.sections.length} · QUESTIONS ${escapeHtml(section.questions)}</p>
+          <h1>${escapeHtml(section.title)}</h1>
+          <p class="section-background">${escapeHtml(section.focus)}</p>
+          <div class="section-instructions">
+            <h2>Before you begin</h2>
+            <ul class="instructions">
+              <li>Read the question and any included diagram carefully before responding.</li>
+              <li>Choose one option for multiple-choice questions or write your reasoning for written questions.</li>
+              <li>After continuing, you cannot return to an earlier question.</li>
+            </ul>
+          </div>
+          <p class="muted">Your assessment timer continues while you read these instructions.</p>
+          <button class="button primary" id="begin-section-button">Begin this section</button>
+        </section>
+      </main>
+    </div>`;
+  app.querySelector("#begin-section-button").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    button.textContent = "Opening section…";
+    try {
+      const progress = await request("progress", {
+        intent: "begin-section",
+        currentQuestion,
+      });
+      currentQuestion = progress.currentQuestion;
+      sectionIntroPending = progress.sectionIntroPending;
+      exam = {
+        ...exam,
+        sections: progress.sections,
+        questionPapers: progress.questionPapers,
+      };
+      renderSequentialAssessment();
+    } catch (error) {
+      button.disabled = false;
+      button.textContent = "Begin this section";
+      const status = app.querySelector("#section-status");
+      if (status) status.textContent = error.message;
+      else button.insertAdjacentHTML("beforebegin", `<p class="storage-warning" id="section-status" role="alert">${escapeHtml(error.message)}</p>`);
+    }
+  });
+}
+
+function renderSequentialQuestion() {
+  const section = currentSection();
+  const questionPaper = exam.questionPapers?.[currentQuestion];
+  if (!section || !questionPaper) {
+    renderError("This question could not be loaded. Contact admissions before continuing.");
+    return;
+  }
+  const openEnded = exam.openEnded.includes(currentQuestion);
+  const value = String(answers[currentQuestion] || "");
+  const canContinue = Boolean(value.trim());
+  const answerControl = openEnded
+    ? `<label class="single-answer written"><span>Your written response</span><textarea data-question="${currentQuestion}" maxlength="3000" rows="5" placeholder="Write your answer and reasoning…">${escapeHtml(value)}</textarea></label>`
+    : `<label class="single-answer"><span>Your answer</span><select data-question="${currentQuestion}"><option value="">Select an answer</option>${["A", "B", "C", "D", "E"].map((choice) => `<option value="${choice}" ${value === choice ? "selected" : ""}>${choice}</option>`).join("")}</select></label>`;
+  const isFinalQuestion = currentQuestion === exam.questionCount;
+  app.innerHTML = `
+    <div class="sequential-exam">
+      ${examHeader()}
+      <main class="sequential-main">
+        <div class="question-progress">
+          <div><span>SECTION ${exam.sections.indexOf(section) + 1}</span><strong>${escapeHtml(section.title)}</strong></div>
+          <span class="question-count">QUESTION ${currentQuestion} OF ${exam.questionCount}</span>
+          <progress value="${currentQuestion}" max="${exam.questionCount}" aria-label="Assessment question progress"></progress>
+        </div>
+        ${attemptStorageWarning ? `<p class="storage-warning">${escapeHtml(attemptStorageWarning)}</p>` : ""}
+        <section class="single-question-card card">
+          <div class="question-heading"><span class="question-number">Q${currentQuestion}</span><div><p class="eyebrow">${openEnded ? "WRITTEN RESPONSE" : "MULTIPLE CHOICE"}</p><h2>Question ${currentQuestion}</h2></div></div>
+          <div class="question-paper"><iframe title="Question ${currentQuestion} and its assessment assets" src="${escapeHtml(questionPaper)}#toolbar=0&navpanes=0" loading="eager"></iframe></div>
+          ${answerControl}
+          <p id="save-status" class="muted" aria-live="polite">Responses save automatically.</p>
+          <p id="monitoring-status" class="muted" aria-live="polite">On-device checks are active. Raw camera and screen video are not recorded or uploaded.</p>
+          <p class="forward-only-note">Once you continue, this response is locked and you cannot return to this question.</p>
+          <div class="question-actions">
+            ${isFinalQuestion
+              ? `<button class="button primary" id="submit-button" ${canContinue ? "" : "disabled"}>Submit assessment</button>`
+              : `<button class="button primary" id="next-question-button" ${canContinue ? "" : "disabled"}>Continue to next question</button>`}
+          </div>
+        </section>
+      </main>
+    </div>`;
+  const input = app.querySelector("[data-question]");
+  const nextButton = app.querySelector("#next-question-button");
+  const submitButton = app.querySelector("#submit-button");
+  const updateAnswer = () => {
+    answers[currentQuestion] = input.value;
+    if (nextButton) nextButton.disabled = !input.value.trim();
+    if (submitButton) submitButton.disabled = !input.value.trim();
+    const status = app.querySelector("#save-status");
+    if (status) status.textContent = "Saving response…";
+    window.clearTimeout(saveHandle);
+    saveHandle = window.setTimeout(saveAnswers, 500);
+  };
+  input.addEventListener("input", updateAnswer);
+  input.addEventListener("change", updateAnswer);
+  if (nextButton) {
+    nextButton.addEventListener("click", async () => {
+      nextButton.disabled = true;
+      nextButton.textContent = "Saving response…";
+      window.clearTimeout(saveHandle);
+      if (!await saveAnswers()) {
+        nextButton.disabled = false;
+        nextButton.textContent = "Continue to next question";
+        return;
+      }
+      try {
+        const progress = await request("progress", {
+          intent: "advance",
+          currentQuestion,
+        });
+        currentQuestion = progress.currentQuestion;
+        sectionIntroPending = progress.sectionIntroPending;
+        exam = {
+          ...exam,
+          sections: progress.sections,
+          questionPapers: progress.questionPapers,
+        };
+        renderSequentialAssessment();
+      } catch (error) {
+        const status = app.querySelector("#save-status");
+        if (status) status.textContent = error.message;
+        nextButton.disabled = false;
+        nextButton.textContent = "Continue to next question";
+      }
+    });
+  }
+  if (submitButton) {
+    submitButton.addEventListener("click", async () => {
+      window.clearTimeout(saveHandle);
+      if (!await saveAnswers()) return;
+      submitAssessment(Date.now() >= expiredAt);
+    });
+  }
+}
+
+async function startAssessment(isResuming = false) {
+  const button = document.querySelector("#start-button");
+  if (!cameraStream || !screenStream || !proctoringModelsReady) return;
+  button.disabled = true;
+  button.textContent = isResuming ? "Reconnecting securely…" : "Starting securely…";
+  try {
+    if (!isResuming) {
+      const result = await request("start");
+      exam = result.exam;
+      answers = result.answers || {};
+      expiredAt = new Date(result.expiresAt).getTime();
+      navigationVersion = Number(result.navigationVersion) || 1;
+      currentQuestion = Number(result.currentQuestion) || 1;
+      sectionIntroPending = Boolean(result.sectionIntroPending);
+      attemptToken = result.attemptToken || "";
+      if (attemptToken) {
+        try {
+          sessionStorage.setItem(attemptStorageKey(), attemptToken);
+        } catch (error) {
+          console.error("Could not persist the assessment resume token in this browser session.", error);
+          attemptStorageWarning = "This browser cannot save the private resume token. Keep this tab open until you submit, or contact admissions if you lose access.";
+        }
+      }
+    }
+    window.addEventListener("visibilitychange", recordVisibilityChange);
+    proctoringStop = await startProctoring({
+      cameraStream,
+      screenStream,
+      onAlert: async ({ signal, screenshot }) => {
+        const signalId = crypto.randomUUID();
+        const result = await request("proctor-signal", { signal, screenshot, signalId });
+        const status = document.querySelector("#monitoring-status");
+        if (status) {
+          status.textContent = result.terminated
+            ? "The attempt has ended after repeated proctoring alerts and is awaiting human review."
+            : `Proctoring signal recorded (${result.alertCount}/3). This is not an automatic finding.`;
+        }
+        if (result.terminated) {
+          window.clearInterval(timerHandle);
+          await submitAssessment(true);
+        }
+        return result;
+      },
+      onFailure: (message) => { endForProctoringFailure(message); },
+      onStatus: (message) => {
+        const status = document.querySelector("#monitoring-status");
+        if (status) status.textContent = message;
+      },
+    });
+    if (navigationVersion >= 2) renderSequentialAssessment();
+    else renderExam();
+  } catch (error) {
+    await endForProctoringFailure(error.message);
+  }
+}
+
+async function endForProctoringFailure(message) {
+  window.clearInterval(timerHandle);
+  window.clearTimeout(saveHandle);
+  document.querySelectorAll("[data-question], #next-question-button, #submit-button, #begin-section-button")
+    .forEach((control) => { control.disabled = true; });
+  try {
+    await request("proctor-signal", { signal: "required-permission-ended", screenshot: "" });
+  } catch (error) {
+    console.error("Could not save the required-permission interruption.", error);
+  }
+  stopProctoringResources();
+  renderError(`${message} Your responses remain locked for admissions review. Contact admissions before attempting to continue.`);
+}
+
+function stopProctoringResources() {
+  if (proctoringStop) {
+    proctoringStop();
+    proctoringStop = null;
+  }
+  cameraStream?.getTracks().forEach((track) => track.stop());
+  screenStream?.getTracks().forEach((track) => track.stop());
+  cameraStream = null;
+  screenStream = null;
+}
+
+async function saveAnswers() {
+  if (saving || !expiredAt || Date.now() >= expiredAt) return false;
+  saving = true;
+  try {
+    await request("save", { answers });
+    const status = document.querySelector("#save-status");
+    if (status) status.textContent = "All responses saved.";
+    return true;
+  } catch (error) {
+    const status = document.querySelector("#save-status");
+    if (status) status.textContent = `Save failed: ${error.message}`;
+    return false;
+  } finally {
+    saving = false;
+  }
+}
+
+function recordVisibilityChange() {
+  if (document.visibilityState === "hidden") {
+    request("event", { eventType: "tab-hidden" }).then((result) => {
+      if (!result.recorded) {
+        document.querySelector("#monitoring-status").textContent = "The advisory event limit was reached; your assessment responses are unaffected.";
+      }
+    }).catch((error) => {
+      console.error("Could not record an advisory assessment event.", error);
+      const status = document.querySelector("#monitoring-status");
+      if (status) status.textContent = "An advisory event could not be recorded. Your assessment responses are unaffected.";
+    });
+  }
+}
+
+function updateTimer() {
+  const remaining = Math.max(0, Math.ceil((expiredAt - Date.now()) / 1000));
+  const minutes = String(Math.floor(remaining / 60)).padStart(2, "0");
+  const seconds = String(remaining % 60).padStart(2, "0");
+  const timer = document.querySelector("#timer");
+  if (timer) timer.textContent = `${minutes}:${seconds}`;
+  if (remaining === 0) {
+    window.clearInterval(timerHandle);
+    document.querySelectorAll("[data-question]").forEach((input) => { input.disabled = true; });
+    submitAssessment(true);
+  }
+}
+
+async function submitAssessment(expired) {
+  const button = document.querySelector("#submit-button");
+  if (submitting || (!expired && button?.disabled)) return;
+  if (!expired && !window.confirm("Submit your responses? You cannot edit them after submission.")) return;
+  submitting = true;
+  if (button) {
+    button.disabled = true;
+    button.textContent = expired ? "Time is up — submitting…" : "Submitting…";
+  }
+  window.clearTimeout(saveHandle);
+  if (expired) window.clearInterval(timerHandle);
+  try {
+    const completion = await request("submit", { answers });
+    window.clearInterval(timerHandle);
+    window.removeEventListener("visibilitychange", recordVisibilityChange);
+    stopProctoringResources();
+    try {
+      sessionStorage.removeItem(attemptStorageKey());
+    } catch (error) {
+      console.error("Could not clear the assessment resume token after submission.", error);
+    }
+    app.innerHTML = `
+      <section class="card message-card success">
+        <span class="mark"><img class="brand-icon" src="/favicon.png" alt="" /></span>
+        <p class="eyebrow">SUBMISSION RECEIVED</p>
+        <h1>Thank you for completing your assessment.</h1>
+        <p>Your responses have been securely submitted. ${completion.emailSent
+          ? "A confirmation email has been sent."
+          : "Your submission is saved; admissions will resend the confirmation email."} ${completion.inAppNotified
+          ? "A notification is available in your admissions portal."
+          : "Your in-app notification is being reconciled by admissions."} Admissions staff will review your responses before finalizing results. No score or outcome is displayed on this page.</p>
+      </section>`;
+  } catch (error) {
+    if (button) {
+      button.disabled = false;
+      button.textContent = expired ? "Retry submission" : "Submit assessment";
+    }
+    const status = document.querySelector("#save-status");
+    if (status) status.textContent = `Submission failed: ${error.message} Please retry; your saved answers remain on this page.`;
+  } finally {
+    submitting = false;
+  }
+}
+
+async function init() {
+  if (!/^[A-HJ-NP-Z2-9]{8}$/.test(reference)) {
+    app.innerHTML = `
+      <section class="card message-card" role="alert">
+        <span class="mark"><img class="brand-icon" src="/favicon.png" alt="" /></span>
+        <p class="eyebrow">ASSESSMENT ACCESS</p>
+        <h1>Open your appointment link</h1>
+        <p class="muted">Use the unique assessment link sent to your email. If you cannot find it, contact admissions.</p>
+      </section>`;
+    return;
+  }
+  attemptToken = loadAttemptToken();
+  try {
+    const session = await request("ticket");
+    if (session.sessionStatus === "submitted") {
+      try {
+        sessionStorage.removeItem(attemptStorageKey());
+      } catch (error) {
+        console.error("Could not clear the completed assessment resume token.", error);
+      }
+      app.innerHTML = `<section class="card message-card success"><h1>Submission received</h1><p>Your assessment has already been submitted. Please await communication from admissions.</p></section>`;
+      return;
+    }
+    if (session.sessionStatus === "in-progress") {
+      exam = session.exam;
+      answers = session.answers || {};
+      candidateDetails = session.appointment || {};
+      candidateApplicationId = candidateDetails.applicationId || "";
+      expiredAt = new Date(session.expiresAt).getTime();
+      navigationVersion = Number(session.navigationVersion) || 1;
+      currentQuestion = Number(session.currentQuestion) || 1;
+      sectionIntroPending = Boolean(session.sectionIntroPending);
+      renderInstructions(true);
+      return;
+    }
+    renderApplicationIdEntry();
+  } catch (error) {
+    renderError(error.message);
+  }
+}
+
+init();
