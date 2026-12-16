@@ -434,10 +434,15 @@ function PortalApp() {
   }, []);
 
   useEffect(() => {
-    const handleNavigation = (event) => setActiveTab(event.detail);
+    const handleNavigation = (event) => {
+      const tab = typeof event.detail === "string" ? event.detail : event.detail?.tab;
+      if (!tab) return;
+      if (isAdmin) setAdminTab(tab);
+      else setActiveTab(tab);
+    };
     document.addEventListener("navigate-tab", handleNavigation);
     return () => document.removeEventListener("navigate-tab", handleNavigation);
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => onAuthStateChanged(auth, (currentUser) => {
     setUser(currentUser);
@@ -2255,6 +2260,31 @@ function ProfilePage({ user, profile, applications, theme, setTheme, runAction }
 
 function AdminWorkspace({ tab, applications, programs, websiteCatalogue, payments, tickets, aidRequests, user, adminProfile, runAction, downloadPrivateFile }) {
   const [selectedApplicationId, setSelectedApplicationId] = useState("");
+  const [assessmentNavigation, setAssessmentNavigation] = useState({ requestId: 0, applicationId: "", sessionId: "" });
+  const [applicationNavigation, setApplicationNavigation] = useState({ requestId: 0, stageId: "" });
+
+  useEffect(() => {
+    const handleAdminNavigation = (event) => {
+      const detail = event.detail;
+      if (!detail || typeof detail !== "object") return;
+      if (detail.applicationId) setSelectedApplicationId(detail.applicationId);
+      if (detail.tab === "assessments" && detail.applicationId) {
+        setAssessmentNavigation((current) => ({
+          requestId: current.requestId + 1,
+          applicationId: detail.applicationId,
+          sessionId: detail.sessionId || "",
+        }));
+      }
+      if (detail.tab === "applications" && detail.stageId) {
+        setApplicationNavigation((current) => ({
+          requestId: current.requestId + 1,
+          stageId: detail.stageId,
+        }));
+      }
+    };
+    document.addEventListener("navigate-tab", handleAdminNavigation);
+    return () => document.removeEventListener("navigate-tab", handleAdminNavigation);
+  }, []);
 
   if (tab === "profile") {
     return <AdminProfilePage user={user} profile={adminProfile} />;
@@ -2268,10 +2298,12 @@ function AdminWorkspace({ tab, applications, programs, websiteCatalogue, payment
   if (tab === "applications") {
     return (
       <AdminApplicationProgress
+        key={applicationNavigation.requestId}
         applications={applications}
         programs={programs}
         selectedApplicationId={selectedApplicationId}
         setSelectedApplicationId={setSelectedApplicationId}
+        navigationTarget={applicationNavigation}
         aidRequests={aidRequests}
         user={user}
         runAction={runAction}
@@ -2280,7 +2312,7 @@ function AdminWorkspace({ tab, applications, programs, websiteCatalogue, payment
     );
   }
   if (tab === "assessments") {
-    return <AdminAssessmentsPage applications={applications} user={user} runAction={runAction} />;
+    return <AdminAssessmentsPage applications={applications} programs={programs} navigationTarget={assessmentNavigation} user={user} runAction={runAction} />;
   }
   if (tab === "payments") return <AdminPayments payments={payments} applications={applications} runAction={runAction} downloadPrivateFile={downloadPrivateFile} />;
   if (tab === "aid") return <AdminAidRequests requests={aidRequests} applications={applications} runAction={runAction} />;
@@ -2288,11 +2320,12 @@ function AdminWorkspace({ tab, applications, programs, websiteCatalogue, payment
   return <AdminOverview applications={applications} programs={programs} websiteCatalogue={websiteCatalogue} payments={payments} tickets={tickets} aidRequests={aidRequests} user={user} />;
 }
 
-function AdminAssessmentsPage({ applications, user, runAction }) {
+function AdminAssessmentsPage({ applications, programs, navigationTarget, user, runAction }) {
   const [sessions, setSessions] = useState([]);
   const [sessionDetail, setSessionDetail] = useState(null);
   const [events, setEvents] = useState([]);
   const [selectedId, setSelectedId] = useState("");
+  const [sessionFilter, setSessionFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reviewForm, setReviewForm] = useState({ gradeAggregate: "", result: "pass" });
@@ -2305,13 +2338,36 @@ function AdminAssessmentsPage({ applications, user, runAction }) {
   const [completionEmailBusy, setCompletionEmailBusy] = useState(false);
   const [proctorReportError, setProctorReportError] = useState("");
   const selected = sessions.find((session) => session.id === selectedId) || sessions[0];
-  const savedReview = useLiveDoc("applications", selected?.applicationId, "assessmentReview", "grade");
   const application = applications.find((item) => item.id === selected?.applicationId);
+  const selectedProgram = programs.find((item) => item.id === application?.programId)
+    || programs.find((item) => String(item.name || "").trim().toLowerCase() === String(application?.programName || "").trim().toLowerCase());
+  const participantAssessment = useLiveDoc("applications", selected?.applicationId, "participant", "assessment");
   const assessmentStageReviews = useLiveCollection("applications", application?.id, "stageReviews");
   const latestAssessmentStageReview = assessmentStageReviews
     .filter((review) => review.stageId === "assessment")
     .sort((left, right) => timestampMillis(right.createdAt) - timestampMillis(left.createdAt))[0];
   const assessmentStageApproved = latestAssessmentStageReview?.decision === "approved";
+  const reviewedSessions = sessions.filter((session) => session.status === "submitted" && session.reviewStatus === "final");
+  const pendingReviewSessions = sessions.filter((session) => session.status === "submitted" && session.reviewStatus !== "final");
+  const visibleSessions = sessions.filter((session) => {
+    if (sessionFilter === "reviewed") return session.status === "submitted" && session.reviewStatus === "final";
+    if (sessionFilter === "pending") return session.status === "submitted" && session.reviewStatus !== "final";
+    return true;
+  });
+  const attemptNumberById = useMemo(() => {
+    const ordered = [...sessions].sort((left, right) => (
+      new Date(left.issuedAt || `${left.date || ""}T${left.time || "00:00"}`).getTime()
+      - new Date(right.issuedAt || `${right.date || ""}T${right.time || "00:00"}`).getTime()
+    ));
+    const counts = new Map();
+    const numbers = new Map();
+    ordered.forEach((session) => {
+      const next = (counts.get(session.applicationId) || 0) + 1;
+      counts.set(session.applicationId, next);
+      numbers.set(session.id, next);
+    });
+    return numbers;
+  }, [sessions]);
 
   const refresh = useCallback(async (showLoader = true) => {
     if (showLoader) setLoading(true);
@@ -2336,6 +2392,15 @@ function AdminAssessmentsPage({ applications, user, runAction }) {
   }, [refresh]);
 
   useEffect(() => {
+    if (!navigationTarget?.requestId || !navigationTarget.applicationId || sessions.length === 0) return;
+    const targetSession = sessions.find((session) => session.id === navigationTarget.sessionId)
+      || sessions
+        .filter((session) => session.applicationId === navigationTarget.applicationId)
+        .sort((left, right) => String(right.issuedAt || right.date || "").localeCompare(String(left.issuedAt || left.date || "")))[0];
+    if (targetSession) setSelectedId(targetSession.id);
+  }, [navigationTarget?.requestId, navigationTarget?.applicationId, navigationTarget?.sessionId, sessions]);
+
+  useEffect(() => {
     if (!selected?.id) {
       setEvents([]);
       setSessionDetail(null);
@@ -2353,10 +2418,14 @@ function AdminAssessmentsPage({ applications, user, runAction }) {
 
   useEffect(() => {
     setReviewForm({
-      gradeAggregate: savedReview?.gradeAggregate || "",
-      result: savedReview?.result || "pass",
+      gradeAggregate: sessionDetail?.id === selected?.id
+        ? sessionDetail.gradeAggregate || ""
+        : selected?.gradeAggregate || "",
+      result: sessionDetail?.id === selected?.id
+        ? sessionDetail.reviewResult || "pass"
+        : selected?.reviewResult || "pass",
     });
-  }, [selected?.id, savedReview?.gradeAggregate, savedReview?.result]);
+  }, [selected?.id, selected?.gradeAggregate, selected?.reviewResult, sessionDetail?.id, sessionDetail?.gradeAggregate, sessionDetail?.reviewResult]);
 
   useEffect(() => {
     if (sessionDetail?.id !== selected?.id) return;
@@ -2528,13 +2597,21 @@ function AdminAssessmentsPage({ applications, user, runAction }) {
         <section className="panel assessment-session-list">
           <PanelHeading eyebrow="SESSION QUEUE" title="Assessment attempts" />
           {loading && <p className="muted">Loading assessment sessions…</p>}
+          <div className="case-history-toggle assessment-session-filters" role="group" aria-label="Filter assessment attempts">
+            <button type="button" className={sessionFilter === "all" ? "active" : ""} aria-pressed={sessionFilter === "all"} onClick={() => setSessionFilter("all")}>All ({sessions.length})</button>
+            <button type="button" className={sessionFilter === "pending" ? "active" : ""} aria-pressed={sessionFilter === "pending"} onClick={() => setSessionFilter("pending")}>Needs review ({pendingReviewSessions.length})</button>
+            <button type="button" className={sessionFilter === "reviewed" ? "active" : ""} aria-pressed={sessionFilter === "reviewed"} onClick={() => setSessionFilter("reviewed")}>Reviewed ({reviewedSessions.length})</button>
+          </div>
           {!loading && sessions.length === 0 && <p className="muted">No tickets have been issued yet. Confirm an applicant's booking from Application progress to create and email the QR ticket.</p>}
-          {sessions.map((session) => (
+          {!loading && sessions.length > 0 && visibleSessions.length === 0 && <p className="muted">No attempts match this filter.</p>}
+          {visibleSessions.map((session) => (
             <button type="button" key={session.id} className={`assessment-session-card ${selected?.id === session.id ? "active" : ""}`} onClick={() => setSelectedId(session.id)}>
               <span className={`status-pill status-${session.status === "submitted" ? "approved" : "neutral"}`}>{humanize(session.status)}</span>
               <strong>{session.applicantName}</strong>
               <span>{session.examLabel}</span>
+              <small>{session.applicationId} · Attempt {attemptNumberById.get(session.id) || 1}</small>
               <small>{session.date} · {session.time}</small>
+              {session.reviewStatus === "final" && <em>{humanize(session.reviewResult || "finalized")} · {session.gradeAggregate || "Score unavailable"}</em>}
               {session.status === "submitted" && session.reviewStatus !== "final" && <em>Needs human review</em>}
             </button>
           ))}
@@ -2545,12 +2622,41 @@ function AdminAssessmentsPage({ applications, user, runAction }) {
               <PanelHeading eyebrow="CANDIDATE SESSION" title={selected.applicantName} />
               <div className="readback-grid">
                 <Readback label="Applicant email" value={selected.applicantEmail} />
+                <Readback label="Application ID" value={selected.applicationId} />
+                <Readback label="Attempt" value={String(attemptNumberById.get(selected.id) || 1)} />
                 <Readback label="Assessment" value={selected.examLabel} />
                 <Readback label="Appointment" value={`${selected.date} · ${selected.time}`} />
                 <Readback label="Venue / mode" value={`${selected.venue || "Online"} · ${humanize(selected.mode)}`} />
-                <Readback label="Application" value={application?.programName || selected.applicationId} />
+                <Readback label="Programme" value={application?.programName || "Unavailable"} />
+                <Readback label="Ticket issued" value={formatDate(selected.issuedAt)} />
                 <Readback label="Session status" value={humanize(selected.status)} />
               </div>
+              {selected.status === "submitted" && (
+                <div className={reportSession?.reviewStatus === "final" ? "info-callout top-space" : "case-reconciliation-note top-space"} role="status">
+                  <ShieldCheck size={17} />
+                  {reportSession?.reviewStatus === "final"
+                    ? `Final result: ${humanize(reportSession.reviewResult || "unknown")} · ${reportSession.gradeAggregate || "Aggregate unavailable"}.`
+                    : "Submitted attempt awaiting final human review."}
+                </div>
+              )}
+              {selected.status === "submitted" && reportSession?.reviewStatus === "final" && reportSession?.reviewResult === "fail" && selectedProgram?.retakeAllowed && (
+                <div className="assessment-retake-followup">
+                  <p className="case-reconciliation-note" role="status">
+                    {participantAssessment?.status === "retake-available"
+                      ? "A retake is available. The applicant must request it before an administrator can confirm a new booking."
+                      : "The programme permits a retake; verify the applicant has requested it before confirming another booking."}
+                  </p>
+                  <button
+                    type="button"
+                    className="button button-outline"
+                    onClick={() => document.dispatchEvent(new CustomEvent("navigate-tab", {
+                      detail: { tab: "applications", applicationId: selected.applicationId, stageId: "assessment" },
+                    }))}
+                  >
+                    Open assessment stage & retake status <ArrowRight size={16} />
+                  </button>
+                </div>
+              )}
               {selected.status === "submitted" && (
                 <>
                   <section className="assessment-report-block">
@@ -2668,7 +2774,7 @@ function AdminAssessmentsPage({ applications, user, runAction }) {
                   </section>
                   <form className="panel-form assessment-review-form" onSubmit={(event) => { event.preventDefault(); submitReview("draft"); }}>
                     <h3>Human result review</h3>
-                    {selected.reviewStatus === "final" ? <div className="info-callout"><CheckCircle2 size={17} /> Result finalized. Any re-review must be handled through the approved records process.</div> : (
+                    {reportSession?.reviewStatus === "final" ? <div className="info-callout"><CheckCircle2 size={17} /> Result finalized. Any re-review must be handled through the approved records process.</div> : (
                       <>
                         {!assessmentStageApproved && <div className="case-reconciliation-note" role="status">Save and approve the assessment-stage checklist in Application Progress before finalizing and disclosing the result. Private drafts can be saved while that review is in progress.</div>}
                         {!reportSession?.aiScoringReview && <div className="case-reconciliation-note" role="status">Generate and approve the AI written-response scoring before finalizing. AI does not determine the pass/fail outcome.</div>}
@@ -3192,12 +3298,14 @@ function AdminPrograms({ programs, websiteCatalogue, user, runAction }) {
   );
 }
 
-function AdminApplicationProgress({ applications, programs, selectedApplicationId, setSelectedApplicationId, aidRequests, user, runAction, downloadPrivateFile }) {
+function AdminApplicationProgress({ applications, programs, selectedApplicationId, setSelectedApplicationId, navigationTarget, aidRequests, user, runAction, downloadPrivateFile }) {
   const [invitationBusy, setInvitationBusy] = useState(false);
   const [invitationFeedback, setInvitationFeedback] = useState({ applicationId: "", message: "" });
   const [ticketBusy, setTicketBusy] = useState(false);
-  const [programFilter, setProgramFilter] = useState("all");
-  const [stageFilter, setStageFilter] = useState("screening");
+  const [programFilter, setProgramFilter] = useState(() => (
+    applications.find((item) => item.id === navigationTarget?.applicationId)?.programId || "all"
+  ));
+  const [stageFilter, setStageFilter] = useState(() => navigationTarget?.stageId || "screening");
   const [stageViewMode, setStageViewMode] = useState("pending");
   const [scoreDraft, setScoreDraft] = useState({ applicationId: "", values: {} });
   const [assessmentBandDraft, setAssessmentBandDraft] = useState({ applicationId: "", value: "" });
@@ -3240,6 +3348,9 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
   const selectedApplication = queueApplications.find((item) => item.id === selectedApplicationId)
     || queueApplications[0]
     || null;
+  const navigationApplication = navigationTarget?.requestId
+    ? queueApplications.find((item) => item.id === navigationTarget.applicationId) || null
+    : null;
   const assessmentForm = assessmentFormDraft.applicationId === selectedApplication?.id
     ? assessmentFormDraft.values
     : { date: "", time: "", venue: "" };
@@ -3260,9 +3371,9 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
   const activeStage = selectedApplication?.workflowStage || "screening";
   const linkedProgrammeChoices = getLinkedProgrammeChoices(selectedApplication, applications);
   useEffect(() => {
-    const nextApplicationId = selectedApplication?.id || "";
+    const nextApplicationId = navigationApplication?.id || selectedApplication?.id || "";
     if (selectedApplicationId !== nextApplicationId) setSelectedApplicationId(nextApplicationId);
-  }, [selectedApplication?.id, selectedApplicationId, setSelectedApplicationId]);
+  }, [navigationApplication?.id, selectedApplication?.id, selectedApplicationId, setSelectedApplicationId]);
   const invitationError = invitationFeedback.applicationId === selectedApplication?.id
     ? invitationFeedback.message
     : "";
@@ -3942,7 +4053,9 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
 
   const finalizeAssessmentResult = () => {
     if (assessmentReview?.reviewStatus === "draft") {
-      document.dispatchEvent(new CustomEvent("navigate-tab", { detail: "assessments" }));
+      document.dispatchEvent(new CustomEvent("navigate-tab", {
+        detail: { tab: "assessments", applicationId: selectedApplication.id },
+      }));
       return;
     }
     if (activeStage !== "assessment") {
@@ -4551,8 +4664,10 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
                         ? "A retake is available. The applicant must request it before a new booking can be confirmed."
                         : "Assessment results are reviewed after the submitted attempt appears in Assessment Operations."}
                   </p>
-                  {assessment?.status === "scheduled" && assessmentOwnedByCase && (
-                    <button type="button" className="button button-outline" onClick={() => document.dispatchEvent(new CustomEvent("navigate-tab", { detail: "assessments" }))}>
+                  {["scheduled", "completed", "retake-available"].includes(assessment?.status) && assessmentOwnedByCase && (
+                    <button type="button" className="button button-outline" onClick={() => document.dispatchEvent(new CustomEvent("navigate-tab", {
+                      detail: { tab: "assessments", applicationId: selectedApplication.id },
+                    }))}>
                       Open assessment operations <ArrowRight size={16} />
                     </button>
                   )}
