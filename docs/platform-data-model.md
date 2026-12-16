@@ -19,7 +19,7 @@ uses the modular Firebase Web SDK.
 | `applications/{applicationId}/stageReviews/{reviewId}` | Append-only, stage-specific compliance checks, 0–5 ratings, written evaluation, internal rationale, applicant feedback, reviewer identity and decision. Affordability reviews also snapshot the combined funding award. | Administrators only. The current-stage form preloads the latest review and allows a revised version while the application remains at that stage; saved review documents cannot be edited or deleted. Historical-stage views are read-only. |
 | `assessmentSessions/{referenceHash}` | Server-only candidate ticket, assigned assessment, one active attempt, autosaved answers, expiry and review status. The raw reference is not stored; the recoverable reference is AES-GCM encrypted using a key derived from the protected Firestore service-account private key. | Firestore clients have no access. Candidate and staff actions go through the authenticated Vercel assessment API; staff list/review requires an enabled, fully set-up admin account. |
 | `assessmentSessions/{referenceHash}/events/{eventId}` | Minimal advisory events such as candidate assessment-tab visibility changes. | Server writes only; authorized staff view the report through the assessment API. |
-| `assessmentSessions/{referenceHash}/proctoringData/{eventId}` | Timestamped detector signals, up to 10 camera snapshots, and an admin-only text summary. Records expire after 30 days through Firestore TTL; deletion may take up to 24 hours after expiry. | Server writes only; only authorized staff can view the report through the assessment API. Continuous camera, microphone and screen media are not stored or sent to Gemini. |
+| `assessmentSessions/{referenceHash}/proctoringData/{eventId}` | Timestamped detector signals and an admin-only text summary. No expiry policy is configured for this metadata. | Server writes only; only authorized staff can view the report through the assessment API. Screenshots and continuous camera, microphone and screen media are not stored or sent to Gemini. |
 | `assessmentRateLimits/{key}` | Hashed network address, request count and rate-limit window for assessment access. | Server-only. |
 | `applications/{applicationId}/timeline/{eventId}` | Append-only activity trail with actor, action, summary and timestamp. | Applicant and staff can read. Applicants may append only fixed summaries for their own affordability, assessment-booking, retake and payment submissions; staff and trusted APIs append other events. Clients cannot edit or delete events. |
 | `applications/{applicationId}/adminNotes/{noteId}` | Private reviewer notes, including an unsuccessful decision rationale. | Staff-only read and append; applicants cannot read or modify notes. |
@@ -166,7 +166,7 @@ not appear open.
 - Candidate files contain no answer keys. The senior final prompt is rendered
   in the candidate app because its source PDF page also starts the confidential
   scoring guide. On-device face/person/phone checks send only bounded alert
-  metadata and, for the first 10 alerts, a timestamped camera snapshot. Three
+  types and timestamps; no screenshots or raw media are stored. Three
   qualifying alerts end the attempt for human integrity review, not automatic
   failure. Tab-visibility events remain advisory and separate from those
   proctoring signals.

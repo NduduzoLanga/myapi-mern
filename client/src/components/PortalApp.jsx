@@ -2561,7 +2561,7 @@ function AdminAssessmentsPage({ applications, user, runAction }) {
                       <Readback label="Submission reason" value={humanize(reportSession?.submissionReason || "candidate-submitted")} />
                     </div>
                     {reportSession?.completionEmailStatus !== "sent" && <button type="button" className="button button-outline" onClick={resendCompletionEmail} disabled={completionEmailBusy}>{completionEmailBusy ? "Sending confirmation…" : "Resend completion confirmation"}</button>}
-                    {reportSession?.integrityReviewRequired && <div className="case-reconciliation-note" role="status">This attempt ended after repeated proctoring signals or a required permission ended. Review the report and screenshots below; signals are not proof of misconduct and must not automatically determine the result.</div>}
+                    {reportSession?.integrityReviewRequired && <div className="case-reconciliation-note" role="status">This attempt ended after repeated proctoring signals or a required permission ended. Review the alert history below; signals are not proof of misconduct and must not automatically determine the result.</div>}
                     <div className="assessment-proctoring-report">
                       <div className="assessment-ai-score-heading"><strong>AI-generated proctoring report</strong><span>Signals only · human review required</span></div>
                       <button type="button" className="button button-outline" onClick={generateProctoringReport} disabled={proctorReportBusy || sessionDetail?.id !== selected.id}>
@@ -2581,17 +2581,15 @@ function AdminAssessmentsPage({ applications, user, runAction }) {
                         </div>
                       )}
                       {proctorReportError && <p className="notice notice-error" role="alert">{proctorReportError}</p>}
-                      {(reportSession?.proctoringEvents || []).some((event) => event.screenshotData) && (
-                        <div className="assessment-proctoring-snapshots" aria-label="Proctoring screenshots">
-                          {reportSession.proctoringEvents.filter((event) => event.screenshotData).map((event, index) => (
-                            <figure key={`${event.occurredAt}-${index}`}>
-                              <img src={event.screenshotData} alt={`Camera snapshot recorded with ${humanize(event.signal)} signal`} loading="lazy" />
-                              <figcaption>{humanize(event.signal)} · {formatDate(event.occurredAt)}</figcaption>
-                            </figure>
+                      {(reportSession?.proctoringEvents || []).length > 0
+                        ? <ul className="assessment-event-list" aria-label="Proctoring alert history">
+                          {reportSession.proctoringEvents.map((event, index) => (
+                            <li key={`${event.occurredAt}-${index}`}>
+                              <strong>{humanize(event.signal)}</strong> · {formatDate(event.occurredAt)}
+                            </li>
                           ))}
-                        </div>
-                      )}
-                      {(reportSession?.proctoringEvents || []).length === 0 && <p className="muted">No qualifying proctoring signals were recorded for this attempt.</p>}
+                        </ul>
+                        : <p className="muted">No qualifying proctoring signals were recorded for this attempt.</p>}
                     </div>
                   </section>
                   <div className="assessment-open-report"><a className="button button-outline" href={`#completed-assessment-${selected.id}`}>Open completed exam record</a></div>

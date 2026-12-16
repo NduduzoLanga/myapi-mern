@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createDetectionState,
-  MAX_SESSION_SNAPSHOTS,
   observeProctorFrame,
   PROCTOR_ALERT_THRESHOLD,
 } from "../src/proctoringRules.js";
@@ -47,7 +46,6 @@ test("requires sustained phone/no-person signals and emits only one alert per oc
   assert.deepEqual(result.alerts, []);
 });
 
-test("keeps the session threshold and screenshot cap bounded", () => {
+test("keeps the human-review threshold bounded", () => {
   assert.equal(PROCTOR_ALERT_THRESHOLD, 3);
-  assert.equal(MAX_SESSION_SNAPSHOTS, 10);
 });

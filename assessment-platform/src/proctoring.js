@@ -3,7 +3,6 @@ import * as cocoSsd from "@tensorflow-models/coco-ssd";
 import * as tf from "@tensorflow/tfjs";
 import {
   createDetectionState,
-  MAX_SESSION_SNAPSHOTS,
   observeProctorFrame,
 } from "./proctoringRules.js";
 
@@ -30,18 +29,6 @@ export async function prepareProctoring() {
   await loadModels();
 }
 
-function currentFrame(video) {
-  if (!video.videoWidth || !video.videoHeight) return "";
-  const scale = Math.min(1, 480 / video.videoWidth);
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
-  canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
-  const context = canvas.getContext("2d", { alpha: false });
-  if (!context) throw new Error("The assessment could not prepare a proctoring evidence image.");
-  context.drawImage(video, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL("image/jpeg", 0.55);
-}
-
 export async function startProctoring({ cameraStream, screenStream, onAlert, onFailure, onStatus }) {
   const { faceModel, objectModel } = await loadModels();
   const video = document.createElement("video");
@@ -53,7 +40,6 @@ export async function startProctoring({ cameraStream, screenStream, onAlert, onF
   let stopped = false;
   let analyzing = false;
   let state = createDetectionState();
-  let snapshotCount = 0;
   const stop = () => {
     stopped = true;
     video.pause();
@@ -83,9 +69,7 @@ export async function startProctoring({ cameraStream, screenStream, onAlert, onF
       state = result.state;
       for (const signal of result.alerts) {
         onStatus(`On-device proctoring recorded a ${signal.replaceAll("-", " ")} signal. Admissions will review the context; this is not an automatic finding.`);
-        const screenshot = snapshotCount < MAX_SESSION_SNAPSHOTS ? currentFrame(video) : "";
-        if (screenshot) snapshotCount += 1;
-        const response = await onAlert({ signal, screenshot });
+        const response = await onAlert({ signal });
         if (response?.terminated) {
           stop();
           return;

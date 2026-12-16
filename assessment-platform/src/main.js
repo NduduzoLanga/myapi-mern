@@ -495,9 +495,9 @@ async function startAssessment(isResuming = false) {
     proctoringStop = await startProctoring({
       cameraStream,
       screenStream,
-      onAlert: async ({ signal, screenshot }) => {
+      onAlert: async ({ signal }) => {
         const signalId = crypto.randomUUID();
-        const result = await request("proctor-signal", { signal, screenshot, signalId });
+        const result = await request("proctor-signal", { signal, signalId });
         const status = document.querySelector("#monitoring-status");
         if (status) {
           status.textContent = result.terminated
@@ -529,7 +529,10 @@ async function endForProctoringFailure(message) {
   document.querySelectorAll("[data-question], #next-question-button, #submit-button, #begin-section-button")
     .forEach((control) => { control.disabled = true; });
   try {
-    await request("proctor-signal", { signal: "required-permission-ended", screenshot: "" });
+    await request("proctor-signal", {
+      signal: "required-permission-ended",
+      signalId: crypto.randomUUID(),
+    });
   } catch (error) {
     console.error("Could not save the required-permission interruption.", error);
   }

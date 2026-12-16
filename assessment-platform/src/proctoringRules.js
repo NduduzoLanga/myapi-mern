@@ -1,5 +1,4 @@
 export const PROCTOR_ALERT_THRESHOLD = 3;
-export const MAX_SESSION_SNAPSHOTS = 10;
 
 export function createDetectionState() {
   return {

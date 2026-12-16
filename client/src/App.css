@@ -326,10 +326,6 @@ textarea { resize: vertical; }
 .assessment-proctoring-summary article { padding: 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-soft); }
 .assessment-proctoring-summary article strong { color: var(--forest); font-size: 10px; }
 .assessment-proctoring-summary article small { color: var(--muted); font-size: 9px; line-height: 1.5; }
-.assessment-proctoring-snapshots { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 9px; }
-.assessment-proctoring-snapshots figure { min-width: 0; margin: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-soft); }
-.assessment-proctoring-snapshots img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
-.assessment-proctoring-snapshots figcaption { padding: 7px; color: var(--muted); font-size: 8px; line-height: 1.4; }
 .assessment-event-list { display: grid; gap: 5px; padding-left: 17px; color: var(--muted); font-size: 9px; }
 .assessment-answer-review { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; max-height: 390px; overflow: auto; }
 .assessment-answer-review > article { min-width: 0; padding: 9px; border-radius: 8px; background: var(--surface-soft); }

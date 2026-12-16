@@ -38926,8 +38926,8 @@ var require_fs = __commonJS({
 
 // src/config.js
 var ASSESSMENT_API = "https://azania-paragon.vercel.app/api/admissions/assessment-sessions";
-var PRIVACY_NOTICE = "Before the assessment starts, you must grant camera, microphone, and screen-sharing access. Camera and screen video are processed locally by on-device AI; continuous audio/video is not recorded or uploaded. When the detector raises a qualifying alert, up to 10 timestamped camera snapshots per session may be stored in a restricted admissions report for 30 days. The report's AI-generated summary uses event descriptions only; screenshots and raw media are never sent to Gemini. Three qualifying alerts end the attempt and require human review; this is not an automatic fail. De-identified written answers may separately be sent to Gemini for advisory scoring, which staff must review.";
-var PRIVACY_CONSENT = "I understand that camera, microphone, and screen-sharing access are required; video is analyzed on this device and not continuously recorded or uploaded. Up to 10 timestamped camera snapshots may be stored in the admissions report for 30 days. Three qualifying alerts end the attempt for human review, not automatic failure. Screenshots and raw media are not sent to Gemini. I also consent to de-identified written responses being processed by Gemini for suggested scores that staff must review.";
+var PRIVACY_NOTICE = "Before the assessment starts, you must grant camera, microphone, and screen-sharing access. Camera and screen video are processed locally by on-device AI; no screenshots or continuous audio/video are recorded or uploaded. Detector alert types and timestamps are sent to admissions for human review, and the report's AI-generated summary uses those event descriptions only. Three qualifying alerts end the attempt and require human review; this is not an automatic fail. De-identified written answers may separately be sent to Gemini for advisory scoring, which staff must review.";
+var PRIVACY_CONSENT = "I understand that camera, microphone, and screen-sharing access are required; video is analyzed on this device and no screenshots or continuous audio/video are recorded or uploaded. Detector alert types and timestamps are sent to admissions for human review, not proof of misconduct. Three qualifying alerts end the attempt for human review, not automatic failure. I also consent to de-identified written responses being processed by Gemini for suggested scores that staff must review.";
 
 // node_modules/@tensorflow-models/blazeface/dist/blazeface.esm.js
 var tfconv = __toESM(require_tf_converter_node());
@@ -88576,7 +88576,6 @@ var version6 = {
 };
 
 // src/proctoringRules.js
-var MAX_SESSION_SNAPSHOTS = 10;
 function createDetectionState() {
   return {
     missingPersonFrames: 0,
@@ -88644,17 +88643,6 @@ async function loadModels() {
 async function prepareProctoring() {
   await loadModels();
 }
-function currentFrame(video) {
-  if (!video.videoWidth || !video.videoHeight) return "";
-  const scale2 = Math.min(1, 480 / video.videoWidth);
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(video.videoWidth * scale2));
-  canvas.height = Math.max(1, Math.round(video.videoHeight * scale2));
-  const context = canvas.getContext("2d", { alpha: false });
-  if (!context) throw new Error("The assessment could not prepare a proctoring evidence image.");
-  context.drawImage(video, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL("image/jpeg", 0.55);
-}
 async function startProctoring({ cameraStream: cameraStream2, screenStream: screenStream2, onAlert, onFailure, onStatus }) {
   const { faceModel, objectModel } = await loadModels();
   const video = document.createElement("video");
@@ -88665,7 +88653,6 @@ async function startProctoring({ cameraStream: cameraStream2, screenStream: scre
   let stopped = false;
   let analyzing = false;
   let state = createDetectionState();
-  let snapshotCount = 0;
   const stop = () => {
     stopped = true;
     video.pause();
@@ -88692,9 +88679,7 @@ async function startProctoring({ cameraStream: cameraStream2, screenStream: scre
       state = result.state;
       for (const signal of result.alerts) {
         onStatus(`On-device proctoring recorded a ${signal.replaceAll("-", " ")} signal. Admissions will review the context; this is not an automatic finding.`);
-        const screenshot = snapshotCount < MAX_SESSION_SNAPSHOTS ? currentFrame(video) : "";
-        if (screenshot) snapshotCount += 1;
-        const response = await onAlert({ signal, screenshot });
+        const response = await onAlert({ signal });
         if (response?.terminated) {
           stop();
           return;
@@ -89187,9 +89172,9 @@ async function startAssessment(isResuming = false) {
     proctoringStop = await startProctoring({
       cameraStream,
       screenStream,
-      onAlert: async ({ signal, screenshot }) => {
+      onAlert: async ({ signal }) => {
         const signalId = crypto.randomUUID();
-        const result = await request("proctor-signal", { signal, screenshot, signalId });
+        const result = await request("proctor-signal", { signal, signalId });
         const status = document.querySelector("#monitoring-status");
         if (status) {
           status.textContent = result.terminated ? "The attempt has ended after repeated proctoring alerts and is awaiting human review." : `Proctoring signal recorded (${result.alertCount}/3). This is not an automatic finding.`;
@@ -89221,7 +89206,10 @@ async function endForProctoringFailure(message) {
     control.disabled = true;
   });
   try {
-    await request("proctor-signal", { signal: "required-permission-ended", screenshot: "" });
+    await request("proctor-signal", {
+      signal: "required-permission-ended",
+      signalId: crypto.randomUUID()
+    });
   } catch (error) {
     console.error("Could not save the required-permission interruption.", error);
   }
