@@ -805,6 +805,7 @@ function PortalApp() {
         {isAdmin ? (
           <AdminWorkspace
             tab={selectedTab}
+            setAdminTab={setAdminTab}
             applications={applications}
             programs={programs}
             websiteCatalogue={websiteCatalogue}
@@ -2258,33 +2259,29 @@ function ProfilePage({ user, profile, applications, theme, setTheme, runAction }
   );
 }
 
-function AdminWorkspace({ tab, applications, programs, websiteCatalogue, payments, tickets, aidRequests, user, adminProfile, runAction, downloadPrivateFile }) {
+function AdminWorkspace({ tab, setAdminTab, applications, programs, websiteCatalogue, payments, tickets, aidRequests, user, adminProfile, runAction, downloadPrivateFile }) {
   const [selectedApplicationId, setSelectedApplicationId] = useState("");
   const [assessmentNavigation, setAssessmentNavigation] = useState({ requestId: 0, applicationId: "", sessionId: "" });
   const [applicationNavigation, setApplicationNavigation] = useState({ requestId: 0, stageId: "" });
 
-  useEffect(() => {
-    const handleAdminNavigation = (event) => {
-      const detail = event.detail;
-      if (!detail || typeof detail !== "object") return;
-      if (detail.applicationId) setSelectedApplicationId(detail.applicationId);
-      if (detail.tab === "assessments" && detail.applicationId) {
-        setAssessmentNavigation((current) => ({
-          requestId: current.requestId + 1,
-          applicationId: detail.applicationId,
-          sessionId: detail.sessionId || "",
-        }));
-      }
-      if (detail.tab === "applications" && detail.stageId) {
-        setApplicationNavigation((current) => ({
-          requestId: current.requestId + 1,
-          stageId: detail.stageId,
-        }));
-      }
-    };
-    document.addEventListener("navigate-tab", handleAdminNavigation);
-    return () => document.removeEventListener("navigate-tab", handleAdminNavigation);
-  }, []);
+  const openAssessmentOperations = (applicationId, sessionId = "") => {
+    setSelectedApplicationId(applicationId);
+    setAssessmentNavigation((current) => ({
+      requestId: current.requestId + 1,
+      applicationId,
+      sessionId,
+    }));
+    setAdminTab("assessments");
+  };
+
+  const openApplicationStage = (applicationId, stageId) => {
+    setSelectedApplicationId(applicationId);
+    setApplicationNavigation((current) => ({
+      requestId: current.requestId + 1,
+      stageId,
+    }));
+    setAdminTab("applications");
+  };
 
   if (tab === "profile") {
     return <AdminProfilePage user={user} profile={adminProfile} />;
@@ -2304,6 +2301,7 @@ function AdminWorkspace({ tab, applications, programs, websiteCatalogue, payment
         selectedApplicationId={selectedApplicationId}
         setSelectedApplicationId={setSelectedApplicationId}
         navigationTarget={applicationNavigation}
+        onOpenAssessmentOperations={openAssessmentOperations}
         aidRequests={aidRequests}
         user={user}
         runAction={runAction}
@@ -2312,7 +2310,7 @@ function AdminWorkspace({ tab, applications, programs, websiteCatalogue, payment
     );
   }
   if (tab === "assessments") {
-    return <AdminAssessmentsPage applications={applications} programs={programs} navigationTarget={assessmentNavigation} user={user} runAction={runAction} />;
+    return <AdminAssessmentsPage applications={applications} programs={programs} navigationTarget={assessmentNavigation} onOpenApplicationStage={openApplicationStage} user={user} runAction={runAction} />;
   }
   if (tab === "payments") return <AdminPayments payments={payments} applications={applications} runAction={runAction} downloadPrivateFile={downloadPrivateFile} />;
   if (tab === "aid") return <AdminAidRequests requests={aidRequests} applications={applications} runAction={runAction} />;
@@ -2320,7 +2318,7 @@ function AdminWorkspace({ tab, applications, programs, websiteCatalogue, payment
   return <AdminOverview applications={applications} programs={programs} websiteCatalogue={websiteCatalogue} payments={payments} tickets={tickets} aidRequests={aidRequests} user={user} />;
 }
 
-function AdminAssessmentsPage({ applications, programs, navigationTarget, user, runAction }) {
+function AdminAssessmentsPage({ applications, programs, navigationTarget, onOpenApplicationStage, user, runAction }) {
   const [sessions, setSessions] = useState([]);
   const [sessionDetail, setSessionDetail] = useState(null);
   const [events, setEvents] = useState([]);
@@ -2337,6 +2335,9 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, user, 
   const [proctorReportBusy, setProctorReportBusy] = useState(false);
   const [completionEmailBusy, setCompletionEmailBusy] = useState(false);
   const [proctorReportError, setProctorReportError] = useState("");
+  const [reportRequestError, setReportRequestError] = useState({ sessionId: "", message: "" });
+  const [reportRefreshNonce, setReportRefreshNonce] = useState(0);
+  const [reportRefreshing, setReportRefreshing] = useState(false);
   const selected = sessions.find((session) => session.id === selectedId) || sessions[0];
   const application = applications.find((item) => item.id === selected?.applicationId);
   const selectedProgram = programs.find((item) => item.id === application?.programId)
@@ -2408,13 +2409,21 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, user, 
     }
     let active = true;
     requestAssessmentAction("admin-session", { sessionId: selected.id }, user)
-      .then((result) => { if (active) setSessionDetail(result.session); })
-      .catch((requestError) => { if (active) setError(requestError.message); });
+      .then((result) => {
+        if (active) {
+          setSessionDetail(result.session);
+          setReportRequestError({ sessionId: "", message: "" });
+        }
+      })
+      .catch((requestError) => {
+        if (active) setReportRequestError({ sessionId: selected.id, message: requestError.message });
+      })
+      .finally(() => { if (active) setReportRefreshing(false); });
     requestAssessmentAction("admin-events", { sessionId: selected.id }, user)
       .then((result) => { if (active) setEvents(result.events || []); })
       .catch((requestError) => { if (active) setError(requestError.message); });
     return () => { active = false; };
-  }, [selected?.id, selected?.status, user]);
+  }, [selected?.id, selected?.status, reportRefreshNonce, user]);
 
   useEffect(() => {
     setReviewForm({
@@ -2579,6 +2588,7 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, user, 
     pendingReview: sessions.filter((session) => session.status === "submitted" && session.reviewStatus !== "final").length,
   };
   const reportSession = sessionDetail?.id === selected?.id ? sessionDetail : selected;
+  const reportError = reportRequestError.sessionId === selected?.id ? reportRequestError.message : "";
 
   return (
     <div className="page-stack">
@@ -2620,6 +2630,30 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, user, 
           {!selected ? <><PanelHeading eyebrow="SESSION DETAIL" title="Select an attempt" /><p className="muted">Session details, saved responses and review controls appear here.</p></> : (
             <>
               <PanelHeading eyebrow="CANDIDATE SESSION" title={selected.applicantName} />
+              {selected.status === "submitted" && (
+                <div className="assessment-detail-toolbar">
+                  <button
+                    type="button"
+                    className="button button-outline"
+                    onClick={() => {
+                      setReportRefreshing(true);
+                      setReportRefreshNonce((current) => current + 1);
+                    }}
+                    disabled={reportRefreshing}
+                  >
+                    {reportRefreshing ? "Refreshing report…" : "Refresh report"}
+                  </button>
+                </div>
+              )}
+              {reportError && (
+                <div className="notice notice-error" role="alert">
+                  <CircleHelp size={17} /> {reportError}
+                  <button type="button" className="text-button" onClick={() => {
+                    setReportRefreshing(true);
+                    setReportRefreshNonce((current) => current + 1);
+                  }}>Retry loading report</button>
+                </div>
+              )}
               <div className="readback-grid">
                 <Readback label="Applicant email" value={selected.applicantEmail} />
                 <Readback label="Application ID" value={selected.applicationId} />
@@ -2649,9 +2683,7 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, user, 
                   <button
                     type="button"
                     className="button button-outline"
-                    onClick={() => document.dispatchEvent(new CustomEvent("navigate-tab", {
-                      detail: { tab: "applications", applicationId: selected.applicationId, stageId: "assessment" },
-                    }))}
+                    onClick={() => onOpenApplicationStage(selected.applicationId, "assessment")}
                   >
                     Open assessment stage & retake status <ArrowRight size={16} />
                   </button>
@@ -3298,7 +3330,7 @@ function AdminPrograms({ programs, websiteCatalogue, user, runAction }) {
   );
 }
 
-function AdminApplicationProgress({ applications, programs, selectedApplicationId, setSelectedApplicationId, navigationTarget, aidRequests, user, runAction, downloadPrivateFile }) {
+function AdminApplicationProgress({ applications, programs, selectedApplicationId, setSelectedApplicationId, navigationTarget, onOpenAssessmentOperations, aidRequests, user, runAction, downloadPrivateFile }) {
   const [invitationBusy, setInvitationBusy] = useState(false);
   const [invitationFeedback, setInvitationFeedback] = useState({ applicationId: "", message: "" });
   const [ticketBusy, setTicketBusy] = useState(false);
@@ -4053,9 +4085,7 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
 
   const finalizeAssessmentResult = () => {
     if (assessmentReview?.reviewStatus === "draft") {
-      document.dispatchEvent(new CustomEvent("navigate-tab", {
-        detail: { tab: "assessments", applicationId: selectedApplication.id },
-      }));
+      onOpenAssessmentOperations(selectedApplication.id);
       return;
     }
     if (activeStage !== "assessment") {
@@ -4665,9 +4695,7 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
                         : "Assessment results are reviewed after the submitted attempt appears in Assessment Operations."}
                   </p>
                   {["scheduled", "completed", "retake-available"].includes(assessment?.status) && assessmentOwnedByCase && (
-                    <button type="button" className="button button-outline" onClick={() => document.dispatchEvent(new CustomEvent("navigate-tab", {
-                      detail: { tab: "assessments", applicationId: selectedApplication.id },
-                    }))}>
+                    <button type="button" className="button button-outline" onClick={() => onOpenAssessmentOperations(selectedApplication.id)}>
                       Open assessment operations <ArrowRight size={16} />
                     </button>
                   )}

@@ -88831,7 +88831,7 @@ function renderCandidateConfirmation() {
   checkbox.addEventListener("change", () => {
     button.disabled = !checkbox.checked;
   });
-  button.addEventListener("click", renderInstructions);
+  button.addEventListener("click", () => renderInstructions());
 }
 function renderInstructions(isResuming = false) {
   const appointmentTiming = [candidateDetails?.date, candidateDetails?.time].filter(Boolean).join(" at ");
@@ -89155,7 +89155,7 @@ async function startAssessment(isResuming = false) {
       exam = result.exam;
       answers = result.answers || {};
       expiredAt = new Date(result.expiresAt).getTime();
-      navigationVersion = Number(result.navigationVersion) || 1;
+      navigationVersion = Number(result.navigationVersion) || 2;
       currentQuestion = Number(result.currentQuestion) || 1;
       sectionIntroPending = Boolean(result.sectionIntroPending);
       attemptToken = result.attemptToken || "";
