@@ -2395,8 +2395,10 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, onOpen
     const counts = new Map();
     const numbers = new Map();
     ordered.forEach((session) => {
-      const next = (counts.get(session.applicationId) || 0) + 1;
-      counts.set(session.applicationId, next);
+      const ownerKey = session.applicationId
+        || `${session.applicantUid || session.applicantEmail || session.id}:${session.assessmentDefinitionId || ""}:${session.applicationReference || ""}`;
+      const next = (counts.get(ownerKey) || 0) + 1;
+      counts.set(ownerKey, next);
       numbers.set(session.id, next);
     });
     return numbers;
@@ -2753,7 +2755,7 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, onOpen
               )}
               <div className="readback-grid">
                 <Readback label="Applicant email" value={selected.applicantEmail} />
-                <Readback label="Application ID" value={selected.applicationId} />
+                <Readback label="Application ID" value={selected.applicationId || selected.applicationReference || "Not provided"} />
                 <Readback label="Attempt" value={String(attemptNumberById.get(selected.id) || 1)} />
                 <Readback label="Assessment" value={selected.examLabel} />
                 <Readback label="Appointment" value={`${selected.date} · ${selected.time}`} />
