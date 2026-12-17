@@ -198,6 +198,10 @@ function renderInstructions(isResuming = false) {
     const cameraReady = cameraStream?.getTracks().some((track) => track.kind === "video" && track.readyState === "live")
       && cameraStream?.getTracks().some((track) => track.kind === "audio" && track.readyState === "live");
     const screenReady = screenStream?.getVideoTracks().some((track) => track.readyState === "live");
+    cameraButton.textContent = cameraReady
+      ? proctoringModelsReady ? "Camera and microphone ready" : "Retry on-device AI checks"
+      : "Grant camera and microphone";
+    cameraButton.disabled = Boolean(cameraReady && proctoringModelsReady);
     button.disabled = !checkbox.checked || !cameraReady || !screenReady || !proctoringModelsReady;
   };
   checkbox.addEventListener("change", readiness);
@@ -205,24 +209,53 @@ function renderInstructions(isResuming = false) {
     cameraButton.disabled = true;
     status.textContent = "Waiting for camera and microphone permission…";
     try {
-      cameraStream?.getTracks().forEach((track) => track.stop());
-      cameraStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-      document.querySelector("#camera-preview").srcObject = cameraStream;
-      document.querySelector("#camera-access-status").textContent = "Camera and microphone: ready";
-      document.querySelector("#model-access-status").textContent = "Loading on-device AI checks…";
-      await prepareProctoring();
-      proctoringModelsReady = true;
+      const cameraReady = cameraStream?.getTracks().some((track) => track.kind === "video" && track.readyState === "live")
+        && cameraStream?.getTracks().some((track) => track.kind === "audio" && track.readyState === "live");
+      if (!cameraReady) {
+        cameraStream?.getTracks().forEach((track) => track.stop());
+        cameraStream = null;
+        if (!navigator.mediaDevices?.getUserMedia) {
+          document.querySelector("#camera-access-status").textContent = "Camera and microphone: unavailable";
+          document.querySelector("#model-access-status").textContent = "On-device AI: waiting for camera and microphone";
+          status.textContent = "Camera and microphone access requires HTTPS or a trusted localhost connection.";
+          return;
+        }
+        try {
+          cameraStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        } catch (error) {
+          const permissionMessage = error.name === "NotAllowedError"
+            ? "Camera or microphone permission was denied. Allow both for this site in your browser and device settings, then retry."
+            : error.name === "NotFoundError"
+              ? "A camera or microphone could not be found. Connect both devices, then retry."
+              : error.name === "NotReadableError"
+                ? "The camera or microphone is busy or unavailable. Close other apps using them, then retry."
+                : error.message || "Camera and microphone access could not be started.";
+          document.querySelector("#camera-access-status").textContent = "Camera and microphone: permission not granted";
+          document.querySelector("#model-access-status").textContent = "On-device AI: waiting for camera and microphone";
+          status.textContent = permissionMessage;
+          return;
+        }
+        document.querySelector("#camera-preview").srcObject = cameraStream;
+        cameraStream.getTracks().forEach((track) => track.addEventListener("ended", readiness, { once: true }));
+        document.querySelector("#camera-access-status").textContent = "Camera and microphone: ready";
+      }
+
+      if (!proctoringModelsReady) {
+        document.querySelector("#model-access-status").textContent = "Loading on-device AI checks…";
+        status.textContent = "Camera and microphone are ready. Loading on-device AI checks…";
+        try {
+          await prepareProctoring();
+          proctoringModelsReady = true;
+        } catch (error) {
+          document.querySelector("#model-access-status").textContent = "On-device AI: could not load";
+          status.textContent = `${error.message || "On-device AI checks could not load."} Check your connection, then retry.`;
+          return;
+        }
+      }
+
       document.querySelector("#model-access-status").textContent = "On-device AI: ready";
       status.textContent = "Camera and microphone are active. Grant screen sharing to continue.";
-    } catch (error) {
-      proctoringModelsReady = false;
-      cameraStream?.getTracks().forEach((track) => track.stop());
-      cameraStream = null;
-      document.querySelector("#camera-access-status").textContent = "Camera and microphone: permission or model setup failed";
-      document.querySelector("#model-access-status").textContent = "On-device AI: unavailable";
-      status.textContent = error.message || "Allow camera and microphone access, then try again.";
     } finally {
-      cameraButton.disabled = false;
       readiness();
     }
   });

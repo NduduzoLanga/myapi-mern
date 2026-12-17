@@ -375,6 +375,8 @@ function PortalApp() {
   const notificationSequence = useRef(0);
   const hasPortalAccess = (isAdmin && adminProfile?.setupComplete === true)
     || profile?.portalAccess === true;
+  const selectedTab = isAdmin ? adminTab : activeTab;
+  const setSelectedTab = isAdmin ? setAdminTab : setActiveTab;
   const linkedApplicationTargets = useMemo(() => {
     if (!user || isAdmin) return [];
     const ownedApplications = applications.filter((application) => application.applicantUid === user.uid);
@@ -410,6 +412,10 @@ function PortalApp() {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem("azania-theme", theme);
   }, [theme]);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [selectedTab]);
 
   useEffect(() => {
     let active = true;
@@ -726,8 +732,6 @@ function PortalApp() {
   if (!isAdmin && !profile) return <AccessDeniedScreen email={user.email} onSignOut={() => signOut(auth)} />;
 
   const tabs = isAdmin ? ADMIN_TABS : PARTICIPANT_TABS;
-  const selectedTab = isAdmin ? adminTab : activeTab;
-  const setSelectedTab = isAdmin ? setAdminTab : setActiveTab;
 
   return (
     <div className="portal-shell">
@@ -2326,6 +2330,7 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, onOpen
   const [sessionFilter, setSessionFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [navigationError, setNavigationError] = useState("");
   const [reviewForm, setReviewForm] = useState({ gradeAggregate: "", result: "pass" });
   const [saving, setSaving] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
@@ -2393,13 +2398,19 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, onOpen
   }, [refresh]);
 
   useEffect(() => {
-    if (!navigationTarget?.requestId || !navigationTarget.applicationId || sessions.length === 0) return;
+    if (!navigationTarget?.requestId || !navigationTarget.applicationId || loading || error) return;
     const targetSession = sessions.find((session) => session.id === navigationTarget.sessionId)
       || sessions
         .filter((session) => session.applicationId === navigationTarget.applicationId)
         .sort((left, right) => String(right.issuedAt || right.date || "").localeCompare(String(left.issuedAt || left.date || "")))[0];
-    if (targetSession) setSelectedId(targetSession.id);
-  }, [navigationTarget?.requestId, navigationTarget?.applicationId, navigationTarget?.sessionId, sessions]);
+    if (targetSession) {
+      setSessionFilter("all");
+      setSelectedId(targetSession.id);
+      setNavigationError("");
+      return;
+    }
+    setNavigationError(`No assessment session was found for application ${navigationTarget.applicationId}. Refresh the queue or confirm the applicant's booking first.`);
+  }, [navigationTarget?.requestId, navigationTarget?.applicationId, navigationTarget?.sessionId, sessions, loading, error]);
 
   useEffect(() => {
     if (!selected?.id) {
@@ -2603,6 +2614,7 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, onOpen
         <StatCard label="Awaiting human review" value={String(counts.pendingReview)} icon={ClipboardList} tone="lavender" />
       </div>
       {error && <div className="notice notice-error" role="alert"><CircleHelp size={17} /> {error}</div>}
+      {navigationError && <div className="notice notice-error" role="status"><CircleHelp size={17} /> {navigationError}</div>}
       <div className="assessment-operations-grid">
         <section className="panel assessment-session-list">
           <PanelHeading eyebrow="SESSION QUEUE" title="Assessment attempts" />
@@ -2615,7 +2627,7 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, onOpen
           {!loading && sessions.length === 0 && <p className="muted">No tickets have been issued yet. Confirm an applicant's booking from Application progress to create and email the QR ticket.</p>}
           {!loading && sessions.length > 0 && visibleSessions.length === 0 && <p className="muted">No attempts match this filter.</p>}
           {visibleSessions.map((session) => (
-            <button type="button" key={session.id} className={`assessment-session-card ${selected?.id === session.id ? "active" : ""}`} onClick={() => setSelectedId(session.id)}>
+            <button type="button" key={session.id} className={`assessment-session-card ${selected?.id === session.id ? "active" : ""}`} onClick={() => { setSelectedId(session.id); setNavigationError(""); }}>
               <span className={`status-pill status-${session.status === "submitted" ? "approved" : "neutral"}`}>{humanize(session.status)}</span>
               <strong>{session.applicantName}</strong>
               <span>{session.examLabel}</span>
