@@ -2343,9 +2343,20 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, onOpen
   const [reportRequestError, setReportRequestError] = useState({ sessionId: "", message: "" });
   const [reportRefreshNonce, setReportRefreshNonce] = useState(0);
   const [reportRefreshing, setReportRefreshing] = useState(false);
+  const [dismissedNavigationRequestId, setDismissedNavigationRequestId] = useState(0);
   const hasNavigationTarget = Boolean(navigationTarget?.requestId && navigationTarget.applicationId);
-  const selected = sessions.find((session) => session.id === selectedId)
-    || (hasNavigationTarget ? null : sessions[0]);
+  const navigationSession = hasNavigationTarget
+    ? sessions.find((session) => session.id === navigationTarget.sessionId)
+      || sessions
+        .filter((session) => session.applicationId === navigationTarget.applicationId)
+        .sort((left, right) => String(right.issuedAt || right.date || "").localeCompare(String(left.issuedAt || left.date || "")))[0]
+      || null
+    : null;
+  const navigationTargetActive = hasNavigationTarget
+    && dismissedNavigationRequestId !== navigationTarget.requestId;
+  const selected = navigationTargetActive
+    ? navigationSession
+    : sessions.find((session) => session.id === selectedId) || sessions[0];
   const application = applications.find((item) => item.id === selected?.applicationId);
   const selectedProgram = programs.find((item) => item.id === application?.programId)
     || programs.find((item) => String(item.name || "").trim().toLowerCase() === String(application?.programName || "").trim().toLowerCase());
@@ -2401,18 +2412,14 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, onOpen
 
   useEffect(() => {
     if (!navigationTarget?.requestId || !navigationTarget.applicationId || loading || error) return;
-    const targetSession = sessions.find((session) => session.id === navigationTarget.sessionId)
-      || sessions
-        .filter((session) => session.applicationId === navigationTarget.applicationId)
-        .sort((left, right) => String(right.issuedAt || right.date || "").localeCompare(String(left.issuedAt || left.date || "")))[0];
-    if (targetSession) {
+    if (navigationSession) {
       setSessionFilter("all");
-      setSelectedId(targetSession.id);
+      setSelectedId(navigationSession.id);
       setNavigationError("");
       return;
     }
     setNavigationError(`No assessment session was found for application ${navigationTarget.applicationId}. Refresh the queue or confirm the applicant's booking first.`);
-  }, [navigationTarget?.requestId, navigationTarget?.applicationId, navigationTarget?.sessionId, sessions, loading, error]);
+  }, [navigationTarget?.requestId, navigationTarget?.applicationId, loading, error, navigationSession]);
 
   useEffect(() => {
     if (!selected?.id) {
@@ -2635,7 +2642,7 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, onOpen
           {!loading && sessions.length === 0 && <p className="muted">No tickets have been issued yet. Confirm an applicant's booking from Application progress to create and email the QR ticket.</p>}
           {!loading && sessions.length > 0 && visibleSessions.length === 0 && <p className="muted">No attempts match this filter.</p>}
           {visibleSessions.map((session) => (
-            <button type="button" key={session.id} className={`assessment-session-card ${selected?.id === session.id ? "active" : ""}`} onClick={() => { setSelectedId(session.id); setNavigationError(""); }}>
+            <button type="button" key={session.id} className={`assessment-session-card ${selected?.id === session.id ? "active" : ""}`} onClick={() => { setSelectedId(session.id); setDismissedNavigationRequestId(navigationTarget?.requestId || 0); setNavigationError(""); }}>
               <span className={`status-pill status-${session.status === "submitted" ? "approved" : "neutral"}`}>{humanize(session.status)}</span>
               <strong>{session.applicantName}</strong>
               <span>{session.examLabel}</span>
