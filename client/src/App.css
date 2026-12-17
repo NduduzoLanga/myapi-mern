@@ -290,6 +290,9 @@ textarea { resize: vertical; }
 .assessment-result .button { margin-top: 7px; }
 .assessment-operations-grid { display: grid; grid-template-columns: minmax(240px, .7fr) minmax(0, 1.6fr); gap: 14px; align-items: start; }
 .assessment-session-list, .assessment-session-detail { min-width: 0; }
+.assessment-reschedule-panel { display: grid; gap: 14px; margin-top: 20px; padding: 18px; border: 1px solid rgba(24, 62, 46, .18); border-radius: 14px; background: linear-gradient(135deg, rgba(24, 62, 46, .045), rgba(225, 186, 112, .09)); }
+.assessment-reschedule-panel .panel-heading { margin: 0; }
+.assessment-reschedule-panel .field-note { margin: 0; }
 .assessment-session-card { display: grid; width: 100%; gap: 6px; margin-top: 9px; padding: 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; }
 .assessment-session-card.active { border-color: var(--green); box-shadow: 0 0 0 2px color-mix(in srgb, var(--green) 12%, transparent); }
 .assessment-session-card strong { font-size: 11px; }

@@ -2339,6 +2339,9 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, onOpen
   const [aiError, setAiError] = useState("");
   const [proctorReportBusy, setProctorReportBusy] = useState(false);
   const [completionEmailBusy, setCompletionEmailBusy] = useState(false);
+  const [rescheduleBusy, setRescheduleBusy] = useState(false);
+  const [rescheduleDraft, setRescheduleDraft] = useState({ sessionId: "", date: "", time: "", venue: "" });
+  const [rescheduleNotice, setRescheduleNotice] = useState({ sessionId: "", message: "", failed: false });
   const [proctorReportError, setProctorReportError] = useState("");
   const [reportRequestError, setReportRequestError] = useState({ sessionId: "", message: "" });
   const [reportRefreshNonce, setReportRefreshNonce] = useState(0);
@@ -2584,6 +2587,49 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, onOpen
       .finally(() => setAiBusy(false));
   };
 
+  const saveRescheduledAttempt = async (event) => {
+    event.preventDefault();
+    if (!selected || !canRescheduleSelectedAttempt) return;
+    setRescheduleBusy(true);
+    setError("");
+    setRescheduleNotice({ sessionId: "", message: "", failed: false });
+    try {
+      const result = await requestAssessmentAction("admin-reschedule-unstarted", {
+        sessionId: selected.id,
+        applicationId: selected.applicationId,
+        date: rescheduleForm.date,
+        time: rescheduleForm.time,
+        venue: rescheduleForm.venue,
+      }, user);
+      setSessions((current) => current.map((session) => (
+        session.id === selected.id
+          ? { ...session, date: result.session.date, time: result.session.time, venue: result.session.venue }
+          : session
+      )));
+      setSessionDetail((current) => current?.id === selected.id
+        ? { ...current, date: result.session.date, time: result.session.time, venue: result.session.venue }
+        : current);
+      setRescheduleDraft({
+        sessionId: selected.id,
+        date: result.session.date,
+        time: result.session.time,
+        venue: result.session.venue,
+      });
+      setRescheduleNotice({
+        sessionId: selected.id,
+        message: result.emailSent
+          ? "Attempt 2 was rescheduled. The applicant was emailed the updated booking and their existing secure access link."
+          : result.emailWarning || "Attempt 2 was rescheduled, but the applicant email could not be delivered.",
+        failed: !result.emailSent,
+      });
+      await refresh(false);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setRescheduleBusy(false);
+    }
+  };
+
   const submitReview = (reviewStatus) => {
     if (!selected || selected.status !== "submitted") return;
     if (reviewStatus === "final" && !assessmentStageApproved) {
@@ -2626,6 +2672,19 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, onOpen
   };
   const reportSession = sessionDetail?.id === selected?.id ? sessionDetail : selected;
   const reportError = reportRequestError.sessionId === selected?.id ? reportRequestError.message : "";
+  const canRescheduleSelectedAttempt = selected
+    && attemptNumberById.get(selected.id) === 2
+    && selected.status === "scheduled"
+    && !selected.startedAt
+    && !selected.submittedAt;
+  const rescheduleForm = rescheduleDraft.sessionId === selected?.id
+    ? rescheduleDraft
+    : {
+      sessionId: selected?.id || "",
+      date: selected?.date || "",
+      time: selected?.time || "",
+      venue: selected?.venue || "",
+    };
 
   return (
     <div className="page-stack">
@@ -2703,6 +2762,27 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, onOpen
                 <Readback label="Ticket issued" value={formatDate(selected.issuedAt)} />
                 <Readback label="Session status" value={humanize(selected.status)} />
               </div>
+              {canRescheduleSelectedAttempt && (
+                <section className="assessment-reschedule-panel">
+                  <PanelHeading eyebrow="CASE HANDLING · ATTEMPT 2" title="Reschedule unused attempt" />
+                  <p className="field-note">The first attempt is preserved. This second ticket has not been started, so you can change its appointment without issuing a new assessment attempt.</p>
+                  {rescheduleNotice.sessionId === selected.id && (
+                    <div className={rescheduleNotice.failed ? "notice notice-error" : "info-callout"} role="status">
+                      {rescheduleNotice.message}
+                    </div>
+                  )}
+                  <form className="form-stack" onSubmit={saveRescheduledAttempt}>
+                    <fieldset className="assessment-form-fields">
+                      <label>New appointment date<input type="date" value={rescheduleForm.date} min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)} onChange={(event) => setRescheduleDraft({ ...rescheduleForm, date: event.target.value })} required /></label>
+                      <label>New appointment time<input type="time" value={rescheduleForm.time} onChange={(event) => setRescheduleDraft({ ...rescheduleForm, time: event.target.value })} required /></label>
+                      <label>Venue or online session details<input value={rescheduleForm.venue} onChange={(event) => setRescheduleDraft({ ...rescheduleForm, venue: event.target.value })} maxLength={200} /></label>
+                    </fieldset>
+                    <button className="button button-primary" type="submit" disabled={rescheduleBusy || !rescheduleForm.date || !rescheduleForm.time}>
+                      {rescheduleBusy ? "Updating attempt 2…" : "Update booking & email applicant"} <Send size={16} />
+                    </button>
+                  </form>
+                </section>
+              )}
               {selected.status === "submitted" && (
                 <div className={reportSession?.reviewStatus === "final" ? "info-callout top-space" : "case-reconciliation-note top-space"} role="status">
                   <ShieldCheck size={17} />
