@@ -2345,11 +2345,22 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, onOpen
   const [reportRefreshing, setReportRefreshing] = useState(false);
   const [dismissedNavigationRequestId, setDismissedNavigationRequestId] = useState(0);
   const hasNavigationTarget = Boolean(navigationTarget?.requestId && navigationTarget.applicationId);
+  const targetApplication = applications.find((application) => application.id === navigationTarget?.applicationId);
   const navigationSession = hasNavigationTarget
     ? sessions.find((session) => session.id === navigationTarget.sessionId)
       || sessions
         .filter((session) => session.applicationId === navigationTarget.applicationId)
         .sort((left, right) => String(right.issuedAt || right.date || "").localeCompare(String(left.issuedAt || left.date || "")))[0]
+      || (targetApplication?.applicantUid
+        ? sessions
+          .filter((session) => (
+            !session.applicationId
+            && session.applicantUid === targetApplication.applicantUid
+            && (!targetApplication.assessmentDefinitionId
+              || session.assessmentDefinitionId === targetApplication.assessmentDefinitionId)
+          ))
+          .sort((left, right) => String(right.issuedAt || right.date || "").localeCompare(String(left.issuedAt || left.date || "")))[0]
+        : null)
       || null
     : null;
   const navigationTargetActive = hasNavigationTarget
