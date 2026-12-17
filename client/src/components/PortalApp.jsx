@@ -2343,7 +2343,9 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, onOpen
   const [reportRequestError, setReportRequestError] = useState({ sessionId: "", message: "" });
   const [reportRefreshNonce, setReportRefreshNonce] = useState(0);
   const [reportRefreshing, setReportRefreshing] = useState(false);
-  const selected = sessions.find((session) => session.id === selectedId) || sessions[0];
+  const hasNavigationTarget = Boolean(navigationTarget?.requestId && navigationTarget.applicationId);
+  const selected = sessions.find((session) => session.id === selectedId)
+    || (hasNavigationTarget ? null : sessions[0]);
   const application = applications.find((item) => item.id === selected?.applicationId);
   const selectedProgram = programs.find((item) => item.id === application?.programId)
     || programs.find((item) => String(item.name || "").trim().toLowerCase() === String(application?.programName || "").trim().toLowerCase());
