@@ -2437,18 +2437,24 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, onOpen
   }, [selected?.id, selected?.status, reportRefreshNonce, user]);
 
   useEffect(() => {
+    if (!selected?.id) {
+      setReviewForm({ gradeAggregate: "", result: "pass" });
+      return;
+    }
+    const currentSession = sessionDetail?.id === selected.id ? sessionDetail : null;
     setReviewForm({
-      gradeAggregate: sessionDetail?.id === selected?.id
-        ? sessionDetail.gradeAggregate || ""
-        : selected?.gradeAggregate || "",
-      result: sessionDetail?.id === selected?.id
-        ? sessionDetail.reviewResult || "pass"
-        : selected?.reviewResult || "pass",
+      gradeAggregate: currentSession?.gradeAggregate || selected.gradeAggregate || "",
+      result: currentSession?.reviewResult || selected.reviewResult || "pass",
     });
-  }, [selected?.id, selected?.gradeAggregate, selected?.reviewResult, sessionDetail?.id, sessionDetail?.gradeAggregate, sessionDetail?.reviewResult]);
+  }, [selected?.id, selected?.gradeAggregate, selected?.reviewResult, sessionDetail]);
 
   useEffect(() => {
-    if (sessionDetail?.id !== selected?.id) return;
+    if (!selected?.id || sessionDetail?.id !== selected.id) {
+      setAiScores([]);
+      setAiReviewNote("");
+      setAiError("");
+      return;
+    }
     const savedScores = sessionDetail.aiScoringReview?.scores
       || sessionDetail.aiScoringProposal?.scores
       || [];
