@@ -2371,10 +2371,20 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, onOpen
   const selected = navigationTargetActive
     ? navigationSession
     : sessions.find((session) => session.id === selectedId) || sessions[0];
-  const application = applications.find((item) => item.id === selected?.applicationId);
+  const selectedApplicantEmail = normalizeEmail(selected?.applicantEmail);
+  const referencedApplications = applications.filter((item) => selected?.applicationReference
+    && item.reference === selected.applicationReference
+    && selectedApplicantEmail
+    && normalizeEmail(item.applicantEmail) === selectedApplicantEmail
+    && (!selected?.applicantUid || item.applicantUid === selected.applicantUid));
+  const activeReferencedApplications = referencedApplications
+    .filter((item) => item.workflowStage === "assessment");
+  const application = applications.find((item) => item.id === selected?.applicationId)
+    || (activeReferencedApplications.length === 1 ? activeReferencedApplications[0] : null)
+    || (referencedApplications.length === 1 ? referencedApplications[0] : null);
   const selectedProgram = programs.find((item) => item.id === application?.programId)
     || programs.find((item) => String(item.name || "").trim().toLowerCase() === String(application?.programName || "").trim().toLowerCase());
-  const participantAssessment = useLiveDoc("applications", selected?.applicationId, "participant", "assessment");
+  const participantAssessment = useLiveDoc("applications", application?.id, "participant", "assessment");
   const assessmentStageReviews = useLiveCollection("applications", application?.id, "stageReviews");
   const latestAssessmentStageReview = assessmentStageReviews
     .filter((review) => review.stageId === "assessment")
@@ -2598,7 +2608,7 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, onOpen
     try {
       const result = await requestAssessmentAction("admin-reschedule-unstarted", {
         sessionId: selected.id,
-        applicationId: selected.applicationId,
+        applicationId: selected.applicationId || application?.id || navigationTarget?.applicationId,
         date: rescheduleForm.date,
         time: rescheduleForm.time,
         venue: rescheduleForm.venue,
