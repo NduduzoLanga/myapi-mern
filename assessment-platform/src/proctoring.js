@@ -1,4 +1,3 @@
-import * as blazeface from "@tensorflow-models/blazeface";
 import * as cocoSsd from "@tensorflow-models/coco-ssd";
 import * as tf from "@tensorflow/tfjs";
 import {
@@ -12,11 +11,8 @@ async function loadModels() {
   if (!modelsPromise) {
     modelsPromise = (async () => {
       await tf.ready();
-      const [faceModel, objectModel] = await Promise.all([
-        blazeface.load({ maxFaces: 5 }),
-        cocoSsd.load({ base: "mobilenet_v2" }),
-      ]);
-      return { faceModel, objectModel };
+      const objectModel = await cocoSsd.load({ base: "mobilenet_v2" });
+      return { objectModel };
     })().catch((error) => {
       modelsPromise = null;
       throw new Error(`The on-device proctoring models could not load: ${error.message}`);
@@ -55,15 +51,15 @@ export async function startProctoring({ cameraStream, screenStream, onAlert, onF
     if (stopped || analyzing || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
     analyzing = true;
     try {
-      const [faces, objects] = await Promise.all([
-        faceModel.estimateFaces(video, false),
-        objectModel.detect(video),
-      ]);
+      const objects = await objectModel.detect(video);
+      const personCount = objects.filter((object) => (
+        object.class === "person" && object.score >= 0.5
+      )).length;
       const phoneDetected = objects.some((object) => (
         object.class === "cell phone" && object.score >= 0.7
       ));
       const result = observeProctorFrame(state, {
-        faceCount: faces.length,
+        personCount,
         phoneDetected,
       });
       state = result.state;

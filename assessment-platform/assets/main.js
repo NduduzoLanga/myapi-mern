@@ -86,7 +86,7 @@ var require_tf_core_node = __commonJS({
       }
       d.prototype = b === null ? Object.create(b) : (__.prototype = b.prototype, new __());
     }
-    function __awaiter2(thisArg, _arguments, P, generator2) {
+    function __awaiter(thisArg, _arguments, P, generator2) {
       function adopt(value) {
         return value instanceof P ? value : new P(function(resolve) {
           resolve(value);
@@ -113,7 +113,7 @@ var require_tf_core_node = __commonJS({
         step5((generator2 = generator2.apply(thisArg, _arguments || [])).next());
       });
     }
-    function __generator2(thisArg, body) {
+    function __generator(thisArg, body) {
       var _ = { label: 0, sent: function() {
         if (t[0] & 1)
           throw t[1];
@@ -851,9 +851,9 @@ var require_tf_core_node = __commonJS({
           }
         };
         Environment3.prototype.getAsync = function(flagName) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var _a, _b;
-            return __generator2(this, function(_c) {
+            return __generator(this, function(_c) {
               switch (_c.label) {
                 case 0:
                   if (flagName in this.flags) {
@@ -1721,8 +1721,8 @@ var require_tf_core_node = __commonJS({
         return "0";
       if (this.isNegative()) {
         if (this.eq(MIN_VALUE)) {
-          var radixLong = fromNumber(radix), div13 = this.div(radixLong), rem1 = div13.mul(radixLong).sub(this);
-          return div13.toString(radix) + rem1.toInt().toString(radix);
+          var radixLong = fromNumber(radix), div12 = this.div(radixLong), rem1 = div12.mul(radixLong).sub(this);
+          return div12.toString(radix) + rem1.toInt().toString(radix);
         } else
           return "-" + this.neg().toString(radix);
       }
@@ -1844,7 +1844,7 @@ var require_tf_core_node = __commonJS({
       return this.not().add(ONE);
     };
     LongPrototype.neg = LongPrototype.negate;
-    LongPrototype.add = function add24(addend) {
+    LongPrototype.add = function add23(addend) {
       if (!isLong(addend))
         addend = fromValue(addend);
       var a48 = this.high >>> 16;
@@ -2147,15 +2147,15 @@ var require_tf_core_node = __commonJS({
     function rotate64(val, shift) {
       return shift === 0 ? val : val.shru(shift).or(val.shl(64 - shift));
     }
-    function hashLen16(u, v, mul25) {
-      if (mul25 === void 0) {
-        mul25 = hexToLong("9ddfea08eb382d69");
+    function hashLen16(u, v, mul24) {
+      if (mul24 === void 0) {
+        mul24 = hexToLong("9ddfea08eb382d69");
       }
-      var a = u.xor(v).mul(mul25);
+      var a = u.xor(v).mul(mul24);
       a = a.xor(a.shru(47));
-      var b = v.xor(a).mul(mul25);
+      var b = v.xor(a).mul(mul24);
       b = b.xor(b.shru(47));
-      b = b.mul(mul25);
+      b = b.mul(mul24);
       return b;
     }
     function weakHashLen32WithSeeds(w, x, y, z, a, b) {
@@ -2175,17 +2175,17 @@ var require_tf_core_node = __commonJS({
         len = s.length;
       }
       if (len >= 8) {
-        var mul25 = k2.add(len * 2);
+        var mul24 = k2.add(len * 2);
         var a = fetch64(s, 0).add(k2);
         var b = fetch64(s, len - 8);
-        var c = rotate64(b, 37).mul(mul25).add(a);
-        var d = rotate64(a, 25).add(b).mul(mul25);
-        return hashLen16(c, d, mul25);
+        var c = rotate64(b, 37).mul(mul24).add(a);
+        var d = rotate64(a, 25).add(b).mul(mul24);
+        return hashLen16(c, d, mul24);
       }
       if (len >= 4) {
-        var mul25 = k2.add(len * 2);
+        var mul24 = k2.add(len * 2);
         var a = fetch32(s, 0);
-        return hashLen16(a.shl(3).add(len), fetch32(s, len - 4), mul25);
+        return hashLen16(a.shl(3).add(len), fetch32(s, len - 4), mul24);
       }
       if (len > 0) {
         var a = s[0];
@@ -2201,29 +2201,29 @@ var require_tf_core_node = __commonJS({
       if (len === void 0) {
         len = s.length;
       }
-      var mul25 = k2.add(len * 2);
+      var mul24 = k2.add(len * 2);
       var a = fetch64(s, 0).mul(k1);
       var b = fetch64(s, 8);
-      var c = fetch64(s, len - 8).mul(mul25);
+      var c = fetch64(s, len - 8).mul(mul24);
       var d = fetch64(s, len - 16).mul(k2);
-      return hashLen16(rotate64(a.add(b), 43).add(rotate64(c, 30)).add(d), a.add(rotate64(b.add(k2), 18)).add(c), mul25);
+      return hashLen16(rotate64(a.add(b), 43).add(rotate64(c, 30)).add(d), a.add(rotate64(b.add(k2), 18)).add(c), mul24);
     }
     function hashLen33to64(s, len) {
       if (len === void 0) {
         len = s.length;
       }
-      var mul25 = k2.add(len * 2);
+      var mul24 = k2.add(len * 2);
       var a = fetch64(s, 0).mul(k2);
       var b = fetch64(s, 8);
-      var c = fetch64(s, len - 8).mul(mul25);
+      var c = fetch64(s, len - 8).mul(mul24);
       var d = fetch64(s, len - 16).mul(k2);
       var y = rotate64(a.add(b), 43).add(rotate64(c, 30)).add(d);
-      var z = hashLen16(y, a.add(rotate64(b.add(k2), 18)).add(c), mul25);
-      var e = fetch64(s, 16).mul(mul25);
+      var z = hashLen16(y, a.add(rotate64(b.add(k2), 18)).add(c), mul24);
+      var e = fetch64(s, 16).mul(mul24);
       var f = fetch64(s, 24);
-      var g = y.add(fetch64(s, len - 32)).mul(mul25);
-      var h = z.add(fetch64(s, len - 24)).mul(mul25);
-      return hashLen16(rotate64(e.add(f), 43).add(rotate64(g, 30)).add(h), e.add(rotate64(f.add(a), 18)).add(g), mul25);
+      var g = y.add(fetch64(s, len - 32)).mul(mul24);
+      var h = z.add(fetch64(s, len - 24)).mul(mul24);
+      return hashLen16(rotate64(e.add(f), 43).add(rotate64(g, 30)).add(h), e.add(rotate64(f.add(a), 18)).add(g), mul24);
     }
     function fingerPrint64(s, len) {
       var _a, _b;
@@ -2260,20 +2260,20 @@ var require_tf_core_node = __commonJS({
         _a = __read([x, z], 2), z = _a[0], x = _a[1];
         offset += 64;
       } while (offset !== end);
-      var mul25 = k1.add(z.and(255).shl(1));
+      var mul24 = k1.add(z.and(255).shl(1));
       offset = last64;
       w[0] = w[0].add(len - 1 & 63);
       v[0] = v[0].add(w[0]);
       w[0] = w[0].add(v[0]);
-      x = rotate64(x.add(y).add(v[0]).add(fetch64(s, offset + 8)), 37).mul(mul25);
-      y = rotate64(y.add(v[1]).add(fetch64(s, offset + 48)), 42).mul(mul25);
+      x = rotate64(x.add(y).add(v[0]).add(fetch64(s, offset + 8)), 37).mul(mul24);
+      y = rotate64(y.add(v[1]).add(fetch64(s, offset + 48)), 42).mul(mul24);
       x = x.xor(w[1].mul(9));
       y = y.add(v[0].mul(9).add(fetch64(s, offset + 40)));
-      z = rotate64(z.add(w[0]), 33).mul(mul25);
-      v = weakHashLen32WithSeedsStr(s, offset, v[1].mul(mul25), x.add(w[0]));
+      z = rotate64(z.add(w[0]), 33).mul(mul24);
+      v = weakHashLen32WithSeedsStr(s, offset, v[1].mul(mul24), x.add(w[0]));
       w = weakHashLen32WithSeedsStr(s, offset + 32, z.add(w[1]), y.add(fetch64(s, offset + 16)));
       _b = __read([x, z], 2), z = _b[0], x = _b[1];
-      return hashLen16(hashLen16(v[0], w[0], mul25).add(shiftMix(y).mul(k0)).add(z), hashLen16(v[1], w[1], mul25).add(x), mul25);
+      return hashLen16(hashLen16(v[0], w[0], mul24).add(shiftMix(y).mul(k0)).add(z), hashLen16(v[1], w[1], mul24).add(x), mul24);
     }
     function createScalarValue(value, dtype) {
       if (dtype === "string") {
@@ -2615,7 +2615,7 @@ var require_tf_core_node = __commonJS({
       }
       return filteredTape;
     }
-    function backpropagateGradients2(tensorAccumulatedGradientMap, filteredTape, tidy45, add24) {
+    function backpropagateGradients2(tensorAccumulatedGradientMap, filteredTape, tidy44, add23) {
       var _loop_1 = function(i2) {
         var node = filteredTape[i2];
         var dys = [];
@@ -2635,7 +2635,7 @@ var require_tf_core_node = __commonJS({
           if (!(inputName2 in inputGradients)) {
             throw new Error("Cannot backprop through input ".concat(inputName2, ". ") + "Available gradients found: ".concat(Object.keys(inputGradients), "."));
           }
-          var dx = tidy45(function() {
+          var dx = tidy44(function() {
             return inputGradients[inputName2]();
           });
           if (dx.dtype !== "float32") {
@@ -2649,7 +2649,7 @@ var require_tf_core_node = __commonJS({
             tensorAccumulatedGradientMap[x.id] = dx;
           } else {
             var curGradient = tensorAccumulatedGradientMap[x.id];
-            tensorAccumulatedGradientMap[x.id] = add24(curGradient, dx);
+            tensorAccumulatedGradientMap[x.id] = add23(curGradient, dx);
             curGradient.dispose();
           }
         };
@@ -2936,10 +2936,10 @@ var require_tf_core_node = __commonJS({
     function setOpHandler(handler) {
       opHandler$1 = handler;
     }
-    var Tensor9 = (
+    var Tensor8 = (
       /** @class */
       function() {
-        function Tensor10(shape, dtype, dataId, id) {
+        function Tensor9(shape, dtype, dataId, id) {
           this.kept = false;
           this.isDisposedInternal = false;
           this.shape = shape.slice();
@@ -2950,17 +2950,17 @@ var require_tf_core_node = __commonJS({
           this.id = id;
           this.rankType = this.rank < 5 ? this.rank.toString() : "higher";
         }
-        Object.defineProperty(Tensor10.prototype, "rank", {
+        Object.defineProperty(Tensor9.prototype, "rank", {
           get: function() {
             return this.shape.length;
           },
           enumerable: false,
           configurable: true
         });
-        Tensor10.prototype.buffer = function() {
-          return __awaiter2(this, void 0, void 0, function() {
+        Tensor9.prototype.buffer = function() {
+          return __awaiter(this, void 0, void 0, function() {
             var vals;
-            return __generator2(this, function(_b) {
+            return __generator(this, function(_b) {
               switch (_b.label) {
                 case 0:
                   return [4, this.data()];
@@ -2971,13 +2971,13 @@ var require_tf_core_node = __commonJS({
             });
           });
         };
-        Tensor10.prototype.bufferSync = function() {
+        Tensor9.prototype.bufferSync = function() {
           return opHandler$1.buffer(this.shape, this.dtype, this.dataSync());
         };
-        Tensor10.prototype.array = function() {
-          return __awaiter2(this, void 0, void 0, function() {
+        Tensor9.prototype.array = function() {
+          return __awaiter(this, void 0, void 0, function() {
             var vals;
-            return __generator2(this, function(_b) {
+            return __generator(this, function(_b) {
               switch (_b.label) {
                 case 0:
                   return [4, this.data()];
@@ -2988,13 +2988,13 @@ var require_tf_core_node = __commonJS({
             });
           });
         };
-        Tensor10.prototype.arraySync = function() {
+        Tensor9.prototype.arraySync = function() {
           return toNestedArray2(this.shape, this.dataSync(), this.dtype === "complex64");
         };
-        Tensor10.prototype.data = function() {
-          return __awaiter2(this, void 0, void 0, function() {
+        Tensor9.prototype.data = function() {
+          return __awaiter(this, void 0, void 0, function() {
             var data, bytes;
-            return __generator2(this, function(_b) {
+            return __generator(this, function(_b) {
               switch (_b.label) {
                 case 0:
                   this.throwIfDisposed();
@@ -3017,11 +3017,11 @@ var require_tf_core_node = __commonJS({
             });
           });
         };
-        Tensor10.prototype.dataToGPU = function(options) {
+        Tensor9.prototype.dataToGPU = function(options) {
           this.throwIfDisposed();
           return trackerFn2().readToGPU(this.dataId, options);
         };
-        Tensor10.prototype.dataSync = function() {
+        Tensor9.prototype.dataSync = function() {
           this.throwIfDisposed();
           var data = trackerFn2().readSync(this.dataId);
           if (this.dtype === "string") {
@@ -3035,10 +3035,10 @@ var require_tf_core_node = __commonJS({
           }
           return data;
         };
-        Tensor10.prototype.bytes = function() {
-          return __awaiter2(this, void 0, void 0, function() {
+        Tensor9.prototype.bytes = function() {
+          return __awaiter(this, void 0, void 0, function() {
             var data;
-            return __generator2(this, function(_b) {
+            return __generator(this, function(_b) {
               switch (_b.label) {
                 case 0:
                   this.throwIfDisposed();
@@ -3054,7 +3054,7 @@ var require_tf_core_node = __commonJS({
             });
           });
         };
-        Tensor10.prototype.dispose = function() {
+        Tensor9.prototype.dispose = function() {
           if (this.isDisposed) {
             return;
           }
@@ -3064,57 +3064,57 @@ var require_tf_core_node = __commonJS({
           trackerFn2().disposeTensor(this);
           this.isDisposedInternal = true;
         };
-        Object.defineProperty(Tensor10.prototype, "isDisposed", {
+        Object.defineProperty(Tensor9.prototype, "isDisposed", {
           get: function() {
             return this.isDisposedInternal;
           },
           enumerable: false,
           configurable: true
         });
-        Tensor10.prototype.throwIfDisposed = function() {
+        Tensor9.prototype.throwIfDisposed = function() {
           if (this.isDisposed) {
             throw new Error("Tensor is disposed.");
           }
         };
-        Tensor10.prototype.print = function(verbose) {
+        Tensor9.prototype.print = function(verbose) {
           if (verbose === void 0) {
             verbose = false;
           }
           return opHandler$1.print(this, verbose);
         };
-        Tensor10.prototype.clone = function() {
+        Tensor9.prototype.clone = function() {
           this.throwIfDisposed();
           return opHandler$1.clone(this);
         };
-        Tensor10.prototype.toString = function(verbose) {
+        Tensor9.prototype.toString = function(verbose) {
           if (verbose === void 0) {
             verbose = false;
           }
           var vals = this.dataSync();
           return tensorToString2(vals, this.shape, this.dtype, verbose);
         };
-        Tensor10.prototype.cast = function(dtype) {
+        Tensor9.prototype.cast = function(dtype) {
           this.throwIfDisposed();
           return opHandler$1.cast(this, dtype);
         };
-        Tensor10.prototype.variable = function(trainable, name, dtype) {
+        Tensor9.prototype.variable = function(trainable, name, dtype) {
           if (trainable === void 0) {
             trainable = true;
           }
           this.throwIfDisposed();
           return trackerFn2().makeVariable(this, trainable, name, dtype);
         };
-        return Tensor10;
+        return Tensor9;
       }()
     );
-    Object.defineProperty(Tensor9, Symbol.hasInstance, {
+    Object.defineProperty(Tensor8, Symbol.hasInstance, {
       value: function(instance) {
         return !!instance && instance.data != null && instance.dataSync != null && instance.throwIfDisposed != null;
       }
     });
     function getGlobalTensorClass2() {
       return getGlobal2("Tensor", function() {
-        return Tensor9;
+        return Tensor8;
       });
     }
     getGlobalTensorClass2();
@@ -3148,11 +3148,11 @@ var require_tf_core_node = __commonJS({
           this.isDisposedInternal = true;
         };
         return Variable3;
-      }(Tensor9)
+      }(Tensor8)
     );
     Object.defineProperty(Variable2, Symbol.hasInstance, {
       value: function(instance) {
-        return instance instanceof Tensor9 && instance.assign != null && instance.assign instanceof Function;
+        return instance instanceof Tensor8 && instance.assign != null && instance.assign instanceof Function;
       }
     });
     exports.Rank = void 0;
@@ -3244,7 +3244,7 @@ var require_tf_core_node = __commonJS({
       if (container == null) {
         return;
       }
-      if (container instanceof Tensor9) {
+      if (container instanceof Tensor8) {
         list.push(container);
         return;
       }
@@ -3322,9 +3322,9 @@ var require_tf_core_node = __commonJS({
           this.state = new EngineState2();
         }
         Engine3.prototype.ready = function() {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var sortedBackends, i, backendName, success;
-            return __generator2(this, function(_a) {
+            return __generator(this, function(_a) {
               switch (_a.label) {
                 case 0:
                   if (this.pendingBackendInit != null) {
@@ -3414,9 +3414,9 @@ var require_tf_core_node = __commonJS({
           return true;
         };
         Engine3.prototype.setBackend = function(backendName) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var _a, success, asyncInit, result, _b;
-            return __generator2(this, function(_c) {
+            return __generator(this, function(_c) {
               switch (_c.label) {
                 case 0:
                   if (this.registryFactory[backendName] == null) {
@@ -3808,7 +3808,7 @@ var require_tf_core_node = __commonJS({
             });
           }
           var dataId = backend3.write(backendVals, shape, dtype);
-          var t = new Tensor9(shape, dtype, dataId, this.nextTensorId());
+          var t = new Tensor8(shape, dtype, dataId, this.nextTensorId());
           this.trackTensor(t, backend3);
           if (dtype === "string") {
             var info = this.state.tensorInfo.get(dataId);
@@ -3825,7 +3825,7 @@ var require_tf_core_node = __commonJS({
         };
         Engine3.prototype.makeTensorFromTensorInfo = function(tensorInfo, backend3) {
           var dataId = tensorInfo.dataId, shape = tensorInfo.shape, dtype = tensorInfo.dtype;
-          var t = new Tensor9(shape, dtype, dataId, this.nextTensorId());
+          var t = new Tensor8(shape, dtype, dataId, this.nextTensorId());
           this.trackTensor(t, backend3);
           return t;
         };
@@ -3923,10 +3923,10 @@ var require_tf_core_node = __commonJS({
           return info;
         };
         Engine3.prototype.profile = function(query) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var startBytes, startNumTensors, _a, _b, _c, kernel, _d, _e, e_1_1;
             var e_1, _f;
-            return __generator2(this, function(_g) {
+            return __generator(this, function(_g) {
               switch (_g.label) {
                 case 0:
                   this.state.profiling = true;
@@ -4073,7 +4073,7 @@ var require_tf_core_node = __commonJS({
           }, function() {
             return _this.tidy("forward", f);
           });
-          assert3(y instanceof Tensor9, function() {
+          assert3(y instanceof Tensor8, function() {
             return "The result y returned by f() must be a tensor.";
           });
           var filteredTape = getFilteredNodesXToY2(this.state.activeTape, xs, y);
@@ -4130,7 +4130,7 @@ var require_tf_core_node = __commonJS({
               inputs[_i] = arguments[_i];
             }
             assert3(inputs.every(function(t) {
-              return t instanceof Tensor9;
+              return t instanceof Tensor8;
             }), function() {
               return "The args passed in customGrad(f)(x1, x2,...) must all be tensors";
             });
@@ -4141,7 +4141,7 @@ var require_tf_core_node = __commonJS({
             });
             var forwardFunc = function(_, save) {
               res = f.apply(void 0, __spreadArray([], __read(__spreadArray(__spreadArray([], __read(inputs), false), [save], false)), false));
-              assert3(res.value instanceof Tensor9, function() {
+              assert3(res.value instanceof Tensor8, function() {
                 return "The function f passed in customGrad(f) must return an object where `obj.value` is a tensor";
               });
               assert3(isFunction2(res.gradFunc), function() {
@@ -4156,7 +4156,7 @@ var require_tf_core_node = __commonJS({
                 return "The function f passed in customGrad(f) must return an object where `obj.gradFunc` is a function that returns the same number of tensors as inputs passed to f(...).";
               });
               assert3(grads2.every(function(t) {
-                return t instanceof Tensor9;
+                return t instanceof Tensor8;
               }), function() {
                 return "The function f passed in customGrad(f) must return an object where `obj.gradFunc` is a function that returns a list of only tensors.";
               });
@@ -4188,9 +4188,9 @@ var require_tf_core_node = __commonJS({
           return info.backend.readToGPU(dataId, options);
         };
         Engine3.prototype.time = function(query) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var start, timingInfo;
-            return __generator2(this, function(_a) {
+            return __generator(this, function(_a) {
               switch (_a.label) {
                 case 0:
                   start = now2();
@@ -4676,7 +4676,7 @@ var require_tf_core_node = __commonJS({
     function profile(f) {
       return ENGINE2.profile(f);
     }
-    function tidy44(nameOrFn, fn) {
+    function tidy43(nameOrFn, fn) {
       return ENGINE2.tidy(nameOrFn, fn);
     }
     function dispose10(container) {
@@ -4723,10 +4723,10 @@ var require_tf_core_node = __commonJS({
     }
     var NUM_BYTES_STRING_LENGTH = 4;
     function encodeWeights2(tensors, group) {
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var specs, dataPromises, names, _loop_1, i, tensorValues;
         var _this = this;
-        return __generator2(this, function(_a) {
+        return __generator(this, function(_a) {
           switch (_a.label) {
             case 0:
               specs = [];
@@ -4743,9 +4743,9 @@ var require_tf_core_node = __commonJS({
                 var spec = { name, shape: t.shape, dtype: t.dtype };
                 if (t.dtype === "string") {
                   var utf8bytes = new Promise(function(resolve) {
-                    return __awaiter2(_this, void 0, void 0, function() {
+                    return __awaiter(_this, void 0, void 0, function() {
                       var vals, totalNumBytes, bytes, offset, i_1, val, bytesOfLength;
-                      return __generator2(this, function(_a2) {
+                      return __generator(this, function(_a2) {
                         switch (_a2.label) {
                           case 0:
                             return [4, t.bytes()];
@@ -4818,7 +4818,7 @@ var require_tf_core_node = __commonJS({
       }
       return out;
     }
-    function getWeightBytelength(spec, slice7) {
+    function getWeightBytelength(spec, slice6) {
       var size = sizeFromShape2(spec.shape);
       var bytesPerValue;
       if ("quantization" in spec) {
@@ -4827,7 +4827,7 @@ var require_tf_core_node = __commonJS({
       } else if (spec.dtype === "string") {
         var byteLength = 0;
         for (var i = 0; i < size; i++) {
-          byteLength += NUM_BYTES_STRING_LENGTH + new Uint32Array(slice7(byteLength, byteLength + NUM_BYTES_STRING_LENGTH))[0];
+          byteLength += NUM_BYTES_STRING_LENGTH + new Uint32Array(slice6(byteLength, byteLength + NUM_BYTES_STRING_LENGTH))[0];
         }
         return byteLength;
       } else {
@@ -4835,10 +4835,10 @@ var require_tf_core_node = __commonJS({
       }
       return size * bytesPerValue;
     }
-    function getWeightBytelengthAsync(spec, slice7) {
-      return __awaiter2(this, void 0, void 0, function() {
+    function getWeightBytelengthAsync(spec, slice6) {
+      return __awaiter(this, void 0, void 0, function() {
         var size, bytesPerValue, quantization, byteLength, i, _a, _b, _c;
-        return __generator2(this, function(_d) {
+        return __generator(this, function(_d) {
           switch (_d.label) {
             case 0:
               size = sizeFromShape2(spec.shape);
@@ -4856,7 +4856,7 @@ var require_tf_core_node = __commonJS({
               _a = byteLength;
               _b = NUM_BYTES_STRING_LENGTH;
               _c = Uint32Array.bind;
-              return [4, slice7(byteLength, byteLength + NUM_BYTES_STRING_LENGTH)];
+              return [4, slice6(byteLength, byteLength + NUM_BYTES_STRING_LENGTH)];
             case 3:
               byteLength = _a + (_b + new (_c.apply(Uint32Array, [void 0, _d.sent()]))()[0]);
               _d.label = 4;
@@ -4943,13 +4943,13 @@ var require_tf_core_node = __commonJS({
         } else if (dtype === "complex64") {
           values = new Float32Array(byteBuffer);
           var real5 = new Float32Array(values.length / 2);
-          var image8 = new Float32Array(values.length / 2);
+          var image7 = new Float32Array(values.length / 2);
           for (var i = 0; i < real5.length; i++) {
             real5[i] = values[i * 2];
-            image8[i] = values[i * 2 + 1];
+            image7[i] = values[i * 2 + 1];
           }
           var realTensor = tensor4(real5, shape, "float32");
-          var imageTensor = tensor4(image8, shape, "float32");
+          var imageTensor = tensor4(image7, shape, "float32");
           var complexTensor = complex4(realTensor, imageTensor);
           realTensor.dispose();
           imageTensor.dispose();
@@ -4962,9 +4962,9 @@ var require_tf_core_node = __commonJS({
       return tensor4(values, shape, dtype);
     }
     function readToLength(reader, initialData, length) {
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var data, _a, done, value, missing, newData;
-        return __generator2(this, function(_b) {
+        return __generator(this, function(_b) {
           switch (_b.label) {
             case 0:
               data = new Uint8Array(initialData);
@@ -4990,11 +4990,11 @@ var require_tf_core_node = __commonJS({
       });
     }
     function decodeWeightsStream2(weightStream, specs) {
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var tensors, reader, data, specs_2, specs_2_1, spec, byteLength, tensorData, weightTensor, b, e_2_1;
         var e_2, _a;
         var _this = this;
-        return __generator2(this, function(_b) {
+        return __generator(this, function(_b) {
           switch (_b.label) {
             case 0:
               tensors = {};
@@ -5009,8 +5009,8 @@ var require_tf_core_node = __commonJS({
               if (!!specs_2_1.done) return [3, 6];
               spec = specs_2_1.value;
               return [4, getWeightBytelengthAsync(spec, function(start, end) {
-                return __awaiter2(_this, void 0, void 0, function() {
-                  return __generator2(this, function(_a2) {
+                return __awaiter(_this, void 0, void 0, function() {
+                  return __generator(this, function(_a2) {
                     switch (_a2.label) {
                       case 0:
                         return [4, readToLength(reader, data, end)];
@@ -5185,10 +5185,10 @@ var require_tf_core_node = __commonJS({
       return modelArtifacts;
     }
     function getModelArtifactsForJSON2(modelJSON, loadWeights3) {
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var weightSpecs, weightData;
         var _a;
-        return __generator2(this, function(_b) {
+        return __generator(this, function(_b) {
           switch (_b.label) {
             case 0:
               if (!(modelJSON.weightsManifest != null)) return [3, 2];
@@ -5374,8 +5374,8 @@ var require_tf_core_node = __commonJS({
           this.modelPath = modelPath;
         }
         BrowserIndexedDB3.prototype.save = function(modelArtifacts) {
-          return __awaiter2(this, void 0, void 0, function() {
-            return __generator2(this, function(_a) {
+          return __awaiter(this, void 0, void 0, function() {
+            return __generator(this, function(_a) {
               if (modelArtifacts.modelTopology instanceof ArrayBuffer) {
                 throw new Error("BrowserLocalStorage.save() does not support saving model topology in binary formats yet.");
               }
@@ -5384,8 +5384,8 @@ var require_tf_core_node = __commonJS({
           });
         };
         BrowserIndexedDB3.prototype.load = function() {
-          return __awaiter2(this, void 0, void 0, function() {
-            return __generator2(this, function(_a) {
+          return __awaiter(this, void 0, void 0, function() {
+            return __generator(this, function(_a) {
               return [2, this.databaseAction(this.modelPath)];
             });
           });
@@ -5509,9 +5509,9 @@ var require_tf_core_node = __commonJS({
           this.indexedDB = getIndexedDBFactory2();
         }
         BrowserIndexedDBManager2.prototype.listModels = function() {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var _this = this;
-            return __generator2(this, function(_a) {
+            return __generator(this, function(_a) {
               return [2, new Promise(function(resolve, reject) {
                 var openRequest = _this.indexedDB.open(DATABASE_NAME2, DATABASE_VERSION2);
                 openRequest.onupgradeneeded = function() {
@@ -5557,9 +5557,9 @@ var require_tf_core_node = __commonJS({
           });
         };
         BrowserIndexedDBManager2.prototype.removeModel = function(path) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var _this = this;
-            return __generator2(this, function(_a) {
+            return __generator(this, function(_a) {
               path = maybeStripScheme$1(path);
               return [2, new Promise(function(resolve, reject) {
                 var openRequest = _this.indexedDB.open(DATABASE_NAME2, DATABASE_VERSION2);
@@ -5679,9 +5679,9 @@ var require_tf_core_node = __commonJS({
           this.keys = getModelKeys2(this.modelPath);
         }
         BrowserLocalStorage3.prototype.save = function(modelArtifacts) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var topology, weightSpecs, modelArtifactsInfo, weightBuffer, metadata;
-            return __generator2(this, function(_a) {
+            return __generator(this, function(_a) {
               if (modelArtifacts.modelTopology instanceof ArrayBuffer) {
                 throw new Error("BrowserLocalStorage.save() does not support saving model topology in binary formats yet.");
               } else {
@@ -5719,9 +5719,9 @@ var require_tf_core_node = __commonJS({
           });
         };
         BrowserLocalStorage3.prototype.load = function() {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var info, out, topology, weightSpecs, metadataString, metadata, weightDataBase64;
-            return __generator2(this, function(_a) {
+            return __generator(this, function(_a) {
               info = JSON.parse(this.LS.getItem(this.keys.info));
               if (info == null) {
                 throw new Error("In local storage, there is no model with name '".concat(this.modelPath, "'"));
@@ -5804,9 +5804,9 @@ var require_tf_core_node = __commonJS({
           this.LS = window.localStorage;
         }
         BrowserLocalStorageManager2.prototype.listModels = function() {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var out, prefix, suffix, i, key, modelPath;
-            return __generator2(this, function(_a) {
+            return __generator(this, function(_a) {
               out = {};
               prefix = PATH_PREFIX2 + PATH_SEPARATOR2;
               suffix = PATH_SEPARATOR2 + INFO_SUFFIX2;
@@ -5822,9 +5822,9 @@ var require_tf_core_node = __commonJS({
           });
         };
         BrowserLocalStorageManager2.prototype.removeModel = function(path) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var keys, info;
-            return __generator2(this, function(_a) {
+            return __generator(this, function(_a) {
               path = maybeStripScheme(path);
               keys = getModelKeys2(path);
               if (this.LS.getItem(keys.info) == null) {
@@ -5894,9 +5894,9 @@ var require_tf_core_node = __commonJS({
       if (deleteSource === void 0) {
         deleteSource = false;
       }
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var loadHandlers, loadHandler, saveHandlers, saveHandler, sourceScheme, sourcePath, sameMedium, modelArtifacts, saveResult;
-        return __generator2(this, function(_a) {
+        return __generator(this, function(_a) {
           switch (_a.label) {
             case 0:
               assert3(sourceURL !== destURL, function() {
@@ -5945,10 +5945,10 @@ var require_tf_core_node = __commonJS({
       });
     }
     function listModels2() {
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var schemes, out, schemes_1, schemes_1_1, scheme, schemeOut, path, url, e_1_1;
         var e_1, _a;
-        return __generator2(this, function(_b) {
+        return __generator(this, function(_b) {
           switch (_b.label) {
             case 0:
               schemes = ModelStoreManagerRegistry.getSchemes();
@@ -5995,9 +5995,9 @@ var require_tf_core_node = __commonJS({
       });
     }
     function removeModel2(url) {
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var schemeAndPath, manager;
-        return __generator2(this, function(_a) {
+        return __generator(this, function(_a) {
           schemeAndPath = parseURL(url);
           manager = ModelStoreManagerRegistry.getManager(schemeAndPath.scheme);
           return [2, manager.removeModel(schemeAndPath.path)];
@@ -6005,18 +6005,18 @@ var require_tf_core_node = __commonJS({
       });
     }
     function copyModel2(sourceURL, destURL) {
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var deleteSource;
-        return __generator2(this, function(_a) {
+        return __generator(this, function(_a) {
           deleteSource = false;
           return [2, cloneModelInternal(sourceURL, destURL, deleteSource)];
         });
       });
     }
     function moveModel2(sourceURL, destURL) {
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var deleteSource;
-        return __generator2(this, function(_a) {
+        return __generator(this, function(_a) {
           deleteSource = true;
           return [2, cloneModelInternal(sourceURL, destURL, deleteSource)];
         });
@@ -6160,7 +6160,7 @@ var require_tf_core_node = __commonJS({
       var attrs = { dtype };
       return ENGINE2.runKernel(Cast4, inputs, attrs);
     }
-    var cast16 = /* @__PURE__ */ op2({ cast_: cast_2 });
+    var cast15 = /* @__PURE__ */ op2({ cast_: cast_2 });
     function clone_2(x) {
       var $x = convertToTensor2(x, "x", "clone", "string_or_numeric");
       var inputs = { x: $x };
@@ -6176,7 +6176,7 @@ var require_tf_core_node = __commonJS({
     getOrMakeEngine2();
     var opHandler2 = {
       buffer: buffer22,
-      cast: cast16,
+      cast: cast15,
       clone: clone3,
       print
     };
@@ -6189,7 +6189,7 @@ var require_tf_core_node = __commonJS({
       var inputs = { a: $a, b: $b };
       return ENGINE2.runKernel(Add5, inputs);
     }
-    var add23 = /* @__PURE__ */ op2({ add_: add_2 });
+    var add22 = /* @__PURE__ */ op2({ add_: add_2 });
     function floorDiv_2(a, b) {
       var _a;
       var $a = convertToTensor2(a, "a", "floorDiv");
@@ -6211,7 +6211,7 @@ var require_tf_core_node = __commonJS({
       var attrs = {};
       return ENGINE2.runKernel(RealDiv4, inputs, attrs);
     }
-    var div12 = /* @__PURE__ */ op2({ div_: div_2 });
+    var div11 = /* @__PURE__ */ op2({ div_: div_2 });
     function mul_2(a, b) {
       var _a;
       var $a = convertToTensor2(a, "a", "mul");
@@ -6220,7 +6220,7 @@ var require_tf_core_node = __commonJS({
       var inputs = { a: $a, b: $b };
       return ENGINE2.runKernel(Multiply5, inputs);
     }
-    var mul24 = /* @__PURE__ */ op2({ mul_: mul_2 });
+    var mul23 = /* @__PURE__ */ op2({ mul_: mul_2 });
     function abs_2(x) {
       var $x = convertToTensor2(x, "x", "abs");
       if ($x.dtype === "complex64") {
@@ -6691,7 +6691,7 @@ var require_tf_core_node = __commonJS({
       var attrs = { shape };
       return ENGINE2.runKernel(Reshape5, inputs, attrs);
     }
-    var reshape17 = /* @__PURE__ */ op2({ reshape_: reshape_2 });
+    var reshape16 = /* @__PURE__ */ op2({ reshape_: reshape_2 });
     function avgPool_2(x, filterSize, strides, pad4, dimRoundingMode) {
       var $x = convertToTensor2(x, "x", "avgPool", "float32");
       var dilations = 1;
@@ -6702,7 +6702,7 @@ var require_tf_core_node = __commonJS({
       var reshapedTo4D = false;
       if ($x.rank === 3) {
         reshapedTo4D = true;
-        x4D = reshape17($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
+        x4D = reshape16($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
       }
       assert3(x4D.rank === 4, function() {
         return "Error in avgPool: x must be rank 4 but got rank ".concat(x4D.rank, ".");
@@ -6711,9 +6711,9 @@ var require_tf_core_node = __commonJS({
       var inputs = { x: x4D };
       var attrs = { filterSize, strides, pad: pad4, dimRoundingMode };
       var res = ENGINE2.runKernel(AvgPool4, inputs, attrs);
-      res = cast16(res, $x.dtype);
+      res = cast15(res, $x.dtype);
       if (reshapedTo4D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
       }
       return res;
     }
@@ -6727,7 +6727,7 @@ var require_tf_core_node = __commonJS({
       var reshapedTo5D = false;
       if ($x.rank === 4) {
         reshapedTo5D = true;
-        x5D = reshape17($x, [1, $x.shape[0], $x.shape[1], $x.shape[2], $x.shape[3]]);
+        x5D = reshape16($x, [1, $x.shape[0], $x.shape[1], $x.shape[2], $x.shape[3]]);
       }
       assert3(x5D.rank === 5, function() {
         return "Error in avgPool3d: x must be rank 5 but got rank ".concat(x5D.rank, ".");
@@ -6742,9 +6742,9 @@ var require_tf_core_node = __commonJS({
       var inputs = { x: x5D };
       var attrs = { filterSize, strides, pad: pad4, dimRoundingMode, dataFormat };
       var res = ENGINE2.runKernel(AvgPool3D4, inputs, attrs);
-      res = cast16(res, x5D.dtype);
+      res = cast15(res, x5D.dtype);
       if (reshapedTo5D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3], res.shape[4]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3], res.shape[4]]);
       }
       return res;
     }
@@ -6771,7 +6771,7 @@ var require_tf_core_node = __commonJS({
       var attr = { axis };
       return ENGINE2.runKernel(Concat4, inputs, attr);
     }
-    var concat8 = /* @__PURE__ */ op2({ concat_: concat_2 });
+    var concat7 = /* @__PURE__ */ op2({ concat_: concat_2 });
     function matMul_2(a, b, transposeA, transposeB) {
       var _a;
       if (transposeA === void 0) {
@@ -6793,7 +6793,7 @@ var require_tf_core_node = __commonJS({
       var inputs = { x: $x };
       return ENGINE2.runKernel(Sigmoid5, inputs);
     }
-    var sigmoid6 = /* @__PURE__ */ op2({ sigmoid_: sigmoid_2 });
+    var sigmoid5 = /* @__PURE__ */ op2({ sigmoid_: sigmoid_2 });
     function slice_2(x, begin, size) {
       var $x = convertToTensor2(x, "x", "slice", "string_or_numeric");
       if ($x.rank === 0) {
@@ -6803,7 +6803,7 @@ var require_tf_core_node = __commonJS({
       var attrs = { begin, size };
       return ENGINE2.runKernel(Slice4, inputs, attrs);
     }
-    var slice6 = /* @__PURE__ */ op2({ slice_: slice_2 });
+    var slice5 = /* @__PURE__ */ op2({ slice_: slice_2 });
     function tanh_2(x) {
       var $x = convertToTensor2(x, "x", "tanh", "float32");
       var inputs = { x: $x };
@@ -6817,18 +6817,18 @@ var require_tf_core_node = __commonJS({
       var $data = convertToTensor2(data, "data", "basicLSTMCell");
       var $c = convertToTensor2(c, "c", "basicLSTMCell");
       var $h = convertToTensor2(h, "h", "basicLSTMCell");
-      var combined = concat8([$data, $h], 1);
+      var combined = concat7([$data, $h], 1);
       var weighted = matMul$1(combined, $lstmKernel);
-      var res = add23(weighted, $lstmBias);
+      var res = add22(weighted, $lstmBias);
       var batchSize = res.shape[0];
       var sliceCols = res.shape[1] / 4;
       var sliceSize = [batchSize, sliceCols];
-      var i = slice6(res, [0, 0], sliceSize);
-      var j = slice6(res, [0, sliceCols], sliceSize);
-      var f = slice6(res, [0, sliceCols * 2], sliceSize);
-      var o = slice6(res, [0, sliceCols * 3], sliceSize);
-      var newC = add23(mul24(sigmoid6(i), tanh5(j)), mul24($c, sigmoid6(add23($forgetBias, f))));
-      var newH = mul24(tanh5(newC), sigmoid6(o));
+      var i = slice5(res, [0, 0], sliceSize);
+      var j = slice5(res, [0, sliceCols], sliceSize);
+      var f = slice5(res, [0, sliceCols * 2], sliceSize);
+      var o = slice5(res, [0, sliceCols * 3], sliceSize);
+      var newC = add22(mul23(sigmoid5(i), tanh5(j)), mul23($c, sigmoid5(add22($forgetBias, f))));
+      var newH = mul23(tanh5(newC), sigmoid5(o));
       return [newC, newH];
     }
     var basicLSTMCell = /* @__PURE__ */ op2({ basicLSTMCell_ });
@@ -6854,11 +6854,11 @@ var require_tf_core_node = __commonJS({
     function xAs4D2(x) {
       var x4D;
       if (x.rank === 0 || x.rank === 1) {
-        x4D = reshape17(x, [1, 1, 1, x.size]);
+        x4D = reshape16(x, [1, 1, 1, x.size]);
       } else if (x.rank === 2) {
-        x4D = reshape17(x, [1, 1, x.shape[0], x.shape[1]]);
+        x4D = reshape16(x, [1, 1, x.shape[0], x.shape[1]]);
       } else if (x.rank === 3) {
-        x4D = reshape17(x, [1, x.shape[0], x.shape[1], x.shape[2]]);
+        x4D = reshape16(x, [1, x.shape[0], x.shape[1], x.shape[2]]);
       } else {
         x4D = x;
       }
@@ -6898,7 +6898,7 @@ var require_tf_core_node = __commonJS({
       };
       var attrs = { varianceEpsilon };
       var res = ENGINE2.runKernel(FusedBatchNorm4, inputs, attrs);
-      return reshape17(res, $x.shape);
+      return reshape16(res, $x.shape);
     }
     var batchNorm4 = /* @__PURE__ */ op2({ batchNorm_: batchNorm_2 });
     function batchNorm2d_(x, mean8, variance, offset, scale2, varianceEpsilon) {
@@ -7058,7 +7058,7 @@ var require_tf_core_node = __commonJS({
         while (newShape.length < shape.length) {
           newShape.unshift(1);
         }
-        input2 = reshape17(input2, newShape);
+        input2 = reshape16(input2, newShape);
       }
       var inputShape = input2.shape;
       var reps = Array.from(shape);
@@ -7108,7 +7108,7 @@ var require_tf_core_node = __commonJS({
     }
     var clipByValue8 = /* @__PURE__ */ op2({ clipByValue_: clipByValue_2 });
     function concat1d_(tensors) {
-      return concat8(
+      return concat7(
         tensors,
         0
         /* axis */
@@ -7116,15 +7116,15 @@ var require_tf_core_node = __commonJS({
     }
     var concat1d2 = /* @__PURE__ */ op2({ concat1d_ });
     function concat2d_(tensors, axis) {
-      return concat8(tensors, axis);
+      return concat7(tensors, axis);
     }
-    var concat2d3 = /* @__PURE__ */ op2({ concat2d_ });
+    var concat2d2 = /* @__PURE__ */ op2({ concat2d_ });
     function concat3d_(tensors, axis) {
-      return concat8(tensors, axis);
+      return concat7(tensors, axis);
     }
     var concat3d2 = /* @__PURE__ */ op2({ concat3d_ });
     function concat4d_(tensors, axis) {
-      return concat8(tensors, axis);
+      return concat7(tensors, axis);
     }
     var concat4d2 = /* @__PURE__ */ op2({ concat4d_ });
     function conv2d_2(x, filter, strides, pad4, dataFormat, dilations, dimRoundingMode) {
@@ -7140,7 +7140,7 @@ var require_tf_core_node = __commonJS({
       var reshapedTo4D = false;
       if ($x.rank === 3) {
         reshapedTo4D = true;
-        x4D = reshape17($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
+        x4D = reshape16($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
       }
       assert3(x4D.rank === 4, function() {
         return "Error in conv2d: input must be rank 4, but got rank ".concat(x4D.rank, ".");
@@ -7166,7 +7166,7 @@ var require_tf_core_node = __commonJS({
       var attrs = { strides, pad: pad4, dataFormat, dilations, dimRoundingMode };
       var res = ENGINE2.runKernel(Conv2D5, inputs, attrs);
       if (reshapedTo4D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
       }
       return res;
     }
@@ -7184,7 +7184,7 @@ var require_tf_core_node = __commonJS({
       var reshapedTo3D = false;
       if ($x.rank === 2) {
         reshapedTo3D = true;
-        x3D = reshape17($x, [1, $x.shape[0], $x.shape[1]]);
+        x3D = reshape16($x, [1, $x.shape[0], $x.shape[1]]);
       }
       assert3(x3D.rank === 3, function() {
         return "Error in conv1d: input must be rank 3, but got rank ".concat(x3D.rank, ".");
@@ -7208,16 +7208,16 @@ var require_tf_core_node = __commonJS({
       assert3(dataFormat === "NWC", function() {
         return "Error in conv1d: got dataFormat of ".concat(dataFormat, " but only NWC is currently supported.");
       });
-      var filter4D = reshape17($filter, [1, $filter.shape[0], $filter.shape[1], $filter.shape[2]]);
-      var input4D = reshape17(x3D, [x3D.shape[0], 1, x3D.shape[1], x3D.shape[2]]);
+      var filter4D = reshape16($filter, [1, $filter.shape[0], $filter.shape[1], $filter.shape[2]]);
+      var input4D = reshape16(x3D, [x3D.shape[0], 1, x3D.shape[1], x3D.shape[2]]);
       var strides = [1, stride];
       var dilations = [1, dilation];
       var conv2dDataFormat = "NHWC";
       var res = conv2d$1(input4D, filter4D, strides, pad4, conv2dDataFormat, dilations, dimRoundingMode);
       if (reshapedTo3D) {
-        return reshape17(res, [res.shape[2], res.shape[3]]);
+        return reshape16(res, [res.shape[2], res.shape[3]]);
       }
-      return reshape17(res, [res.shape[0], res.shape[2], res.shape[3]]);
+      return reshape16(res, [res.shape[0], res.shape[2], res.shape[3]]);
     }
     var conv1d4 = /* @__PURE__ */ op2({ conv1d_: conv1d_2 });
     function conv2DBackpropInput_2(xShape, dy, filter, strides, pad4, dataFormat, dimRoundingMode) {
@@ -7232,7 +7232,7 @@ var require_tf_core_node = __commonJS({
       var reshapedTo4D = false;
       if (dy.rank === 3) {
         reshapedTo4D = true;
-        dy4D = reshape17(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2]]);
+        dy4D = reshape16(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2]]);
         xShape4D = [1, xShape[0], xShape[1], xShape[2]];
       }
       assert3(xShape4D.length === 4, function() {
@@ -7257,7 +7257,7 @@ var require_tf_core_node = __commonJS({
       var attrs = { strides, pad: pad4, dataFormat, dimRoundingMode, inputShape: xShape4D };
       var res = ENGINE2.runKernel(Conv2DBackpropInput4, inputs, attrs);
       if (reshapedTo4D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
       }
       return res;
     }
@@ -7281,7 +7281,7 @@ var require_tf_core_node = __commonJS({
       var reshapedTo5D = false;
       if ($x.rank === 4) {
         reshapedTo5D = true;
-        x5D = reshape17($x, [1, $x.shape[0], $x.shape[1], $x.shape[2], $x.shape[3]]);
+        x5D = reshape16($x, [1, $x.shape[0], $x.shape[1], $x.shape[2], $x.shape[3]]);
       }
       assert3(x5D.rank === 5, function() {
         return "Error in conv3d: input must be rank 5, but got rank ".concat(x5D.rank, ".");
@@ -7308,7 +7308,7 @@ var require_tf_core_node = __commonJS({
       var attrs = { strides, pad: pad4, dataFormat, dilations };
       var res = ENGINE2.runKernel(Conv3D5, inputs, attrs);
       if (reshapedTo5D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3], res.shape[4]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3], res.shape[4]]);
       }
       return res;
     }
@@ -7322,7 +7322,7 @@ var require_tf_core_node = __commonJS({
       var reshapedTo5D = false;
       if (dy.rank === 4) {
         reshapedTo5D = true;
-        dy5D = reshape17(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2], dy.shape[3]]);
+        dy5D = reshape16(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2], dy.shape[3]]);
         xShape5D = [1, xShape[0], xShape[1], xShape[2], xShape[3]];
       }
       var inDepth = xShape5D[4];
@@ -7346,7 +7346,7 @@ var require_tf_core_node = __commonJS({
       var attrs = { pad: pad4, strides, inputShape: xShape5D };
       var res = ENGINE2.runKernel(Conv3DBackpropInputV24, inputs, attrs);
       if (reshapedTo5D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3], res.shape[4]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3], res.shape[4]]);
       }
       return res;
     }
@@ -7462,7 +7462,7 @@ var require_tf_core_node = __commonJS({
       var reshapedTo4D = false;
       if ($x.rank === 3) {
         reshapedTo4D = true;
-        x4D = reshape17($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
+        x4D = reshape16($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
       }
       assert3(x4D.rank === 4, function() {
         return "Error in depthwiseConv2d: input must be rank 4, but got " + "rank ".concat(x4D.rank, ".");
@@ -7479,7 +7479,7 @@ var require_tf_core_node = __commonJS({
       var attrs = { strides, pad: pad4, dataFormat, dilations, dimRoundingMode };
       var res = ENGINE2.runKernel(DepthwiseConv2dNative4, inputs, attrs);
       if (reshapedTo4D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
       }
       return res;
     }
@@ -7511,7 +7511,7 @@ var require_tf_core_node = __commonJS({
       var x4D = $x;
       var reshapedTo4D = false;
       if ($x.rank === 3) {
-        x4D = reshape17($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
+        x4D = reshape16($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
         reshapedTo4D = true;
       }
       assert3(x4D.shape[3] === $filter.shape[2], function() {
@@ -7521,7 +7521,7 @@ var require_tf_core_node = __commonJS({
       var attrs = { strides, pad: pad4, dilations };
       var res = ENGINE2.runKernel(Dilation2D4, inputs, attrs);
       if (reshapedTo4D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
       }
       return res;
     }
@@ -7619,7 +7619,7 @@ var require_tf_core_node = __commonJS({
       var $a = convertToTensor2(a, "a", "div");
       var $b = convertToTensor2(b, "b", "div");
       _a = __read(makeTypesMatch2($a, $b), 2), $a = _a[0], $b = _a[1];
-      var divResult = div12($a, $b);
+      var divResult = div11($a, $b);
       var zeros11 = zerosLike6(divResult);
       var bEqualsZero = equal6($b, zeros11);
       return where4(bEqualsZero, zeros11, divResult);
@@ -7637,21 +7637,21 @@ var require_tf_core_node = __commonJS({
         return "Error in dot: inner dimensions of inputs must match, but got " + "".concat(t1Inner, " and ").concat(t2Inner, ".");
       });
       if ($t1.rank === 1 && $t2.rank === 1) {
-        var t12D = reshape17($t1, [1, -1]);
-        var t22D = reshape17($t2, [-1, 1]);
+        var t12D = reshape16($t1, [1, -1]);
+        var t22D = reshape16($t2, [-1, 1]);
         var t1t2 = matMul$1(t12D, t22D);
-        return reshape17(t1t2, []);
+        return reshape16(t1t2, []);
       } else if ($t1.rank === 1 && $t2.rank === 2) {
-        var t12D = reshape17($t1, [1, -1]);
-        var t22D = reshape17($t2, [$t2.shape[0], $t2.shape[1]]);
+        var t12D = reshape16($t1, [1, -1]);
+        var t22D = reshape16($t2, [$t2.shape[0], $t2.shape[1]]);
         var t1t2 = matMul$1(t12D, t22D);
-        return reshape17(t1t2, [t1t2.size]);
+        return reshape16(t1t2, [t1t2.size]);
       } else if ($t1.rank === 2 && $t2.rank === 1) {
-        var t22D = reshape17($t2, [-1, 1]);
+        var t22D = reshape16($t2, [-1, 1]);
         var t1t2 = matMul$1($t1, t22D);
-        return reshape17(t1t2, [t1t2.size]);
+        return reshape16(t1t2, [t1t2.size]);
       } else {
-        var t22D = reshape17($t2, [$t2.shape[0], $t2.shape[1]]);
+        var t22D = reshape16($t2, [$t2.shape[0], $t2.shape[1]]);
         var t1t2 = matMul$1($t1, t22D);
         return t1t2;
       }
@@ -7689,7 +7689,7 @@ var require_tf_core_node = __commonJS({
         return "Input dtype must be `int32` or `float32`.";
       });
       if ($x.dtype === "int32") {
-        $x = cast16($x, "float32");
+        $x = cast15($x, "float32");
       }
       var inputs = { x: $x };
       return ENGINE2.runKernel(Erf4, inputs);
@@ -7839,7 +7839,7 @@ var require_tf_core_node = __commonJS({
       }
       var $x = convertToTensor2(x, "x", "sum");
       if ($x.dtype === "bool") {
-        $x = cast16($x, "int32");
+        $x = cast15($x, "int32");
       }
       var inputs = { x: $x };
       var attrs = { axis, keepDims };
@@ -7863,7 +7863,7 @@ var require_tf_core_node = __commonJS({
         var axes = parseAxisParam2(axis, x.shape);
         keepDimsShape = expandShapeToKeepDim2(norm3.shape, axes);
       }
-      return reshape17(norm3, keepDimsShape);
+      return reshape16(norm3, keepDimsShape);
     }
     function normImpl2(x, p2, axis) {
       if (axis === void 0) {
@@ -7873,7 +7873,7 @@ var require_tf_core_node = __commonJS({
         return abs7(x);
       }
       if (x.rank !== 1 && axis === null) {
-        return normImpl2(reshape17(x, [-1]), p2, axis);
+        return normImpl2(reshape16(x, [-1]), p2, axis);
       }
       if (x.rank === 1 || typeof axis === "number" || Array.isArray(axis) && axis.length === 1) {
         if (p2 === 1) {
@@ -7936,7 +7936,7 @@ var require_tf_core_node = __commonJS({
       var attrs = { dim: axis };
       return ENGINE2.runKernel(ExpandDims4, inputs, attrs);
     }
-    var expandDims10 = /* @__PURE__ */ op2({ expandDims_: expandDims_2 });
+    var expandDims9 = /* @__PURE__ */ op2({ expandDims_: expandDims_2 });
     function expm1_2(x) {
       var $x = convertToTensor2(x, "x", "expm1");
       var inputs = { x: $x };
@@ -7965,16 +7965,16 @@ var require_tf_core_node = __commonJS({
       for (var i = 0; i < n; ++i) {
         buff.set(1, i, i);
       }
-      var out = reshape17(buff.toTensor(), [numRows, numColumns]);
+      var out = reshape16(buff.toTensor(), [numRows, numColumns]);
       if (batchShape == null) {
         return out;
       } else {
         if (batchShape.length === 1) {
-          return tile7(expandDims10(out, 0), [batchShape[0], 1, 1]);
+          return tile7(expandDims9(out, 0), [batchShape[0], 1, 1]);
         } else if (batchShape.length === 2) {
-          return tile7(expandDims10(expandDims10(out, 0), 0), [batchShape[0], batchShape[1], 1, 1]);
+          return tile7(expandDims9(expandDims9(out, 0), 0), [batchShape[0], batchShape[1], 1, 1]);
         } else if (batchShape.length === 3) {
-          return tile7(expandDims10(expandDims10(expandDims10(out, 0), 0), 0), [
+          return tile7(expandDims9(expandDims9(expandDims9(out, 0), 0), 0), [
             batchShape[0],
             batchShape[1],
             batchShape[2],
@@ -8113,13 +8113,13 @@ var require_tf_core_node = __commonJS({
       var reshapedTo4D = false;
       if ($x.rank === 3) {
         reshapedTo4D = true;
-        x4D = reshape17($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
+        x4D = reshape16($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
       }
       var inputs = { x: x4D };
       var attrs = { depthRadius, bias, alpha, beta };
       var res = ENGINE2.runKernel(LRN4, inputs, attrs);
       if (reshapedTo4D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
       } else {
         return res;
       }
@@ -8183,10 +8183,10 @@ var require_tf_core_node = __commonJS({
         return "The f passed in valueAndGrad(f) must be a function";
       });
       return function(x, dy) {
-        assert3(x instanceof Tensor9, function() {
+        assert3(x instanceof Tensor8, function() {
           return "The x passed in valueAndGrad(f)(x) must be a tensor";
         });
-        assert3(dy == null || dy instanceof Tensor9, function() {
+        assert3(dy == null || dy instanceof Tensor8, function() {
           return "The dy passed in valueAndGrad(f)(x, dy) must be a tensor";
         });
         var _a = ENGINE2.gradients(function() {
@@ -8202,11 +8202,11 @@ var require_tf_core_node = __commonJS({
       });
       return function(args, dy) {
         assert3(Array.isArray(args) && args.every(function(arg) {
-          return arg instanceof Tensor9;
+          return arg instanceof Tensor8;
         }), function() {
           return "The args passed in valueAndGrads(f)(args) must be array of tensors";
         });
-        assert3(dy == null || dy instanceof Tensor9, function() {
+        assert3(dy == null || dy instanceof Tensor8, function() {
           return "The dy passed in valueAndGrads(f)(args, dy) must be a tensor";
         });
         var res = ENGINE2.gradients(function() {
@@ -8296,7 +8296,7 @@ var require_tf_core_node = __commonJS({
       var customOp = customGrad2(function(x2) {
         var value = neg6(softplus6(neg6(x2)));
         var gradFunc = function(dy) {
-          var derX = mul24(dy, sigmoid6(neg6(x2)));
+          var derX = mul23(dy, sigmoid5(neg6(x2)));
           return derX;
         };
         return { value, gradFunc };
@@ -8312,7 +8312,7 @@ var require_tf_core_node = __commonJS({
       var inputs = { a: $a, b: $b };
       return ENGINE2.runKernel(Sub4, inputs);
     }
-    var sub10 = /* @__PURE__ */ op2({ sub_: sub_2 });
+    var sub9 = /* @__PURE__ */ op2({ sub_: sub_2 });
     function logSoftmax_2(logits, axis) {
       if (axis === void 0) {
         axis = -1;
@@ -8327,14 +8327,14 @@ var require_tf_core_node = __commonJS({
       var customOp = customGrad2(function(logits2, save) {
         var keepDims = true;
         var xMax = max8(logits2, axis, true);
-        var shifted = sub10(logits2, xMax);
-        var value = sub10(cast16(shifted, "float32"), log6(sum10(exp6(shifted), axis, keepDims)));
+        var shifted = sub9(logits2, xMax);
+        var value = sub9(cast15(shifted, "float32"), log6(sum10(exp6(shifted), axis, keepDims)));
         save([value]);
         var gradFunc = function(dy, saved) {
           var _a = __read(saved, 1), value2 = _a[0];
           var keepDims2 = true;
           var softmax8 = exp6(value2);
-          return sub10(dy, mul24(sum10(dy, axis, keepDims2), softmax8));
+          return sub9(dy, mul23(sum10(dy, axis, keepDims2), softmax8));
         };
         return { value, gradFunc };
       });
@@ -8356,14 +8356,14 @@ var require_tf_core_node = __commonJS({
         true
         /* keepDims */
       );
-      var a = sub10($x, xMax);
+      var a = sub9($x, xMax);
       var b = exp6(a);
       var c = sum10(b, axes);
       var d = log6(c);
-      var res = add23(reshape17(xMax, d.shape), d);
+      var res = add22(reshape16(xMax, d.shape), d);
       if (keepDims) {
         var newShape = expandShapeToKeepDim2(res.shape, axes);
-        return reshape17(res, newShape);
+        return reshape16(res, newShape);
       }
       return res;
     }
@@ -8406,8 +8406,8 @@ var require_tf_core_node = __commonJS({
       var $values = convertToTensor2(values, "values", "searchSorted");
       var sequenceSize = $sortedSequence.shape[$sortedSequence.shape.length - 1];
       var valuesSize = $values.shape[$values.shape.length - 1];
-      var $sortedSequence2D = reshape17($sortedSequence, [-1, sequenceSize]);
-      var $values2D = reshape17($values, [-1, valuesSize]);
+      var $sortedSequence2D = reshape16($sortedSequence, [-1, sequenceSize]);
+      var $values2D = reshape16($values, [-1, valuesSize]);
       if ($sortedSequence2D.rank < 2) {
         throw new Error("Sorted input argument must be at least 2-dimensional");
       }
@@ -8438,7 +8438,7 @@ var require_tf_core_node = __commonJS({
       var reshapedTo4D = false;
       if ($x.rank === 3) {
         reshapedTo4D = true;
-        x4D = reshape17($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
+        x4D = reshape16($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
       }
       assert3(x4D.rank === 4, function() {
         return "Error in maxPool: input must be rank 4 but got rank ".concat(x4D.rank, ".");
@@ -8451,7 +8451,7 @@ var require_tf_core_node = __commonJS({
       var attrs = { filterSize, strides, pad: pad4, dimRoundingMode };
       var res = ENGINE2.runKernel(MaxPool4, inputs, attrs);
       if (reshapedTo4D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
       }
       return res;
     }
@@ -8468,7 +8468,7 @@ var require_tf_core_node = __commonJS({
       var reshapedTo5D = false;
       if ($x.rank === 4) {
         reshapedTo5D = true;
-        x5D = reshape17($x, [1, $x.shape[0], $x.shape[1], $x.shape[2], $x.shape[3]]);
+        x5D = reshape16($x, [1, $x.shape[0], $x.shape[1], $x.shape[2], $x.shape[3]]);
       }
       assert3(x5D.rank === 5, function() {
         return "Error in maxPool3d: x must be rank 5 but got rank ".concat(x5D.rank, ".");
@@ -8481,7 +8481,7 @@ var require_tf_core_node = __commonJS({
       var attrs = { filterSize, strides, pad: pad4, dimRoundingMode, dataFormat };
       var res = ENGINE2.runKernel(MaxPool3D4, inputs, attrs);
       if (reshapedTo5D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3], res.shape[4]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3], res.shape[4]]);
       }
       return res;
     }
@@ -8503,8 +8503,8 @@ var require_tf_core_node = __commonJS({
       var $b = convertToTensor2(b, "b", "maximum");
       _a = __read(makeTypesMatch2($a, $b), 2), $a = _a[0], $b = _a[1];
       if ($a.dtype === "bool") {
-        $a = cast16($a, "int32");
-        $b = cast16($b, "int32");
+        $a = cast15($a, "int32");
+        $b = cast15($b, "int32");
       }
       assertAndGetBroadcastShape2($a.shape, $b.shape);
       var inputs = { a: $a, b: $b };
@@ -8558,23 +8558,23 @@ var require_tf_core_node = __commonJS({
       if (x === void 0) {
         return [];
       }
-      var $x = convertToTensor2(x, "x", "meshgrid", x instanceof Tensor9 ? x.dtype : "float32");
+      var $x = convertToTensor2(x, "x", "meshgrid", x instanceof Tensor8 ? x.dtype : "float32");
       if (y === void 0) {
         return [$x];
       }
-      var $y = convertToTensor2(y, "y", "meshgrid", y instanceof Tensor9 ? y.dtype : "float32");
+      var $y = convertToTensor2(y, "y", "meshgrid", y instanceof Tensor8 ? y.dtype : "float32");
       var w = sizeFromShape2($x.shape);
       var h = sizeFromShape2($y.shape);
       if (indexing === "xy") {
-        $x = reshape17($x, [1, -1]);
-        $y = reshape17($y, [-1, 1]);
+        $x = reshape16($x, [1, -1]);
+        $y = reshape16($y, [-1, 1]);
         return [
           matMul$1(ones8([h, 1], $x.dtype), $x),
           matMul$1($y, ones8([1, w], $y.dtype))
         ];
       }
-      $x = reshape17($x, [-1, 1]);
-      $y = reshape17($y, [1, -1]);
+      $x = reshape16($x, [-1, 1]);
+      $y = reshape16($y, [1, -1]);
       return [
         matMul$1($x, ones8([1, h], $x.dtype)),
         matMul$1(ones8([w, 1], $y.dtype), $y)
@@ -8586,8 +8586,8 @@ var require_tf_core_node = __commonJS({
       var $b = convertToTensor2(b, "b", "minimum");
       _a = __read(makeTypesMatch2($a, $b), 2), $a = _a[0], $b = _a[1];
       if ($a.dtype === "bool") {
-        $a = cast16($a, "int32");
-        $b = cast16($b, "int32");
+        $a = cast15($a, "int32");
+        $b = cast15($b, "int32");
       }
       assertAndGetBroadcastShape2($a.shape, $b.shape);
       var inputs = { a: $a, b: $b };
@@ -8645,7 +8645,7 @@ var require_tf_core_node = __commonJS({
       if (!keepDims) {
         keepDimsShape = expandShapeToKeepDim2(xMean.shape, axes);
       }
-      var devSquared = square4(sub10(cast16(x, "float32"), reshape17(xMean, keepDimsShape)));
+      var devSquared = square4(sub9(cast15(x, "float32"), reshape16(xMean, keepDimsShape)));
       var variance = mean7(devSquared, axes, keepDims);
       return { mean: xMean, variance };
     }
@@ -8685,11 +8685,11 @@ var require_tf_core_node = __commonJS({
         throw new Error("Rank of probabilities must be 1 or 2, but is ".concat(origRank));
       }
       seed = seed || Math.random();
-      var logits2D = origRank === 1 ? reshape17($logits, [1, -1]) : $logits;
+      var logits2D = origRank === 1 ? reshape16($logits, [1, -1]) : $logits;
       var inputs = { logits: logits2D };
       var attrs = { numSamples, seed, normalized };
       var res = ENGINE2.runKernel(Multinomial3, inputs, attrs);
-      return origRank === 1 ? reshape17(res, [res.size]) : res;
+      return origRank === 1 ? reshape16(res, [res.size]) : res;
     }
     var multinomial3 = /* @__PURE__ */ op2({ multinomial_ });
     function notEqual_2(a, b) {
@@ -8733,8 +8733,8 @@ var require_tf_core_node = __commonJS({
       assert3($v1.rank === 1 && $v2.rank === 1, function() {
         return "Error in outerProduct: inputs must be rank 1, but got ranks " + "".concat($v1.rank, " and ").concat($v2.rank, ".");
       });
-      var v12D = reshape17($v1, [-1, 1]);
-      var v22D = reshape17($v2, [1, -1]);
+      var v12D = reshape16($v1, [-1, 1]);
+      var v22D = reshape16($v2, [1, -1]);
       return matMul$1(v12D, v22D);
     }
     var outerProduct = /* @__PURE__ */ op2({ outerProduct_ });
@@ -8827,7 +8827,7 @@ var require_tf_core_node = __commonJS({
       var reshapedTo4D = false;
       if ($x.rank === 3) {
         reshapedTo4D = true;
-        x4D = reshape17($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
+        x4D = reshape16($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
       }
       assert3(eitherStridesOrDilationsAreOne2(strides, dilations), function() {
         return "Error in pool: Either strides or dilations must be 1. " + "Got strides ".concat(strides, " and dilations '").concat(dilations, "'");
@@ -8852,7 +8852,7 @@ var require_tf_core_node = __commonJS({
       var y = forwardOp();
       var res = isDilationOne ? y : batchToSpaceND4(y, dilation, adjustedCrops);
       if (reshapedTo4D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
       }
       return res;
     }
@@ -8912,7 +8912,7 @@ var require_tf_core_node = __commonJS({
       }
       var $x = convertToTensor2(x, "x", "prod");
       if ($x.dtype === "bool") {
-        $x = cast16($x, "int32");
+        $x = cast15($x, "int32");
       }
       var inputs = { x: $x };
       var attrs = { axis, keepDims };
@@ -9619,7 +9619,7 @@ var require_tf_core_node = __commonJS({
             }
             return tostring(out);
           } catch (e) {
-            var browser4 = global2.navigator, plugins = browser4 && browser4.plugins;
+            var browser3 = global2.navigator, plugins = browser3 && browser3.plugins;
             return [+/* @__PURE__ */ new Date(), global2, plugins, global2.screen, tostring(pool4)];
           }
         }
@@ -9803,8 +9803,8 @@ var require_tf_core_node = __commonJS({
       });
     }
     function play(video) {
-      return __awaiter2(this, void 0, void 0, function() {
-        return __generator2(this, function(_a) {
+      return __awaiter(this, void 0, void 0, function() {
+        return __generator(this, function(_a) {
           switch (_a.label) {
             case 0:
               return [4, video.play()];
@@ -9871,9 +9871,9 @@ var require_tf_core_node = __commonJS({
               v2 = 2 * this.random() - 1;
               s = v1 * v1 + v2 * v2;
             } while (s >= 1 || s === 0);
-            var mul25 = Math.sqrt(-2 * Math.log(s) / s);
-            resultX = this.mean + this.stdDev * v1 * mul25;
-            resultY = this.mean + this.stdDev * v2 * mul25;
+            var mul24 = Math.sqrt(-2 * Math.log(s) / s);
+            resultX = this.mean + this.stdDev * v1 * mul24;
+            resultY = this.mean + this.stdDev * v2 * mul24;
             if (!this.truncated || this.isValidTruncated(resultX)) {
               isValid = true;
             }
@@ -10165,7 +10165,7 @@ var require_tf_core_node = __commonJS({
       var reshapedTo4D = false;
       if ($x.rank === 3) {
         reshapedTo4D = true;
-        x4D = reshape17($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
+        x4D = reshape16($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
       }
       if (dataFormat === "NCHW") {
         throw new Error("separableConv2d currently does not support dataFormat NCHW; only NHWC is supported");
@@ -10194,15 +10194,15 @@ var require_tf_core_node = __commonJS({
       var pointwiseStride = 1;
       var res = conv2d$1(depthwise, $pointwiseFilter, pointwiseStride, "valid", dataFormat);
       if (reshapedTo4D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
       }
       return res;
     }
     var separableConv2d4 = /* @__PURE__ */ op2({ separableConv2d_: separableConv2d_2 });
     function setdiff1dAsync_(x, y) {
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var $x, $y, xVals, yVals, ySet, outputSize, i, buffer23, indices, i, p2;
-        return __generator2(this, function(_a) {
+        return __generator(this, function(_a) {
           switch (_a.label) {
             case 0:
               $x = convertToTensor2(x, "x", "setdiff1d");
@@ -10267,7 +10267,7 @@ var require_tf_core_node = __commonJS({
       assert3($x.rank === 1, function() {
         return "slice1d expects a rank-1 tensor, but got a rank-".concat($x.rank, " tensor");
       });
-      return slice6($x, [begin], [size]);
+      return slice5($x, [begin], [size]);
     }
     var slice1d2 = /* @__PURE__ */ op2({ slice1d_ });
     function slice2d_(x, begin, size) {
@@ -10275,7 +10275,7 @@ var require_tf_core_node = __commonJS({
       assert3($x.rank === 2, function() {
         return "slice2d expects a rank-2 tensor, but got a rank-".concat($x.rank, " tensor");
       });
-      return slice6($x, begin, size);
+      return slice5($x, begin, size);
     }
     var slice2d2 = /* @__PURE__ */ op2({ slice2d_ });
     function slice3d_(x, begin, size) {
@@ -10283,7 +10283,7 @@ var require_tf_core_node = __commonJS({
       assert3($x.rank === 3, function() {
         return "slice3d expects a rank-3 tensor, but got a rank-".concat($x.rank, " tensor");
       });
-      return slice6($x, begin, size);
+      return slice5($x, begin, size);
     }
     var slice3d2 = /* @__PURE__ */ op2({ slice3d_ });
     function slice4d_(x, begin, size) {
@@ -10291,7 +10291,7 @@ var require_tf_core_node = __commonJS({
       assert3($x.rank === 4, function() {
         return "slice4d expects a rank-4 tensor, but got a rank-".concat($x.rank, " tensor");
       });
-      return slice6($x, begin, size);
+      return slice5($x, begin, size);
     }
     var slice4d2 = /* @__PURE__ */ op2({ slice4d_ });
     function softmax_2(logits, dim) {
@@ -10331,24 +10331,24 @@ var require_tf_core_node = __commonJS({
       var batch = input2.size / innerDimensionSize;
       var ret;
       if (innerDimensionSize <= 2) {
-        var complexInput = reshape17(input2, [batch, innerDimensionSize]);
+        var complexInput = reshape16(input2, [batch, innerDimensionSize]);
         ret = ifft4(complexInput);
       } else {
         var outputShape = [batch, 2 * (innerDimensionSize - 1)];
-        var realInput = reshape17(real4(input2), [batch, innerDimensionSize]);
-        var imagInput = reshape17(imag4(input2), [batch, innerDimensionSize]);
-        var realConjugate = reverse6(slice6(realInput, [0, 1], [batch, innerDimensionSize - 2]), 1);
-        var imagConjugate = mul24(reverse6(slice6(imagInput, [0, 1], [batch, innerDimensionSize - 2]), 1), scalar9(-1));
-        var r = concat8([realInput, realConjugate], 1);
-        var i = concat8([imagInput, imagConjugate], 1);
-        var complexInput = reshape17(complex4(r, i), [outputShape[0], outputShape[1]]);
+        var realInput = reshape16(real4(input2), [batch, innerDimensionSize]);
+        var imagInput = reshape16(imag4(input2), [batch, innerDimensionSize]);
+        var realConjugate = reverse6(slice5(realInput, [0, 1], [batch, innerDimensionSize - 2]), 1);
+        var imagConjugate = mul23(reverse6(slice5(imagInput, [0, 1], [batch, innerDimensionSize - 2]), 1), scalar9(-1));
+        var r = concat7([realInput, realConjugate], 1);
+        var i = concat7([imagInput, imagConjugate], 1);
+        var complexInput = reshape16(complex4(r, i), [outputShape[0], outputShape[1]]);
         ret = ifft4(complexInput);
       }
       ret = real4(ret);
       if (input2.rank === 3 && input2.shape[0] !== 0) {
         var temp = ret;
         var batch_1 = input2.shape[0];
-        ret = reshape17(ret, [batch_1, ret.shape[0] / batch_1, ret.shape[1]]);
+        ret = reshape16(ret, [batch_1, ret.shape[0] / batch_1, ret.shape[1]]);
         temp.dispose();
       }
       return ret;
@@ -10379,20 +10379,20 @@ var require_tf_core_node = __commonJS({
           return v;
         });
         size[input2.shape.length - 1] = fftLength;
-        adjustedInput = slice6(input2, begin, size);
+        adjustedInput = slice5(input2, begin, size);
         innerDimensionSize = fftLength;
       } else if (fftLength != null && fftLength > innerDimensionSize) {
         var zerosShape = input2.shape.map(function(v) {
           return v;
         });
         zerosShape[input2.shape.length - 1] = fftLength - innerDimensionSize;
-        adjustedInput = concat8([input2, zeros10(zerosShape)], input2.shape.length - 1);
+        adjustedInput = concat7([input2, zeros10(zerosShape)], input2.shape.length - 1);
         innerDimensionSize = fftLength;
       } else {
         adjustedInput = input2;
       }
       var zerosInput = zerosLike6(adjustedInput);
-      var complexInput = reshape17(complex4(adjustedInput, zerosInput), [batch, innerDimensionSize]);
+      var complexInput = reshape16(complex4(adjustedInput, zerosInput), [batch, innerDimensionSize]);
       var ret = fft4(complexInput);
       var half = Math.floor(innerDimensionSize / 2) + 1;
       var realValues = real4(ret);
@@ -10401,7 +10401,7 @@ var require_tf_core_node = __commonJS({
       var imagComplexConjugate = split5(imagValues, [half, innerDimensionSize - half], imagValues.shape.length - 1);
       var outputShape = adjustedInput.shape.slice();
       outputShape[adjustedInput.shape.length - 1] = half;
-      return reshape17(complex4(realComplexConjugate[0], imagComplexConjugate[0]), outputShape);
+      return reshape16(complex4(realComplexConjugate[0], imagComplexConjugate[0]), outputShape);
     }
     var rfft2 = /* @__PURE__ */ op2({ rfft_: rfft_2 });
     function squaredDifference_2(a, b) {
@@ -10417,9 +10417,9 @@ var require_tf_core_node = __commonJS({
     var squaredDifference4 = /* @__PURE__ */ op2({ squaredDifference_: squaredDifference_2 });
     function squeeze_2(x, axis) {
       var $x = convertToTensor2(x, "x", "squeeze", "string_or_numeric");
-      return reshape17($x, squeezeShape2($x.shape, axis).newShape);
+      return reshape16($x, squeezeShape2($x.shape, axis).newShape);
     }
-    var squeeze6 = /* @__PURE__ */ op2({ squeeze_: squeeze_2 });
+    var squeeze5 = /* @__PURE__ */ op2({ squeeze_: squeeze_2 });
     function stack_2(tensors, axis) {
       if (axis === void 0) {
         axis = 0;
@@ -10485,7 +10485,7 @@ var require_tf_core_node = __commonJS({
       return ENGINE2.runKernel(Tan4, inputs);
     }
     var tan4 = /* @__PURE__ */ op2({ tan_: tan_2 });
-    function tensor1d6(values, dtype) {
+    function tensor1d5(values, dtype) {
       assertNonNull(values);
       var inferredShape = inferShape2(values, dtype);
       if (inferredShape.length !== 1) {
@@ -10494,7 +10494,7 @@ var require_tf_core_node = __commonJS({
       var shape = null;
       return makeTensor2(values, shape, inferredShape, dtype);
     }
-    function tensor2d3(values, shape, dtype) {
+    function tensor2d2(values, shape, dtype) {
       assertNonNull(values);
       if (shape != null && shape.length !== 2) {
         throw new Error("tensor2d() requires shape to have two numbers");
@@ -10756,9 +10756,9 @@ var require_tf_core_node = __commonJS({
       return out.toTensor();
     }
     function whereAsync_(condition) {
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var $condition, vals, res;
-        return __generator2(this, function(_a) {
+        return __generator(this, function(_a) {
           switch (_a.label) {
             case 0:
               $condition = convertToTensor2(condition, "condition", "whereAsync", "bool");
@@ -10776,9 +10776,9 @@ var require_tf_core_node = __commonJS({
     }
     var whereAsync = whereAsync_;
     function booleanMaskAsync_(tensor5, mask, axis) {
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var $tensor, $mask, axisFrom, maskDim, tensorShape, leadingSize, i, targetTensorShape, reshapedTensor, reshapedMask, positivePositions, indices, res;
-        return __generator2(this, function(_a) {
+        return __generator(this, function(_a) {
           switch (_a.label) {
             case 0:
               $tensor = convertToTensor2(tensor5, "tensor", "boolMask");
@@ -10795,12 +10795,12 @@ var require_tf_core_node = __commonJS({
                 leadingSize *= tensorShape[i];
               }
               targetTensorShape = tensorShape.slice(0, axisFrom).concat([leadingSize], tensorShape.slice(axisFrom + maskDim));
-              reshapedTensor = reshape17($tensor, targetTensorShape);
-              reshapedMask = reshape17($mask, [-1]);
+              reshapedTensor = reshape16($tensor, targetTensorShape);
+              reshapedMask = reshape16($mask, [-1]);
               return [4, whereAsync(reshapedMask)];
             case 1:
               positivePositions = _a.sent();
-              indices = squeeze6(positivePositions, [1]);
+              indices = squeeze5(positivePositions, [1]);
               res = gather4(reshapedTensor, indices, axisFrom);
               if (tensor5 !== $tensor) {
                 $tensor.dispose();
@@ -10839,7 +10839,7 @@ var require_tf_core_node = __commonJS({
       var inputs = { x: $x };
       var attrs = { perm };
       if ($x.dtype === "complex64") {
-        return tidy44(function() {
+        return tidy43(function() {
           var $real = real4($x);
           var $imag = imag4($x);
           $real = ENGINE2.runKernel(Transpose4, { x: $real }, attrs);
@@ -10865,16 +10865,16 @@ var require_tf_core_node = __commonJS({
         return "Shape mismatch in v and x";
       });
       var one = scalar9(1);
-      var oneMinusDecay = sub10(one, $decay);
-      var update = mul24(sub10($x, $v), oneMinusDecay);
+      var oneMinusDecay = sub9(one, $decay);
+      var update = mul23(sub9($x, $v), oneMinusDecay);
       if (zeroDebias) {
         assert3(step5 != null, function() {
           return "When using zeroDebias: true, step is required.";
         });
         var $step = convertToTensor2(step5, "step", "movingAverage");
-        update = div12(update, sub10(one, pow6($decay, $step)));
+        update = div11(update, sub9(one, pow6($decay, $step)));
       }
-      return add23($v, update);
+      return add22($v, update);
     }
     var movingAverage = /* @__PURE__ */ op2({ movingAverage_ });
     function scatterND_(indices, updates, shape) {
@@ -10961,12 +10961,12 @@ var require_tf_core_node = __commonJS({
         return "rate must be a float in the range [0, 1), but got ".concat(rate, ".");
       });
       if (rate === 0) {
-        return x instanceof Tensor9 ? $x.clone() : $x;
+        return x instanceof Tensor8 ? $x.clone() : $x;
       }
       var $noiseShape = getNoiseShape($x, noiseShape);
       var keepProb = 1 - rate;
-      var multiplier = div12(floor5(add23(randomUniform6($noiseShape, 0, 1, "float32", seed), keepProb)), keepProb);
-      return mul24($x, multiplier);
+      var multiplier = div11(floor5(add22(randomUniform6($noiseShape, 0, 1, "float32", seed), keepProb)), keepProb);
+      return mul23($x, multiplier);
     }
     var dropout4 = /* @__PURE__ */ op2({ dropout_ });
     function enclosingPowerOfTwo(value) {
@@ -10979,15 +10979,15 @@ var require_tf_core_node = __commonJS({
         var cosArg = 2 * Math.PI * i / (windowLength + even - 1);
         newValues[i] = a - b * Math.cos(cosArg);
       }
-      return tensor1d6(newValues, "float32");
+      return tensor1d5(newValues, "float32");
     }
     function inTopKAsync_(predictions, targets, k) {
       if (k === void 0) {
         k = 1;
       }
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var $predictions, $targets, lastDim, predictionsVals, targetsVals, _a, batch, size, precision3, b, offset, vals, valAndInd, i, i;
-        return __generator2(this, function(_b) {
+        return __generator(this, function(_b) {
           switch (_b.label) {
             case 0:
               $predictions = convertToTensor2(predictions, "predictions", "inTopK");
@@ -11047,11 +11047,11 @@ var require_tf_core_node = __commonJS({
       }
       var x4D = x;
       if (x.rank === 3) {
-        x4D = reshape17(x, [1, x.shape[0], x.shape[1], x.shape[2]]);
+        x4D = reshape16(x, [1, x.shape[0], x.shape[1], x.shape[2]]);
       }
       var dy4D = dy;
       if (dy4D.rank === 3) {
-        dy4D = reshape17(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2]]);
+        dy4D = reshape16(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2]]);
       }
       assert3(x4D.rank === 4, function() {
         return "Error in conv2dDerFilter: input must be rank 4, but got shape " + "".concat(x4D.shape, ".");
@@ -11081,7 +11081,7 @@ var require_tf_core_node = __commonJS({
         return dy;
       }
       if (activation2 === "relu") {
-        return mul24(dy, step4(y));
+        return mul23(dy, step4(y));
       }
       throw new Error("Cannot compute gradient for fused activation ".concat(activation2, "."));
     }
@@ -11091,7 +11091,7 @@ var require_tf_core_node = __commonJS({
       if (reduceAxes.length > 0) {
         res = sum10(res, reduceAxes);
       }
-      return reshape17(res, bias.shape);
+      return reshape16(res, bias.shape);
     }
     function applyActivation3(x, activation2, preluActivationWeights, leakyreluAlpha) {
       if (activation2 === "linear") {
@@ -11107,7 +11107,7 @@ var require_tf_core_node = __commonJS({
       } else if (activation2 === "leakyrelu") {
         return leakyRelu5(x, leakyreluAlpha);
       } else if (activation2 === "sigmoid") {
-        return sigmoid6(x);
+        return sigmoid5(x);
       }
       throw new Error("Unknown fused activation ".concat(activation2, "."));
     }
@@ -11125,7 +11125,7 @@ var require_tf_core_node = __commonJS({
         });
         var result = conv2d$1(x, filter, strides, pad4, dataFormat, dilations, dimRoundingMode);
         if (bias != null) {
-          result = add23(result, bias);
+          result = add22(result, bias);
         }
         return applyActivation3(result, activation2, preluActivationWeights, leakyreluAlpha);
       }
@@ -11135,7 +11135,7 @@ var require_tf_core_node = __commonJS({
       var reshapedTo4D = false;
       if ($x.rank === 3) {
         reshapedTo4D = true;
-        x4D = reshape17($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
+        x4D = reshape16($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
       }
       assert3(x4D.rank === 4, function() {
         return "Error in fused conv2d: input must be rank 4, but got rank " + "".concat(x4D.rank, ".");
@@ -11228,7 +11228,7 @@ var require_tf_core_node = __commonJS({
           );
           save([filter2, x4D2, res]);
           if (reshapedTo4D) {
-            res = reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+            res = reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
           }
           return { value: res, gradFunc: grad2 };
         });
@@ -11238,7 +11238,7 @@ var require_tf_core_node = __commonJS({
           var res = ENGINE2.runKernel(FusedConv2D3, inputs, attrs);
           save([filter2, x4D2, res, bias2]);
           if (reshapedTo4D) {
-            res = reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+            res = reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
           }
           return { value: res, gradFunc: grad2 };
         });
@@ -11252,11 +11252,11 @@ var require_tf_core_node = __commonJS({
       }
       var x4D = x;
       if (x.rank === 3) {
-        x4D = reshape17(x, [1, x.shape[0], x.shape[1], x.shape[2]]);
+        x4D = reshape16(x, [1, x.shape[0], x.shape[1], x.shape[2]]);
       }
       var dy4D = dy;
       if (dy4D.rank === 3) {
-        dy4D = reshape17(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2]]);
+        dy4D = reshape16(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2]]);
       }
       var inputs = { x: x4D, dy: dy4D };
       var attrs = { strides, pad: pad4, dimRoundingMode, dilations, filterShape };
@@ -11271,7 +11271,7 @@ var require_tf_core_node = __commonJS({
       var reshapedTo4D = false;
       if (dy.rank === 3) {
         reshapedTo4D = true;
-        dy4D = reshape17(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2]]);
+        dy4D = reshape16(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2]]);
       }
       var inputs = { dy: dy4D, filter };
       var attrs = { strides, pad: pad4, dimRoundingMode, dilations, inputShape: xShape };
@@ -11280,7 +11280,7 @@ var require_tf_core_node = __commonJS({
         ENGINE2.runKernel(DepthwiseConv2dNativeBackpropInput4, inputs, attrs)
       );
       if (reshapedTo4D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
       }
       return res;
     }
@@ -11291,7 +11291,7 @@ var require_tf_core_node = __commonJS({
       if (shouldFuse2(ENGINE2.state.gradientDepth, activation2) === false) {
         var result = depthwiseConv2d$1(x, filter, strides, pad4, dataFormat, dilations, dimRoundingMode);
         if (bias != null) {
-          result = add23(result, bias);
+          result = add22(result, bias);
         }
         return applyActivation3(result, activation2, preluActivationWeights, leakyreluAlpha);
       }
@@ -11301,7 +11301,7 @@ var require_tf_core_node = __commonJS({
       var reshapedTo4D = false;
       if ($x.rank === 3) {
         reshapedTo4D = true;
-        x4D = reshape17($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
+        x4D = reshape16($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
       }
       assert3(x4D.rank === 4, function() {
         return "Error in fused depthwiseConv2d: input must be rank 4, but got " + "rank ".concat(x4D.rank, ".");
@@ -11373,7 +11373,7 @@ var require_tf_core_node = __commonJS({
           var res = ENGINE2.runKernel(FusedDepthwiseConv2D3, inputs, attrs);
           save([filter2, x4D2, res]);
           if (reshapedTo4D) {
-            res = reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+            res = reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
           }
           return { value: res, gradFunc: grad2 };
         });
@@ -11383,7 +11383,7 @@ var require_tf_core_node = __commonJS({
           var res = ENGINE2.runKernel(FusedDepthwiseConv2D3, inputs, attrs);
           save([filter2, x4D2, res, bias2]);
           if (reshapedTo4D) {
-            res = reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+            res = reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
           }
           return { value: res, gradFunc: grad2 };
         });
@@ -11397,7 +11397,7 @@ var require_tf_core_node = __commonJS({
       if (shouldFuse2(ENGINE2.state.gradientDepth, activation2) === false) {
         var result = matMul$1(a, b, transposeA, transposeB);
         if (bias != null) {
-          result = add23(result, bias);
+          result = add22(result, bias);
         }
         return applyActivation3(result, activation2, preluActivationWeights, leakyreluAlpha);
       }
@@ -11417,8 +11417,8 @@ var require_tf_core_node = __commonJS({
       });
       var outShapeOuterDims = assertAndGetBroadcastShape2($a.shape.slice(0, -2), $b.shape.slice(0, -2));
       var outShape = outShapeOuterDims.concat([outerShapeA, outerShapeB]);
-      var a3D = transposeA ? reshape17($a, [batchDimA, innerShapeA, outerShapeA]) : reshape17($a, [batchDimA, outerShapeA, innerShapeA]);
-      var b3D = transposeB ? reshape17($b, [batchDimB, outerShapeB, innerShapeB]) : reshape17($b, [batchDimB, innerShapeB, outerShapeB]);
+      var a3D = transposeA ? reshape16($a, [batchDimA, innerShapeA, outerShapeA]) : reshape16($a, [batchDimA, outerShapeA, innerShapeA]);
+      var b3D = transposeB ? reshape16($b, [batchDimB, outerShapeB, innerShapeB]) : reshape16($b, [batchDimB, innerShapeB, outerShapeB]);
       var $bias;
       if (bias != null) {
         $bias = convertToTensor2(bias, "bias", "fused matMul");
@@ -11431,7 +11431,7 @@ var require_tf_core_node = __commonJS({
       }
       var grad2 = function(dy, saved) {
         var _a2 = __read(saved, 4), a3D2 = _a2[0], b3D2 = _a2[1], y = _a2[2], $bias2 = _a2[3];
-        var dyActivation = getFusedDyActivation2(reshape17(dy, y.shape), y, activation2);
+        var dyActivation = getFusedDyActivation2(reshape16(dy, y.shape), y, activation2);
         var aDer;
         var bDer;
         if (!transposeA && !transposeB) {
@@ -11468,7 +11468,7 @@ var require_tf_core_node = __commonJS({
             ENGINE2.runKernel(_FusedMatMul3, inputs, attrs)
           );
           save([a3D2, b3D2, res]);
-          return { value: reshape17(res, outShape), gradFunc: grad2 };
+          return { value: reshape16(res, outShape), gradFunc: grad2 };
         });
         return customOp(a3D, b3D);
       } else {
@@ -11478,7 +11478,7 @@ var require_tf_core_node = __commonJS({
             ENGINE2.runKernel(_FusedMatMul3, inputs, attrs)
           );
           save([a3D2, b3D2, res, $bias2]);
-          return { value: reshape17(res, outShape), gradFunc: grad2 };
+          return { value: reshape16(res, outShape), gradFunc: grad2 };
         });
         return customOpWithBias(a3D, b3D, $bias);
       }
@@ -11508,14 +11508,14 @@ var require_tf_core_node = __commonJS({
       var start = 0;
       var output = [];
       while (start + frameLength <= signal2.size) {
-        output.push(slice6(signal2, start, frameLength));
+        output.push(slice5(signal2, start, frameLength));
         start += frameStep;
       }
       if (padEnd) {
         while (start < signal2.size) {
           var padLen = start + frameLength - signal2.size;
-          var pad4 = concat8([
-            slice6(signal2, start, frameLength - padLen),
+          var pad4 = concat7([
+            slice5(signal2, start, frameLength - padLen),
             fill5([padLen], padValue)
           ]);
           output.push(pad4);
@@ -11523,9 +11523,9 @@ var require_tf_core_node = __commonJS({
         }
       }
       if (output.length === 0) {
-        return tensor2d3([], [0, frameLength]);
+        return tensor2d2([], [0, frameLength]);
       }
-      return reshape17(concat8(output), [output.length, frameLength]);
+      return reshape16(concat7(output), [output.length, frameLength]);
     }
     var frame = /* @__PURE__ */ op2({ frame_ });
     function stft_(signal2, frameLength, frameStep, fftLength, windowFn) {
@@ -11536,18 +11536,18 @@ var require_tf_core_node = __commonJS({
         fftLength = enclosingPowerOfTwo(frameLength);
       }
       var framedSignal = frame(signal2, frameLength, frameStep);
-      var windowedSignal = mul24(framedSignal, windowFn(frameLength));
+      var windowedSignal = mul23(framedSignal, windowFn(frameLength));
       return rfft2(windowedSignal, fftLength);
     }
     var stft = /* @__PURE__ */ op2({ stft_ });
-    function cropAndResize_(image8, boxes, boxInd, cropSize, method, extrapolationValue) {
+    function cropAndResize_(image7, boxes, boxInd, cropSize, method, extrapolationValue) {
       if (method === void 0) {
         method = "bilinear";
       }
       if (extrapolationValue === void 0) {
         extrapolationValue = 0;
       }
-      var $image = convertToTensor2(image8, "image", "cropAndResize");
+      var $image = convertToTensor2(image7, "image", "cropAndResize");
       var $boxes = convertToTensor2(boxes, "boxes", "cropAndResize", "float32");
       var $boxInd = convertToTensor2(boxInd, "boxInd", "cropAndResize", "int32");
       var numBoxes = $boxes.shape[0];
@@ -11575,8 +11575,8 @@ var require_tf_core_node = __commonJS({
       return res;
     }
     var cropAndResize4 = /* @__PURE__ */ op2({ cropAndResize_ });
-    function flipLeftRight_(image8) {
-      var $image = convertToTensor2(image8, "image", "flipLeftRight", "float32");
+    function flipLeftRight_(image7) {
+      var $image = convertToTensor2(image7, "image", "flipLeftRight", "float32");
       assert3($image.rank === 4, function() {
         return "Error in flipLeftRight: image must be rank 4," + "but got rank ".concat($image.rank, ".");
       });
@@ -11585,8 +11585,8 @@ var require_tf_core_node = __commonJS({
       return res;
     }
     var flipLeftRight = /* @__PURE__ */ op2({ flipLeftRight_ });
-    function grayscaleToRGB_(image8) {
-      var $image = convertToTensor2(image8, "image", "grayscaleToRGB");
+    function grayscaleToRGB_(image7) {
+      var $image = convertToTensor2(image7, "image", "grayscaleToRGB");
       var lastDimsIdx = $image.rank - 1;
       var lastDims = $image.shape[lastDimsIdx];
       assert3($image.rank >= 2, function() {
@@ -11601,8 +11601,8 @@ var require_tf_core_node = __commonJS({
       return tile7($image, reps);
     }
     var grayscaleToRGB = /* @__PURE__ */ op2({ grayscaleToRGB_ });
-    function rgbToGrayscale_(image8) {
-      var $image = convertToTensor2(image8, "image", "RGBToGrayscale");
+    function rgbToGrayscale_(image7) {
+      var $image = convertToTensor2(image7, "image", "RGBToGrayscale");
       var lastDimsIdx = $image.rank - 1;
       var lastDims = $image.shape[lastDimsIdx];
       assert3($image.rank >= 2, function() {
@@ -11612,8 +11612,8 @@ var require_tf_core_node = __commonJS({
         return "Error in RGBToGrayscale: last dimension of an RGB image " + "should be size 3, but got size ".concat(lastDims, ".");
       });
       var origDtype = $image.dtype;
-      var fltImage = cast16($image, "float32");
-      var rgbWeights = tensor1d6([0.2989, 0.587, 0.114]);
+      var fltImage = cast15($image, "float32");
+      var rgbWeights = tensor1d5([0.2989, 0.587, 0.114]);
       var grayFloat;
       switch ($image.rank) {
         case 2:
@@ -11634,18 +11634,18 @@ var require_tf_core_node = __commonJS({
         default:
           throw new Error("Not a valid tensor rank.");
       }
-      grayFloat = expandDims10(grayFloat, -1);
-      return cast16(grayFloat, origDtype);
+      grayFloat = expandDims9(grayFloat, -1);
+      return cast15(grayFloat, origDtype);
     }
     var rgbToGrayscale = /* @__PURE__ */ op2({ rgbToGrayscale_ });
-    function rotateWithOffset_(image8, radians, fillValue, center) {
+    function rotateWithOffset_(image7, radians, fillValue, center) {
       if (fillValue === void 0) {
         fillValue = 0;
       }
       if (center === void 0) {
         center = 0.5;
       }
-      var $image = convertToTensor2(image8, "image", "rotateWithOffset", "float32");
+      var $image = convertToTensor2(image7, "image", "rotateWithOffset", "float32");
       assert3($image.rank === 4, function() {
         return "Error in rotateWithOffset: image must be rank 4," + "but got rank ".concat($image.rank, ".");
       });
@@ -11869,9 +11869,9 @@ var require_tf_core_node = __commonJS({
       if (scoreThreshold === void 0) {
         scoreThreshold = Number.NEGATIVE_INFINITY;
       }
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var $boxes, $scores, inputs, boxesAndScores, boxesVals, scoresVals, selectedIndices;
-        return __generator2(this, function(_a) {
+        return __generator(this, function(_a) {
           switch (_a.label) {
             case 0:
               $boxes = convertToTensor2(boxes, "boxes", "nonMaxSuppressionAsync");
@@ -11892,7 +11892,7 @@ var require_tf_core_node = __commonJS({
               if ($scores !== scores) {
                 $scores.dispose();
               }
-              return [2, tensor1d6(selectedIndices, "int32")];
+              return [2, tensor1d5(selectedIndices, "int32")];
           }
         });
       });
@@ -11931,9 +11931,9 @@ var require_tf_core_node = __commonJS({
       if (softNmsSigma === void 0) {
         softNmsSigma = 0;
       }
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var $boxes, $scores, params2, boxesAndScores, boxesVals, scoresVals, _a, selectedIndices, selectedScores;
-        return __generator2(this, function(_b) {
+        return __generator(this, function(_b) {
           switch (_b.label) {
             case 0:
               $boxes = convertToTensor2(boxes, "boxes", "nonMaxSuppressionAsync");
@@ -11956,8 +11956,8 @@ var require_tf_core_node = __commonJS({
                 $scores.dispose();
               }
               return [2, {
-                selectedIndices: tensor1d6(selectedIndices, "int32"),
-                selectedScores: tensor1d6(selectedScores)
+                selectedIndices: tensor1d5(selectedIndices, "int32"),
+                selectedScores: tensor1d5(selectedScores)
               }];
           }
         });
@@ -12009,9 +12009,9 @@ var require_tf_core_node = __commonJS({
       if (padToMaxOutputSize === void 0) {
         padToMaxOutputSize = false;
       }
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var $boxes, $scores, params2, $maxOutputSize, $iouThreshold, $scoreThreshold, _a, boxesVals, scoresVals, _b, selectedIndices, validOutputs;
-        return __generator2(this, function(_c) {
+        return __generator(this, function(_c) {
           switch (_c.label) {
             case 0:
               $boxes = convertToTensor2(boxes, "boxes", "nonMaxSuppressionAsync");
@@ -12039,7 +12039,7 @@ var require_tf_core_node = __commonJS({
                 $scores.dispose();
               }
               return [2, {
-                selectedIndices: tensor1d6(selectedIndices, "int32"),
+                selectedIndices: tensor1d5(selectedIndices, "int32"),
                 validOutputs: scalar9(validOutputs, "int32")
               }];
           }
@@ -12068,14 +12068,14 @@ var require_tf_core_node = __commonJS({
       var reshapedTo4D = false;
       if ($images.rank === 3) {
         reshapedTo4D = true;
-        batchImages = reshape17($images, [1, $images.shape[0], $images.shape[1], $images.shape[2]]);
+        batchImages = reshape16($images, [1, $images.shape[0], $images.shape[1], $images.shape[2]]);
       }
       __read(size, 0);
       var inputs = { images: batchImages };
       var attrs = { alignCorners, halfPixelCenters, size };
       var res = ENGINE2.runKernel(ResizeBilinear4, inputs, attrs);
       if (reshapedTo4D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
       }
       return res;
     }
@@ -12104,19 +12104,19 @@ var require_tf_core_node = __commonJS({
       var reshapedTo4D = false;
       if ($images.rank === 3) {
         reshapedTo4D = true;
-        batchImages = reshape17($images, [1, $images.shape[0], $images.shape[1], $images.shape[2]]);
+        batchImages = reshape16($images, [1, $images.shape[0], $images.shape[1], $images.shape[2]]);
       }
       __read(size, 0);
       var inputs = { images: batchImages };
       var attrs = { alignCorners, halfPixelCenters, size };
       var res = ENGINE2.runKernel(ResizeNearestNeighbor4, inputs, attrs);
       if (reshapedTo4D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
       }
       return res;
     }
     var resizeNearestNeighbor4 = /* @__PURE__ */ op2({ resizeNearestNeighbor_: resizeNearestNeighbor_2 });
-    function threshold_(image8, method, inverted, threshValue) {
+    function threshold_(image7, method, inverted, threshValue) {
       var _a;
       if (method === void 0) {
         method = "binary";
@@ -12127,12 +12127,12 @@ var require_tf_core_node = __commonJS({
       if (threshValue === void 0) {
         threshValue = 0.5;
       }
-      var $image = convertToTensor2(image8, "image", "threshold");
+      var $image = convertToTensor2(image7, "image", "threshold");
       var RED_INTENCITY_COEF = 0.2989;
       var GREEN_INTENCITY_COEF = 0.587;
       var BLUE_INTENCITY_COEF = 0.114;
       var totalPixelsInImage = $image.shape[0] * $image.shape[1];
-      var $threshold = mul24(tensor1d6([threshValue]), 255);
+      var $threshold = mul23(tensor1d5([threshValue]), 255);
       var r, g, b, grayscale;
       assert3($image.rank === 3, function() {
         return "Error in threshold: image must be rank 3," + "but got rank ".concat($image.rank, ".");
@@ -12148,49 +12148,49 @@ var require_tf_core_node = __commonJS({
       });
       if ($image.shape[2] === 3) {
         _a = __read(split5($image, [1, 1, 1], -1), 3), r = _a[0], g = _a[1], b = _a[2];
-        var $r = mul24(r, RED_INTENCITY_COEF);
-        var $g = mul24(g, GREEN_INTENCITY_COEF);
-        var $b = mul24(b, BLUE_INTENCITY_COEF);
-        grayscale = add23(add23($r, $g), $b);
+        var $r = mul23(r, RED_INTENCITY_COEF);
+        var $g = mul23(g, GREEN_INTENCITY_COEF);
+        var $b = mul23(b, BLUE_INTENCITY_COEF);
+        grayscale = add22(add22($r, $g), $b);
       } else {
-        grayscale = image8;
+        grayscale = image7;
       }
       if (method === "otsu") {
-        var $histogram = bincount3(cast16(round5(grayscale), "int32"), tensor4([]), 256);
+        var $histogram = bincount3(cast15(round5(grayscale), "int32"), tensor4([]), 256);
         $threshold = otsu($histogram, totalPixelsInImage);
       }
       var invCondition = inverted ? lessEqual4(grayscale, $threshold) : greater9(grayscale, $threshold);
-      var result = cast16(mul24(invCondition, 255), "int32");
+      var result = cast15(mul23(invCondition, 255), "int32");
       return result;
     }
     function otsu(histogram, total) {
-      var bestThresh = tensor1d6([-1]);
-      var bestInBetVar = tensor1d6([0]);
-      var cInBetVar = tensor1d6([0]);
+      var bestThresh = tensor1d5([-1]);
+      var bestInBetVar = tensor1d5([0]);
+      var cInBetVar = tensor1d5([0]);
       var classFirst, classSecond, meanFirst, meanSec, weightForeground, weightBack;
       for (var index = 0; index < histogram.size - 1; index++) {
-        classFirst = slice6(histogram, 0, index + 1);
-        classSecond = slice6(histogram, index + 1);
-        weightForeground = div12(sum10(classFirst), total);
-        weightBack = div12(sum10(classSecond), total);
-        var meanFirstDivA = sum10(mul24(classFirst, range5(0, classFirst.size)));
-        meanFirst = div12(meanFirstDivA, sum10(classFirst));
+        classFirst = slice5(histogram, 0, index + 1);
+        classSecond = slice5(histogram, index + 1);
+        weightForeground = div11(sum10(classFirst), total);
+        weightBack = div11(sum10(classSecond), total);
+        var meanFirstDivA = sum10(mul23(classFirst, range5(0, classFirst.size)));
+        meanFirst = div11(meanFirstDivA, sum10(classFirst));
         var meanSecFill = fill5(classSecond.shape, classFirst.size);
-        var meanSecAdd = add23(range5(0, classSecond.size), meanSecFill);
-        var meanSecMul = mul24(classSecond, meanSecAdd);
-        meanSec = div12(sum10(meanSecMul), sum10(classSecond));
-        var cInBetVarSubA = sub10(meanFirst, meanSec);
-        var cInBetVarSubB = sub10(meanFirst, meanSec);
-        var cInBetVarMul = mul24(weightForeground, weightBack);
-        cInBetVar = mul24(mul24(cInBetVarMul, cInBetVarSubA), cInBetVarSubB);
+        var meanSecAdd = add22(range5(0, classSecond.size), meanSecFill);
+        var meanSecMul = mul23(classSecond, meanSecAdd);
+        meanSec = div11(sum10(meanSecMul), sum10(classSecond));
+        var cInBetVarSubA = sub9(meanFirst, meanSec);
+        var cInBetVarSubB = sub9(meanFirst, meanSec);
+        var cInBetVarMul = mul23(weightForeground, weightBack);
+        cInBetVar = mul23(mul23(cInBetVarMul, cInBetVarSubA), cInBetVarSubB);
         var condition = greater9(cInBetVar, bestInBetVar);
         bestInBetVar = where4(condition, cInBetVar, bestInBetVar);
-        bestThresh = where4(condition, tensor1d6([index]), bestThresh);
+        bestThresh = where4(condition, tensor1d5([index]), bestThresh);
       }
       return bestThresh;
     }
     var threshold2 = /* @__PURE__ */ op2({ threshold_ });
-    function transform_(image8, transforms, interpolation, fillMode, fillValue, outputShape) {
+    function transform_(image7, transforms, interpolation, fillMode, fillValue, outputShape) {
       if (interpolation === void 0) {
         interpolation = "nearest";
       }
@@ -12200,7 +12200,7 @@ var require_tf_core_node = __commonJS({
       if (fillValue === void 0) {
         fillValue = 0;
       }
-      var $image = convertToTensor2(image8, "image", "transform", "float32");
+      var $image = convertToTensor2(image7, "image", "transform", "float32");
       var $transforms = convertToTensor2(transforms, "transforms", "transform", "float32");
       assert3($image.rank === 4, function() {
         return "Error in transform: image must be rank 4," + "but got rank ".concat($image.rank, ".");
@@ -12253,12 +12253,12 @@ var require_tf_core_node = __commonJS({
         });
         $numUpper = where4(less5(numUpper, 0), N, minimum7(numUpper, N));
       }
-      var i = reshape17(range5(0, M, 1, "int32"), [-1, 1]);
+      var i = reshape16(range5(0, M, 1, "int32"), [-1, 1]);
       var j = range5(0, N, 1, "int32");
-      var ij = sub10(i, j);
+      var ij = sub9(i, j);
       var inBand = logicalAnd6(lessEqual4(ij, $numLower), greaterEqual6(ij, neg6($numUpper)));
       var zero = zeros10([M, N], $a.dtype);
-      return reshape17(stack5(unstack4(reshape17($a, [-1, M, N])).map(function(mat) {
+      return reshape16(stack5(unstack4(reshape16($a, [-1, M, N])).map(function(mat) {
         return where4(inBand, mat, zero);
       })), shape);
     }
@@ -12282,7 +12282,7 @@ var require_tf_core_node = __commonJS({
       } else {
         inputIsTensor2D = true;
         xs = split5(xs, xs.shape[0], 0).map(function(x) {
-          return squeeze6(x, [0]);
+          return squeeze5(x, [0]);
         });
       }
       assert3(xs.length <= xs[0].shape[0], function() {
@@ -12295,11 +12295,11 @@ var require_tf_core_node = __commonJS({
           var x = xs1d[i2];
           if (i2 > 0) {
             for (var j = 0; j < i2; ++j) {
-              var proj = mul24(sum10(mul24(ys[j], x)), ys[j]);
-              x = sub10(x, proj);
+              var proj = mul23(sum10(mul23(ys[j], x)), ys[j]);
+              x = sub9(x, proj);
             }
           }
-          return div12(x, norm2(x, "euclidean"));
+          return div11(x, norm2(x, "euclidean"));
         }));
       };
       for (var i = 0; i < xs.length; ++i) {
@@ -12325,7 +12325,7 @@ var require_tf_core_node = __commonJS({
         var outerDimsProd = x.shape.slice(0, x.shape.length - 2).reduce(function(value, prev) {
           return value * prev;
         });
-        var x2ds = unstack4(reshape17(x, [
+        var x2ds = unstack4(reshape16(x, [
           outerDimsProd,
           x.shape[x.shape.length - 2],
           x.shape[x.shape.length - 1]
@@ -12337,8 +12337,8 @@ var require_tf_core_node = __commonJS({
           q2ds_1.push(q2d);
           r2ds_1.push(r2d);
         });
-        var q = reshape17(stack5(q2ds_1, 0), x.shape);
-        var r = reshape17(stack5(r2ds_1, 0), x.shape);
+        var q = reshape16(stack5(q2ds_1, 0), x.shape);
+        var r = reshape16(stack5(r2ds_1, 0), x.shape);
         return [q, r];
       }
     }
@@ -12354,7 +12354,7 @@ var require_tf_core_node = __commonJS({
         var n = x.shape[1];
         var q = eye3(m);
         var r = clone3(x);
-        var one2D = tensor2d3([[1]], [1, 1]);
+        var one2D = tensor2d2([[1]], [1, 1]);
         var w = clone3(one2D);
         var iters = m >= n ? n : m;
         var _loop_1 = function(j2) {
@@ -12363,37 +12363,37 @@ var require_tf_core_node = __commonJS({
           var wTemp = w;
           var qTemp = q;
           _a = __read(ENGINE2.tidy(function() {
-            var rjEnd1 = slice6(r, [j2, j2], [m - j2, 1]);
+            var rjEnd1 = slice5(r, [j2, j2], [m - j2, 1]);
             var normX = norm2(rjEnd1);
-            var rjj = slice6(r, [j2, j2], [1, 1]);
-            var s = where4(greater9(rjj, 0), tensor2d3([[-1]]), tensor2d3([[1]]));
-            var u1 = sub10(rjj, mul24(s, normX));
-            var wPre = div12(rjEnd1, u1);
+            var rjj = slice5(r, [j2, j2], [1, 1]);
+            var s = where4(greater9(rjj, 0), tensor2d2([[-1]]), tensor2d2([[1]]));
+            var u1 = sub9(rjj, mul23(s, normX));
+            var wPre = div11(rjEnd1, u1);
             if (wPre.shape[0] === 1) {
               w = clone3(one2D);
             } else {
-              w = concat8([
+              w = concat7([
                 one2D,
-                slice6(wPre, [1, 0], [wPre.shape[0] - 1, wPre.shape[1]])
+                slice5(wPre, [1, 0], [wPre.shape[0] - 1, wPre.shape[1]])
               ], 0);
             }
-            var tau = neg6(div12(matMul$1(s, u1), normX));
-            var rjEndAll = slice6(r, [j2, 0], [m - j2, n]);
-            var tauTimesW = mul24(tau, w);
+            var tau = neg6(div11(matMul$1(s, u1), normX));
+            var rjEndAll = slice5(r, [j2, 0], [m - j2, n]);
+            var tauTimesW = mul23(tau, w);
             var wT = transpose11(w);
             if (j2 === 0) {
-              r = sub10(rjEndAll, matMul$1(tauTimesW, matMul$1(wT, rjEndAll)));
+              r = sub9(rjEndAll, matMul$1(tauTimesW, matMul$1(wT, rjEndAll)));
             } else {
-              var rTimesTau = sub10(rjEndAll, matMul$1(tauTimesW, matMul$1(wT, rjEndAll)));
-              r = concat8([slice6(r, [0, 0], [j2, n]), rTimesTau], 0);
+              var rTimesTau = sub9(rjEndAll, matMul$1(tauTimesW, matMul$1(wT, rjEndAll)));
+              r = concat7([slice5(r, [0, 0], [j2, n]), rTimesTau], 0);
             }
             var tawTimesWT = transpose11(tauTimesW);
-            var qAllJEnd = slice6(q, [0, j2], [m, q.shape[1] - j2]);
+            var qAllJEnd = slice5(q, [0, j2], [m, q.shape[1] - j2]);
             if (j2 === 0) {
-              q = sub10(qAllJEnd, matMul$1(matMul$1(qAllJEnd, w), tawTimesWT));
+              q = sub9(qAllJEnd, matMul$1(matMul$1(qAllJEnd, w), tawTimesWT));
             } else {
-              var qTimesTau = sub10(qAllJEnd, matMul$1(matMul$1(qAllJEnd, w), tawTimesWT));
-              q = concat8([slice6(q, [0, 0], [m, j2]), qTimesTau], 1);
+              var qTimesTau = sub9(qAllJEnd, matMul$1(matMul$1(qAllJEnd, w), tawTimesWT));
+              q = concat7([slice5(q, [0, 0], [m, j2]), qTimesTau], 1);
             }
             return [w, r, q];
           }), 3), w = _a[0], r = _a[1], q = _a[2];
@@ -12403,8 +12403,8 @@ var require_tf_core_node = __commonJS({
           _loop_1(j);
         }
         if (!fullMatrices && m > n) {
-          q = slice6(q, [0, 0], [m, n]);
-          r = slice6(r, [0, 0], [n, n]);
+          q = slice5(q, [0, 0], [m, n]);
+          r = slice5(r, [0, 0], [n, n]);
         }
         return [q, r];
       });
@@ -12426,7 +12426,7 @@ var require_tf_core_node = __commonJS({
       if (weights != null) {
         $weights = convertToTensor2(weights, "weights", "computeWeightedLoss");
       }
-      var weightedLoss = $weights == null ? $losses : mul24($losses, $weights);
+      var weightedLoss = $weights == null ? $losses : mul23($losses, $weights);
       if (reduction === exports.Reduction.NONE) {
         return weightedLoss;
       }
@@ -12438,17 +12438,17 @@ var require_tf_core_node = __commonJS({
           return mean7(weightedLoss);
         } else {
           var broadcastFactor = $losses.size / $weights.size;
-          var result = div12(sum10(weightedLoss), sum10($weights));
-          return broadcastFactor > 1 ? div12(result, scalar9(broadcastFactor)) : result;
+          var result = div11(sum10(weightedLoss), sum10($weights));
+          return broadcastFactor > 1 ? div11(result, scalar9(broadcastFactor)) : result;
         }
       }
       if (reduction === exports.Reduction.SUM_BY_NONZERO_WEIGHTS) {
         if ($weights == null) {
-          return div12(sum10(weightedLoss), scalar9($losses.size));
+          return div11(sum10(weightedLoss), scalar9($losses.size));
         } else {
-          var broadcastedWeights = mul24($weights, ones8($losses.shape));
-          var numNonZeros = cast16(sum10(notEqual6(broadcastedWeights, scalar9(0))), "float32");
-          return div12(sum10(weightedLoss), numNonZeros);
+          var broadcastedWeights = mul23($weights, ones8($losses.shape));
+          var numNonZeros = cast15(sum10(notEqual6(broadcastedWeights, scalar9(0))), "float32");
+          return div11(sum10(weightedLoss), numNonZeros);
         }
       }
       throw Error("Unknown reduction: ".concat(reduction));
@@ -12465,7 +12465,7 @@ var require_tf_core_node = __commonJS({
         $weights = convertToTensor2(weights, "weights", "absoluteDifference");
       }
       assertShapesMatch2($labels.shape, $predictions.shape, "Error in absoluteDifference: ");
-      var losses2 = abs7(sub10($labels, $predictions));
+      var losses2 = abs7(sub9($labels, $predictions));
       return computeWeightedLoss2(losses2, $weights, reduction);
     }
     var absoluteDifference = /* @__PURE__ */ op2({ absoluteDifference_ });
@@ -12481,7 +12481,7 @@ var require_tf_core_node = __commonJS({
       }
       assertShapesMatch2($labels.shape, $predictions.shape, "Error in cosineDistance: ");
       var one = scalar9(1);
-      var losses2 = sub10(one, sum10(mul24($labels, $predictions), axis, true));
+      var losses2 = sub9(one, sum10(mul23($labels, $predictions), axis, true));
       return computeWeightedLoss2(losses2, $weights, reduction);
     }
     var cosineDistance = /* @__PURE__ */ op2({ cosineDistance_ });
@@ -12497,8 +12497,8 @@ var require_tf_core_node = __commonJS({
       }
       assertShapesMatch2($labels.shape, $predictions.shape, "Error in hingeLoss: ");
       var one = scalar9(1);
-      $labels = sub10(mul24(scalar9(2), $labels), one);
-      var losses2 = relu9(sub10(one, mul24($labels, $predictions)));
+      $labels = sub9(mul23(scalar9(2), $labels), one);
+      var losses2 = relu9(sub9(one, mul23($labels, $predictions)));
       return computeWeightedLoss2(losses2, $weights, reduction);
     }
     var hingeLoss = /* @__PURE__ */ op2({ hingeLoss_ });
@@ -12517,10 +12517,10 @@ var require_tf_core_node = __commonJS({
       }
       assertShapesMatch2($labels.shape, $predictions.shape, "Error in huberLoss: ");
       var deltaScalar = scalar9(delta);
-      var error = abs7(sub10($predictions, $labels));
+      var error = abs7(sub9($predictions, $labels));
       var quadratic = minimum7(error, deltaScalar);
-      var linear = sub10(error, quadratic);
-      var losses2 = add23(mul24(scalar9(0.5), square4(quadratic)), mul24(deltaScalar, linear));
+      var linear = sub9(error, quadratic);
+      var losses2 = add22(mul23(scalar9(0.5), square4(quadratic)), mul23(deltaScalar, linear));
       return computeWeightedLoss2(losses2, $weights, reduction);
     }
     var huberLoss = /* @__PURE__ */ op2({ huberLoss_ });
@@ -12540,9 +12540,9 @@ var require_tf_core_node = __commonJS({
       assertShapesMatch2($labels.shape, $predictions.shape, "Error in logLoss: ");
       var one = scalar9(1);
       var epsilonScalar = scalar9(epsilon3);
-      var l13 = neg6(mul24($labels, log6(add23($predictions, epsilonScalar))));
-      var l23 = mul24(sub10(one, $labels), log6(add23(sub10(one, $predictions), epsilonScalar)));
-      var losses2 = sub10(l13, l23);
+      var l13 = neg6(mul23($labels, log6(add22($predictions, epsilonScalar))));
+      var l23 = mul23(sub9(one, $labels), log6(add22(sub9(one, $predictions), epsilonScalar)));
+      var losses2 = sub9(l13, l23);
       return computeWeightedLoss2(losses2, $weights, reduction);
     }
     var logLoss = /* @__PURE__ */ op2({ logLoss_ });
@@ -12566,9 +12566,9 @@ var require_tf_core_node = __commonJS({
       var $logits = convertToTensor2(logits, "logits", "sigmoidCrossEntropyWithLogits");
       assertShapesMatch2($labels.shape, $logits.shape, "Error in sigmoidCrossEntropyWithLogits: ");
       var maxOutput = relu9($logits);
-      var outputXTarget = mul24($logits, $labels);
+      var outputXTarget = mul23($logits, $labels);
       var sigmoidOutput = log1p5(exp6(neg6(abs7($logits))));
-      return add23(sub10(maxOutput, outputXTarget), sigmoidOutput);
+      return add22(sub9(maxOutput, outputXTarget), sigmoidOutput);
     }
     function sigmoidCrossEntropy_(multiClassLabels, logits, weights, labelSmoothing, reduction) {
       if (labelSmoothing === void 0) {
@@ -12588,7 +12588,7 @@ var require_tf_core_node = __commonJS({
         var labelSmoothingScalar = scalar9(labelSmoothing);
         var one = scalar9(1);
         var half = scalar9(0.5);
-        $multiClassLabels = add23(mul24($multiClassLabels, sub10(one, labelSmoothingScalar)), mul24(half, labelSmoothingScalar));
+        $multiClassLabels = add22(mul23($multiClassLabels, sub9(one, labelSmoothingScalar)), mul23(half, labelSmoothingScalar));
       }
       var losses2 = sigmoidCrossEntropyWithLogits_($multiClassLabels, $logits);
       return computeWeightedLoss2(losses2, $weights, reduction);
@@ -12607,16 +12607,16 @@ var require_tf_core_node = __commonJS({
       var customOp = customGrad2(function(labels2, logits2, save) {
         var keepDims = true;
         var lse = logSumExp3(logits2, [dim], keepDims);
-        var logResult = sub10(cast16(logits2, "float32"), lse);
+        var logResult = sub9(cast15(logits2, "float32"), lse);
         save([labels2, logResult]);
-        var costVector = neg6(mul24(logResult, labels2));
+        var costVector = neg6(mul23(logResult, labels2));
         var value = sum10(costVector, [dim]);
         var gradFunc = function(dy, saved) {
           var _a = __read(saved, 2), labels3 = _a[0], logResult2 = _a[1];
           var dyShape = expandShapeToKeepDim2(dy.shape, [dim]);
           return [
-            mul24(reshape17(dy, dyShape), sub10(cast16(labels3, "float32"), exp6(logResult2))),
-            mul24(reshape17(dy, dyShape), sub10(exp6(logResult2), cast16(labels3, "float32")))
+            mul23(reshape16(dy, dyShape), sub9(cast15(labels3, "float32"), exp6(logResult2))),
+            mul23(reshape16(dy, dyShape), sub9(exp6(logResult2), cast15(labels3, "float32")))
           ];
         };
         return { value, gradFunc };
@@ -12641,7 +12641,7 @@ var require_tf_core_node = __commonJS({
         var labelSmoothingScalar = scalar9(labelSmoothing);
         var one = scalar9(1);
         var numClasses = scalar9($onehotLabels.shape[1]);
-        $onehotLabels = add23(mul24($onehotLabels, sub10(one, labelSmoothingScalar)), div12(labelSmoothingScalar, numClasses));
+        $onehotLabels = add22(mul23($onehotLabels, sub9(one, labelSmoothingScalar)), div11(labelSmoothingScalar, numClasses));
       }
       var losses2 = softmaxCrossEntropyWithLogits_($onehotLabels, $logits);
       return computeWeightedLoss2(losses2, $weights, reduction);
@@ -12817,7 +12817,7 @@ var require_tf_core_node = __commonJS({
       frame,
       stft
     };
-    var image7 = {
+    var image6 = {
       flipLeftRight,
       grayscaleToRGB,
       resizeNearestNeighbor: resizeNearestNeighbor4,
@@ -12986,8 +12986,8 @@ var require_tf_core_node = __commonJS({
           }
         };
         Optimizer3.prototype.saveIterations = function() {
-          return __awaiter2(this, void 0, void 0, function() {
-            return __generator2(this, function(_a) {
+          return __awaiter(this, void 0, void 0, function() {
+            return __generator(this, function(_a) {
               if (this.iterations_ == null) {
                 this.iterations_ = 0;
               }
@@ -13000,23 +13000,23 @@ var require_tf_core_node = __commonJS({
           });
         };
         Optimizer3.prototype.getWeights = function() {
-          return __awaiter2(this, void 0, void 0, function() {
-            return __generator2(this, function(_a) {
+          return __awaiter(this, void 0, void 0, function() {
+            return __generator(this, function(_a) {
               throw new Error("getWeights() is not implemented for this optimizer yet.");
             });
           });
         };
         Optimizer3.prototype.setWeights = function(weightValues) {
-          return __awaiter2(this, void 0, void 0, function() {
-            return __generator2(this, function(_a) {
+          return __awaiter(this, void 0, void 0, function() {
+            return __generator(this, function(_a) {
               throw new Error("setWeights() is not implemented for this optimizer class " + "".concat(this.getClassName()));
             });
           });
         };
         Optimizer3.prototype.extractIterations = function(weightValues) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var _a;
-            return __generator2(this, function(_b) {
+            return __generator(this, function(_b) {
               switch (_b.label) {
                 case 0:
                   _a = this;
@@ -13074,7 +13074,7 @@ var require_tf_core_node = __commonJS({
             if (_this.accumulatedGrads[i] == null) {
               _this.accumulatedGrads[i] = {
                 originalName: "".concat(name, "/accum_grad"),
-                variable: tidy44(function() {
+                variable: tidy43(function() {
                   return zerosLike6(value).variable(trainable);
                 })
               };
@@ -13082,7 +13082,7 @@ var require_tf_core_node = __commonJS({
             if (_this.accumulatedUpdates[i] == null) {
               _this.accumulatedUpdates[i] = {
                 originalName: "".concat(name, "/accum_var"),
-                variable: tidy44(function() {
+                variable: tidy43(function() {
                   return zerosLike6(value).variable(trainable);
                 })
               };
@@ -13093,13 +13093,13 @@ var require_tf_core_node = __commonJS({
             }
             var accumulatedGrad = _this.accumulatedGrads[i].variable;
             var accumulatedUpdate = _this.accumulatedUpdates[i].variable;
-            tidy44(function() {
-              var newAccumulatedGrad = add23(mul24(accumulatedGrad, _this.rho), mul24(square4(gradient), 1 - _this.rho));
-              var updates = mul24(div12(sqrt7(add23(accumulatedUpdate, _this.epsilon)), sqrt7(add23(accumulatedGrad, _this.epsilon))), gradient);
-              var newAccumulatedUpdate = add23(mul24(accumulatedUpdate, _this.rho), mul24(square4(updates), 1 - _this.rho));
+            tidy43(function() {
+              var newAccumulatedGrad = add22(mul23(accumulatedGrad, _this.rho), mul23(square4(gradient), 1 - _this.rho));
+              var updates = mul23(div11(sqrt7(add22(accumulatedUpdate, _this.epsilon)), sqrt7(add22(accumulatedGrad, _this.epsilon))), gradient);
+              var newAccumulatedUpdate = add22(mul23(accumulatedUpdate, _this.rho), mul23(square4(updates), 1 - _this.rho));
               accumulatedGrad.assign(newAccumulatedGrad);
               accumulatedUpdate.assign(newAccumulatedUpdate);
-              var newValue = add23(mul24(updates, -_this.learningRate), value);
+              var newValue = add22(mul23(updates, -_this.learningRate), value);
               value.assign(newValue);
             });
           });
@@ -13116,9 +13116,9 @@ var require_tf_core_node = __commonJS({
           }
         };
         AdadeltaOptimizer2.prototype.getWeights = function() {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var variables;
-            return __generator2(this, function(_a) {
+            return __generator(this, function(_a) {
               switch (_a.label) {
                 case 0:
                   variables = __spreadArray(__spreadArray([], __read(this.accumulatedGrads), false), __read(this.accumulatedUpdates), false);
@@ -13132,9 +13132,9 @@ var require_tf_core_node = __commonJS({
           });
         };
         AdadeltaOptimizer2.prototype.setWeights = function(weightValues) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var variableCount, trainable;
-            return __generator2(this, function(_a) {
+            return __generator(this, function(_a) {
               switch (_a.label) {
                 case 0:
                   return [4, this.extractIterations(weightValues)];
@@ -13208,7 +13208,7 @@ var require_tf_core_node = __commonJS({
               var trainable_1 = false;
               _this.accumulatedGrads[i] = {
                 originalName: "".concat(name, "/accumulator"),
-                variable: tidy44(function() {
+                variable: tidy43(function() {
                   return fill5(value.shape, _this.initialAccumulatorValue).variable(trainable_1);
                 })
               };
@@ -13218,10 +13218,10 @@ var require_tf_core_node = __commonJS({
               return;
             }
             var accumulatedGrad = _this.accumulatedGrads[i].variable;
-            tidy44(function() {
-              var newAccumulatedGrad = add23(accumulatedGrad, square4(gradient));
+            tidy43(function() {
+              var newAccumulatedGrad = add22(accumulatedGrad, square4(gradient));
               accumulatedGrad.assign(newAccumulatedGrad);
-              var newValue = add23(mul24(div12(gradient, sqrt7(add23(newAccumulatedGrad, ENGINE2.backend.epsilon()))), -_this.learningRate), value);
+              var newValue = add22(mul23(div11(gradient, sqrt7(add22(newAccumulatedGrad, ENGINE2.backend.epsilon()))), -_this.learningRate), value);
               value.assign(newValue);
             });
           });
@@ -13235,8 +13235,8 @@ var require_tf_core_node = __commonJS({
           }
         };
         AdagradOptimizer2.prototype.getWeights = function() {
-          return __awaiter2(this, void 0, void 0, function() {
-            return __generator2(this, function(_a) {
+          return __awaiter(this, void 0, void 0, function() {
+            return __generator(this, function(_a) {
               switch (_a.label) {
                 case 0:
                   return [4, this.saveIterations()];
@@ -13249,9 +13249,9 @@ var require_tf_core_node = __commonJS({
           });
         };
         AdagradOptimizer2.prototype.setWeights = function(weightValues) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var trainable;
-            return __generator2(this, function(_a) {
+            return __generator(this, function(_a) {
               switch (_a.label) {
                 case 0:
                   return [4, this.extractIterations(weightValues)];
@@ -13296,7 +13296,7 @@ var require_tf_core_node = __commonJS({
           _this.epsilon = epsilon3;
           _this.accumulatedFirstMoment = [];
           _this.accumulatedSecondMoment = [];
-          tidy44(function() {
+          tidy43(function() {
             _this.accBeta1 = scalar9(beta1).variable();
             _this.accBeta2 = scalar9(beta2).variable();
           });
@@ -13318,16 +13318,16 @@ var require_tf_core_node = __commonJS({
           var varNames = Array.isArray(variableGradients) ? variableGradients.map(function(v) {
             return v.name;
           }) : Object.keys(variableGradients);
-          tidy44(function() {
-            var oneMinusAccBeta1 = sub10(1, _this.accBeta1);
-            var oneMinusAccBeta2 = sub10(1, _this.accBeta2);
+          tidy43(function() {
+            var oneMinusAccBeta1 = sub9(1, _this.accBeta1);
+            var oneMinusAccBeta2 = sub9(1, _this.accBeta2);
             varNames.forEach(function(name, i) {
               var value = ENGINE2.registeredVariables[name];
               var trainable = false;
               if (_this.accumulatedFirstMoment[i] == null) {
                 _this.accumulatedFirstMoment[i] = {
                   originalName: "".concat(name, "/m"),
-                  variable: tidy44(function() {
+                  variable: tidy43(function() {
                     return zerosLike6(value).variable(trainable);
                   })
                 };
@@ -13335,7 +13335,7 @@ var require_tf_core_node = __commonJS({
               if (_this.accumulatedSecondMoment[i] == null) {
                 _this.accumulatedSecondMoment[i] = {
                   originalName: "".concat(name, "/v"),
-                  variable: tidy44(function() {
+                  variable: tidy43(function() {
                     return zerosLike6(value).variable(trainable);
                   })
                 };
@@ -13346,17 +13346,17 @@ var require_tf_core_node = __commonJS({
               }
               var firstMoment = _this.accumulatedFirstMoment[i].variable;
               var secondMoment = _this.accumulatedSecondMoment[i].variable;
-              var newFirstMoment = add23(mul24(firstMoment, _this.beta1), mul24(gradient, 1 - _this.beta1));
-              var newSecondMoment = add23(mul24(secondMoment, _this.beta2), mul24(square4(gradient), 1 - _this.beta2));
-              var biasCorrectedFirstMoment = div12(newFirstMoment, oneMinusAccBeta1);
-              var biasCorrectedSecondMoment = div12(newSecondMoment, oneMinusAccBeta2);
+              var newFirstMoment = add22(mul23(firstMoment, _this.beta1), mul23(gradient, 1 - _this.beta1));
+              var newSecondMoment = add22(mul23(secondMoment, _this.beta2), mul23(square4(gradient), 1 - _this.beta2));
+              var biasCorrectedFirstMoment = div11(newFirstMoment, oneMinusAccBeta1);
+              var biasCorrectedSecondMoment = div11(newSecondMoment, oneMinusAccBeta2);
               firstMoment.assign(newFirstMoment);
               secondMoment.assign(newSecondMoment);
-              var newValue = add23(mul24(div12(biasCorrectedFirstMoment, add23(sqrt7(biasCorrectedSecondMoment), _this.epsilon)), -_this.learningRate), value);
+              var newValue = add22(mul23(div11(biasCorrectedFirstMoment, add22(sqrt7(biasCorrectedSecondMoment), _this.epsilon)), -_this.learningRate), value);
               value.assign(newValue);
             });
-            _this.accBeta1.assign(mul24(_this.accBeta1, _this.beta1));
-            _this.accBeta2.assign(mul24(_this.accBeta2, _this.beta2));
+            _this.accBeta1.assign(mul23(_this.accBeta1, _this.beta1));
+            _this.accBeta2.assign(mul23(_this.accBeta2, _this.beta2));
           });
           this.incrementIterations();
         };
@@ -13375,9 +13375,9 @@ var require_tf_core_node = __commonJS({
           }
         };
         AdamOptimizer2.prototype.getWeights = function() {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var variables;
-            return __generator2(this, function(_a) {
+            return __generator(this, function(_a) {
               switch (_a.label) {
                 case 0:
                   variables = __spreadArray(__spreadArray([], __read(this.accumulatedFirstMoment), false), __read(this.accumulatedSecondMoment), false);
@@ -13391,16 +13391,16 @@ var require_tf_core_node = __commonJS({
           });
         };
         AdamOptimizer2.prototype.setWeights = function(weightValues) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var variableCount, trainable;
             var _this = this;
-            return __generator2(this, function(_a) {
+            return __generator(this, function(_a) {
               switch (_a.label) {
                 case 0:
                   return [4, this.extractIterations(weightValues)];
                 case 1:
                   weightValues = _a.sent();
-                  tidy44(function() {
+                  tidy43(function() {
                     _this.accBeta1.assign(pow6(_this.beta1, _this.iterations_ + 1));
                     _this.accBeta2.assign(pow6(_this.beta2, _this.iterations_ + 1));
                   });
@@ -13459,7 +13459,7 @@ var require_tf_core_node = __commonJS({
           _this.decay = decay;
           _this.accumulatedFirstMoment = [];
           _this.accumulatedWeightedInfNorm = [];
-          tidy44(function() {
+          tidy43(function() {
             _this.iteration = scalar9(0).variable();
             _this.accBeta1 = scalar9(beta1).variable();
           });
@@ -13481,9 +13481,9 @@ var require_tf_core_node = __commonJS({
           var variableNames = Array.isArray(variableGradients) ? variableGradients.map(function(item) {
             return item.name;
           }) : Object.keys(variableGradients);
-          tidy44(function() {
-            var oneMinusAccBeta1 = sub10(1, _this.accBeta1);
-            var lr = div12(-_this.learningRate, add23(mul24(_this.iteration, _this.decay), 1));
+          tidy43(function() {
+            var oneMinusAccBeta1 = sub9(1, _this.accBeta1);
+            var lr = div11(-_this.learningRate, add22(mul23(_this.iteration, _this.decay), 1));
             variableNames.forEach(function(name, i) {
               var value = ENGINE2.registeredVariables[name];
               var trainable = false;
@@ -13505,17 +13505,17 @@ var require_tf_core_node = __commonJS({
               }
               var firstMoment = _this.accumulatedFirstMoment[i].variable;
               var weightedInfNorm = _this.accumulatedWeightedInfNorm[i].variable;
-              var newFirstMoment = add23(mul24(firstMoment, _this.beta1), mul24(gradient, 1 - _this.beta1));
-              var ut0 = mul24(weightedInfNorm, _this.beta2);
+              var newFirstMoment = add22(mul23(firstMoment, _this.beta1), mul23(gradient, 1 - _this.beta1));
+              var ut0 = mul23(weightedInfNorm, _this.beta2);
               var ut1 = abs7(gradient);
               var newWeightedInfNorm = maximum7(ut0, ut1);
               firstMoment.assign(newFirstMoment);
               weightedInfNorm.assign(newWeightedInfNorm);
-              var newValue = add23(mul24(div12(lr, oneMinusAccBeta1), div12(newFirstMoment, add23(newWeightedInfNorm, _this.epsilon))), value);
+              var newValue = add22(mul23(div11(lr, oneMinusAccBeta1), div11(newFirstMoment, add22(newWeightedInfNorm, _this.epsilon))), value);
               value.assign(newValue);
             });
-            _this.iteration.assign(add23(_this.iteration, 1));
-            _this.accBeta1.assign(mul24(_this.accBeta1, _this.beta1));
+            _this.iteration.assign(add22(_this.iteration, 1));
+            _this.accBeta1.assign(mul23(_this.accBeta1, _this.beta1));
           });
           this.incrementIterations();
         };
@@ -13534,15 +13534,15 @@ var require_tf_core_node = __commonJS({
           }
         };
         AdamaxOptimizer2.prototype.getWeights = function() {
-          return __awaiter2(this, void 0, void 0, function() {
-            return __generator2(this, function(_a) {
+          return __awaiter(this, void 0, void 0, function() {
+            return __generator(this, function(_a) {
               throw new Error("getWeights() is not implemented for Adamax yet.");
             });
           });
         };
         AdamaxOptimizer2.prototype.setWeights = function(weightValues) {
-          return __awaiter2(this, void 0, void 0, function() {
-            return __generator2(this, function(_a) {
+          return __awaiter(this, void 0, void 0, function() {
+            return __generator(this, function(_a) {
               throw new Error("setWeights() is not implemented for Adamax yet.");
             });
           });
@@ -13591,8 +13591,8 @@ var require_tf_core_node = __commonJS({
               return;
             }
             var value = ENGINE2.registeredVariables[name];
-            tidy44(function() {
-              var newValue = add23(mul24(_this.c, gradient), value);
+            tidy43(function() {
+              var newValue = add22(mul23(_this.c, gradient), value);
               value.assign(newValue);
             });
           });
@@ -13609,8 +13609,8 @@ var require_tf_core_node = __commonJS({
           this.c.dispose();
         };
         SGDOptimizer2.prototype.getWeights = function() {
-          return __awaiter2(this, void 0, void 0, function() {
-            return __generator2(this, function(_a) {
+          return __awaiter(this, void 0, void 0, function() {
+            return __generator(this, function(_a) {
               switch (_a.label) {
                 case 0:
                   return [4, this.saveIterations()];
@@ -13621,8 +13621,8 @@ var require_tf_core_node = __commonJS({
           });
         };
         SGDOptimizer2.prototype.setWeights = function(weightValues) {
-          return __awaiter2(this, void 0, void 0, function() {
-            return __generator2(this, function(_a) {
+          return __awaiter(this, void 0, void 0, function() {
+            return __generator(this, function(_a) {
               switch (_a.label) {
                 case 0:
                   return [4, this.extractIterations(weightValues)];
@@ -13684,7 +13684,7 @@ var require_tf_core_node = __commonJS({
               var trainable_1 = false;
               _this.accumulations[i] = {
                 originalName: "".concat(name, "/momentum"),
-                variable: tidy44(function() {
+                variable: tidy43(function() {
                   return zerosLike6(value).variable(trainable_1);
                 })
               };
@@ -13694,13 +13694,13 @@ var require_tf_core_node = __commonJS({
             if (gradient == null) {
               return;
             }
-            tidy44(function() {
+            tidy43(function() {
               var newValue;
-              var newAccumulation = add23(mul24(_this.m, accumulation), gradient);
+              var newAccumulation = add22(mul23(_this.m, accumulation), gradient);
               if (_this.useNesterov) {
-                newValue = add23(mul24(_this.c, add23(gradient, mul24(newAccumulation, _this.m))), value);
+                newValue = add22(mul23(_this.c, add22(gradient, mul23(newAccumulation, _this.m))), value);
               } else {
-                newValue = add23(mul24(_this.c, newAccumulation), value);
+                newValue = add22(mul23(_this.c, newAccumulation), value);
               }
               accumulation.assign(newAccumulation);
               value.assign(newValue);
@@ -13720,8 +13720,8 @@ var require_tf_core_node = __commonJS({
           this.momentum = momentum;
         };
         MomentumOptimizer2.prototype.getWeights = function() {
-          return __awaiter2(this, void 0, void 0, function() {
-            return __generator2(this, function(_a) {
+          return __awaiter(this, void 0, void 0, function() {
+            return __generator(this, function(_a) {
               switch (_a.label) {
                 case 0:
                   return [4, this.saveIterations()];
@@ -13734,9 +13734,9 @@ var require_tf_core_node = __commonJS({
           });
         };
         MomentumOptimizer2.prototype.setWeights = function(weightValues) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var trainable;
-            return __generator2(this, function(_a) {
+            return __generator(this, function(_a) {
               switch (_a.label) {
                 case 0:
                   return [4, this.extractIterations(weightValues)];
@@ -13820,7 +13820,7 @@ var require_tf_core_node = __commonJS({
             if (_this.accumulatedMeanSquares[i] == null) {
               _this.accumulatedMeanSquares[i] = {
                 originalName: "".concat(name, "/rms"),
-                variable: tidy44(function() {
+                variable: tidy43(function() {
                   return zerosLike6(value).variable(trainable);
                 })
               };
@@ -13828,7 +13828,7 @@ var require_tf_core_node = __commonJS({
             if (_this.accumulatedMoments[i] == null) {
               _this.accumulatedMoments[i] = {
                 originalName: "".concat(name, "/momentum"),
-                variable: tidy44(function() {
+                variable: tidy43(function() {
                   return zerosLike6(value).variable(trainable);
                 })
               };
@@ -13836,7 +13836,7 @@ var require_tf_core_node = __commonJS({
             if (_this.accumulatedMeanGrads[i] == null && _this.centered) {
               _this.accumulatedMeanGrads[i] = {
                 originalName: "".concat(name, "/mg"),
-                variable: tidy44(function() {
+                variable: tidy43(function() {
                   return zerosLike6(value).variable(trainable);
                 })
               };
@@ -13847,24 +13847,24 @@ var require_tf_core_node = __commonJS({
             }
             var accumulatedMeanSquare = _this.accumulatedMeanSquares[i].variable;
             var accumulatedMoments = _this.accumulatedMoments[i].variable;
-            tidy44(function() {
-              var newAccumulatedMeanSquare = add23(mul24(accumulatedMeanSquare, _this.decay), mul24(square4(gradient), 1 - _this.decay));
+            tidy43(function() {
+              var newAccumulatedMeanSquare = add22(mul23(accumulatedMeanSquare, _this.decay), mul23(square4(gradient), 1 - _this.decay));
               if (_this.centered) {
                 var accumulatedMeanGrad = _this.accumulatedMeanGrads[i].variable;
-                var newAccumulatedMeanGrad = add23(mul24(accumulatedMeanGrad, _this.decay), mul24(gradient, 1 - _this.decay));
-                var gradContribution = div12(mul24(gradient, _this.learningRate), sqrt7(sub10(newAccumulatedMeanSquare, add23(square4(newAccumulatedMeanGrad), _this.epsilon))));
-                var newAccumulatedMoments = add23(mul24(accumulatedMoments, _this.momentum), gradContribution);
+                var newAccumulatedMeanGrad = add22(mul23(accumulatedMeanGrad, _this.decay), mul23(gradient, 1 - _this.decay));
+                var gradContribution = div11(mul23(gradient, _this.learningRate), sqrt7(sub9(newAccumulatedMeanSquare, add22(square4(newAccumulatedMeanGrad), _this.epsilon))));
+                var newAccumulatedMoments = add22(mul23(accumulatedMoments, _this.momentum), gradContribution);
                 accumulatedMeanSquare.assign(newAccumulatedMeanSquare);
                 accumulatedMeanGrad.assign(newAccumulatedMeanGrad);
                 accumulatedMoments.assign(newAccumulatedMoments);
-                var newValue = sub10(value, newAccumulatedMoments);
+                var newValue = sub9(value, newAccumulatedMoments);
                 value.assign(newValue);
               } else {
-                var newAccumulatedMeanSquare_1 = add23(mul24(accumulatedMeanSquare, _this.decay), mul24(square4(gradient), 1 - _this.decay));
-                var newAccumulatedMoments = add23(mul24(accumulatedMoments, _this.momentum), div12(mul24(gradient, _this.learningRate), sqrt7(add23(newAccumulatedMeanSquare_1, _this.epsilon))));
+                var newAccumulatedMeanSquare_1 = add22(mul23(accumulatedMeanSquare, _this.decay), mul23(square4(gradient), 1 - _this.decay));
+                var newAccumulatedMoments = add22(mul23(accumulatedMoments, _this.momentum), div11(mul23(gradient, _this.learningRate), sqrt7(add22(newAccumulatedMeanSquare_1, _this.epsilon))));
                 accumulatedMeanSquare.assign(newAccumulatedMeanSquare_1);
                 accumulatedMoments.assign(newAccumulatedMoments);
-                var newValue = sub10(value, newAccumulatedMoments);
+                var newValue = sub9(value, newAccumulatedMoments);
                 value.assign(newValue);
               }
             });
@@ -13889,9 +13889,9 @@ var require_tf_core_node = __commonJS({
           }
         };
         RMSPropOptimizer2.prototype.getWeights = function() {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var variables;
-            return __generator2(this, function(_a) {
+            return __generator(this, function(_a) {
               switch (_a.label) {
                 case 0:
                   variables = __spreadArray(__spreadArray([], __read(this.accumulatedMeanSquares), false), __read(this.accumulatedMoments), false);
@@ -13908,9 +13908,9 @@ var require_tf_core_node = __commonJS({
           });
         };
         RMSPropOptimizer2.prototype.setWeights = function(weightValues) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var variableCount, trainable;
-            return __generator2(this, function(_a) {
+            return __generator(this, function(_a) {
               switch (_a.label) {
                 case 0:
                   return [4, this.extractIterations(weightValues)];
@@ -14012,9 +14012,9 @@ var require_tf_core_node = __commonJS({
           this.weightDataFileName = fileNamePrefix + DEFAULT_WEIGHT_DATA_EXTENSION_NAME2;
         }
         BrowserDownloads3.prototype.save = function(modelArtifacts) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var weightBuffer, weightsURL, weightsManifest, modelJSON, modelJsonURL, jsonAnchor_1, weightDataAnchor_1;
-            return __generator2(this, function(_a) {
+            return __generator(this, function(_a) {
               switch (_a.label) {
                 case 0:
                   if (typeof document === "undefined") {
@@ -14070,9 +14070,9 @@ var require_tf_core_node = __commonJS({
           this.weightsFiles = files.slice(1);
         }
         BrowserFiles2.prototype.load = function() {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var _this = this;
-            return __generator2(this, function(_a) {
+            return __generator(this, function(_a) {
               return [2, new Promise(function(resolve, reject) {
                 var jsonReader = new FileReader();
                 jsonReader.onload = function(event) {
@@ -14240,9 +14240,9 @@ var require_tf_core_node = __commonJS({
       return Promise.all(promises.map(registerMonitor));
     }
     function loadWeightsAsArrayBuffer2(fetchURLs, loadOptions) {
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var fetchFunc, requests, fetchStartFraction, fetchEndFraction, responses, _b, bufferPromises, bufferStartFraction, bufferEndFraction, buffers, _c;
-        return __generator2(this, function(_d) {
+        return __generator(this, function(_d) {
           switch (_d.label) {
             case 0:
               if (loadOptions == null) {
@@ -14297,9 +14297,9 @@ var require_tf_core_node = __commonJS({
       (_a = loadOptions.onProgress) === null || _a === void 0 ? void 0 : _a.call(loadOptions, 0);
       return new ReadableStream({
         pull: function(controller) {
-          return __awaiter2(_this, void 0, void 0, function() {
+          return __awaiter(_this, void 0, void 0, function() {
             var _a2, body, _b, done, value;
-            return __generator2(this, function(_c) {
+            return __generator(this, function(_c) {
               switch (_c.label) {
                 case 0:
                   if (!(fetchIndex < fetchURLs.length)) return [3, 4];
@@ -14340,9 +14340,9 @@ var require_tf_core_node = __commonJS({
       if (filePathPrefix === void 0) {
         filePathPrefix = "";
       }
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var fetchWeights, loadWeights3;
-        return __generator2(this, function(_b) {
+        return __generator(this, function(_b) {
           fetchWeights = function(fetchUrls) {
             return loadWeightsAsArrayBuffer2(fetchUrls, { requestInit });
           };
@@ -14357,9 +14357,9 @@ var require_tf_core_node = __commonJS({
         if (filePathPrefix === void 0) {
           filePathPrefix = "";
         }
-        return __awaiter2(_this, void 0, void 0, function() {
+        return __awaiter(_this, void 0, void 0, function() {
           var groupIndicesToFetchMap, groupWeightsToFetch, weightsFound, allManifestWeightNames, weightsNotFound, groupIndicesToFetch, fetchUrls, buffers, weightsTensorMap, bufferIndexOffset;
-          return __generator2(this, function(_b) {
+          return __generator(this, function(_b) {
             switch (_b.label) {
               case 0:
                 groupIndicesToFetchMap = manifest.map(function() {
@@ -14481,9 +14481,9 @@ var require_tf_core_node = __commonJS({
           this.loadOptions = loadOptions;
         }
         HTTPRequest3.prototype.save = function(modelArtifacts) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var init2, weightsManifest, modelTopologyAndWeightManifest, weightBuffer, response;
-            return __generator2(this, function(_a) {
+            return __generator(this, function(_a) {
               switch (_a.label) {
                 case 0:
                   if (modelArtifacts.modelTopology instanceof ArrayBuffer) {
@@ -14517,9 +14517,9 @@ var require_tf_core_node = __commonJS({
           });
         };
         HTTPRequest3.prototype.loadModelJSON = function() {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var modelConfigRequest, modelJSON, message, modelTopology, weightsManifest;
-            return __generator2(this, function(_a) {
+            return __generator(this, function(_a) {
               switch (_a.label) {
                 case 0:
                   return [4, this.fetch(this.path, this.requestInit)];
@@ -14556,10 +14556,10 @@ var require_tf_core_node = __commonJS({
           });
         };
         HTTPRequest3.prototype.load = function() {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var modelJSON;
             var _this = this;
-            return __generator2(this, function(_a) {
+            return __generator(this, function(_a) {
               switch (_a.label) {
                 case 0:
                   if (this.loadOptions.streamWeights) {
@@ -14576,10 +14576,10 @@ var require_tf_core_node = __commonJS({
           });
         };
         HTTPRequest3.prototype.loadStream = function() {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var modelJSON, fetchURLs, weightSpecs, stream;
             var _this = this;
-            return __generator2(this, function(_a) {
+            return __generator(this, function(_a) {
               switch (_a.label) {
                 case 0:
                   return [4, this.loadModelJSON()];
@@ -14598,10 +14598,10 @@ var require_tf_core_node = __commonJS({
           });
         };
         HTTPRequest3.prototype.getWeightUrls = function(weightsManifest) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var weightPath, _a, prefix, suffix, pathPrefix, fetchURLs, urlPromises, weightsManifest_1, weightsManifest_1_1, weightsGroup, _b, _c, path, _d, _e, _f, _g;
             var e_2, _h, e_3, _j;
-            return __generator2(this, function(_k) {
+            return __generator(this, function(_k) {
               switch (_k.label) {
                 case 0:
                   weightPath = Array.isArray(this.path) ? this.path[1] : this.path;
@@ -14655,9 +14655,9 @@ var require_tf_core_node = __commonJS({
           });
         };
         HTTPRequest3.prototype.loadWeights = function(weightsManifest) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var fetchURLs, weightSpecs, buffers;
-            return __generator2(this, function(_a) {
+            return __generator(this, function(_a) {
               switch (_a.label) {
                 case 0:
                   return [4, this.getWeightUrls(weightsManifest)];
@@ -14831,11 +14831,11 @@ var require_tf_core_node = __commonJS({
       assert3(numClasses > 0 && Number.isInteger(numClasses), function() {
         return "numClasses is required to be a positive integer, but got " + "".concat(numClasses);
       });
-      var oneHotLabels = oneHot6(cast16($labels, "int32"), numClasses);
-      var oneHotPredictions = oneHot6(cast16($predictions, "int32"), numClasses);
+      var oneHotLabels = oneHot6(cast15($labels, "int32"), numClasses);
+      var oneHotPredictions = oneHot6(cast15($predictions, "int32"), numClasses);
       var oneHotLabelsT = transpose11(oneHotLabels);
       var product = matMul$1(oneHotLabelsT, oneHotPredictions);
-      return cast16(product, "int32");
+      return cast15(product, "int32");
     }
     var confusionMatrix = /* @__PURE__ */ op2({ confusionMatrix_ });
     var math = {
@@ -14939,9 +14939,9 @@ var require_tf_core_node = __commonJS({
       if (numChannels === void 0) {
         numChannels = 3;
       }
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var inputs, imageBitmap;
-        return __generator2(this, function(_a) {
+        return __generator(this, function(_a) {
           switch (_a.label) {
             case 0:
               inputs = null;
@@ -14993,15 +14993,15 @@ var require_tf_core_node = __commonJS({
       }
     }
     function toPixels(img, canvas) {
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var $img, originalImgTensor, _a, height, width, depth, data, multiplier, bytes, i, rgba, d, value, j, kernel, ctx, imageData;
-        return __generator2(this, function(_b) {
+        return __generator(this, function(_b) {
           switch (_b.label) {
             case 0:
               $img = convertToTensor2(img, "img", "toPixels");
-              if (!(img instanceof Tensor9)) {
+              if (!(img instanceof Tensor8)) {
                 originalImgTensor = $img;
-                $img = cast16(originalImgTensor, "int32");
+                $img = cast15(originalImgTensor, "int32");
                 originalImgTensor.dispose();
               }
               validateImgTensor($img);
@@ -15061,11 +15061,11 @@ var require_tf_core_node = __commonJS({
         });
       });
     }
-    function draw2(image8, canvas, options) {
-      var $img = convertToTensor2(image8, "img", "draw");
-      if (!(image8 instanceof Tensor9)) {
+    function draw2(image7, canvas, options) {
+      var $img = convertToTensor2(image7, "img", "draw");
+      if (!(image7 instanceof Tensor8)) {
         var originalImgTensor = $img;
-        $img = cast16(originalImgTensor, "int32");
+        $img = cast15(originalImgTensor, "int32");
         originalImgTensor.dispose();
       }
       validateImgTensor($img);
@@ -15075,7 +15075,7 @@ var require_tf_core_node = __commonJS({
       ENGINE2.runKernel(Draw2, inputs, attrs);
     }
     var fromPixels2 = /* @__PURE__ */ op2({ fromPixels_ });
-    var browser3 = {
+    var browser2 = {
       __proto__: null,
       draw: draw2,
       fromPixels: fromPixels2,
@@ -16054,16 +16054,16 @@ var require_tf_core_node = __commonJS({
       for (var i = 0; i < idDims.length; ++i) {
         permutationIndices[idDims[i]] = i;
       }
-      var expandDims11 = [];
+      var expandDims10 = [];
       for (var i = 0; i < nDims; ++i) {
         if (permutationIndices[i] === -1) {
-          expandDims11.push(i);
+          expandDims10.push(i);
         }
       }
       permutationIndices = permutationIndices.filter(function(d) {
         return d !== -1;
       });
-      return { permutationIndices, expandDims: expandDims11 };
+      return { permutationIndices, expandDims: expandDims10 };
     }
     function checkEinsumDimSizes2(nDims, idDims, tensors) {
       var dimSizes = new Array(nDims);
@@ -16587,7 +16587,7 @@ var require_tf_core_node = __commonJS({
     exports.Sum = Sum4;
     exports.Tan = Tan4;
     exports.Tanh = Tanh5;
-    exports.Tensor = Tensor9;
+    exports.Tensor = Tensor8;
     exports.TensorBuffer = TensorBuffer14;
     exports.TensorScatterUpdate = TensorScatterUpdate3;
     exports.Tile = Tile4;
@@ -16604,7 +16604,7 @@ var require_tf_core_node = __commonJS({
     exports.abs = abs7;
     exports.acos = acos4;
     exports.acosh = acosh4;
-    exports.add = add23;
+    exports.add = add22;
     exports.addN = addN3;
     exports.all = all5;
     exports.any = any5;
@@ -16631,16 +16631,16 @@ var require_tf_core_node = __commonJS({
     exports.broadcastArgs = broadcastArgs3;
     exports.broadcastTo = broadcastTo3;
     exports.broadcast_util = broadcast_util3;
-    exports.browser = browser3;
+    exports.browser = browser2;
     exports.buffer = buffer22;
-    exports.cast = cast16;
+    exports.cast = cast15;
     exports.ceil = ceil4;
     exports.clipByValue = clipByValue8;
     exports.clone = clone3;
     exports.complex = complex4;
-    exports.concat = concat8;
+    exports.concat = concat7;
     exports.concat1d = concat1d2;
-    exports.concat2d = concat2d3;
+    exports.concat2d = concat2d2;
     exports.concat3d = concat3d2;
     exports.concat4d = concat4d2;
     exports.conv1d = conv1d4;
@@ -16665,7 +16665,7 @@ var require_tf_core_node = __commonJS({
     exports.disableDeprecationWarnings = disableDeprecationWarnings;
     exports.dispose = dispose10;
     exports.disposeVariables = disposeVariables;
-    exports.div = div12;
+    exports.div = div11;
     exports.divNoNan = divNoNan2;
     exports.dot = dot4;
     exports.dropout = dropout4;
@@ -16681,7 +16681,7 @@ var require_tf_core_node = __commonJS({
     exports.erf = erf5;
     exports.euclideanNorm = euclideanNorm2;
     exports.exp = exp6;
-    exports.expandDims = expandDims10;
+    exports.expandDims = expandDims9;
     exports.expm1 = expm14;
     exports.eye = eye3;
     exports.fft = fft4;
@@ -16704,7 +16704,7 @@ var require_tf_core_node = __commonJS({
     exports.greaterEqual = greaterEqual6;
     exports.ifft = ifft4;
     exports.imag = imag4;
-    exports.image = image7;
+    exports.image = image6;
     exports.inTopKAsync = inTopKAsync;
     exports.io = io3;
     exports.irfft = irfft2;
@@ -16746,7 +16746,7 @@ var require_tf_core_node = __commonJS({
     exports.mod = mod4;
     exports.moments = moments3;
     exports.movingAverage = movingAverage;
-    exports.mul = mul24;
+    exports.mul = mul23;
     exports.multiRNNCell = multiRNNCell;
     exports.multinomial = multinomial3;
     exports.neg = neg6;
@@ -16788,7 +16788,7 @@ var require_tf_core_node = __commonJS({
     exports.relu = relu9;
     exports.relu6 = relu64;
     exports.removeBackend = removeBackend;
-    exports.reshape = reshape17;
+    exports.reshape = reshape16;
     exports.reverse = reverse6;
     exports.reverse1d = reverse1d;
     exports.reverse2d = reverse2d;
@@ -16807,12 +16807,12 @@ var require_tf_core_node = __commonJS({
     exports.setBackend = setBackend2;
     exports.setPlatform = setPlatform;
     exports.setdiff1dAsync = setdiff1dAsync;
-    exports.sigmoid = sigmoid6;
+    exports.sigmoid = sigmoid5;
     exports.sign = sign4;
     exports.signal = signal;
     exports.sin = sin4;
     exports.sinh = sinh4;
-    exports.slice = slice6;
+    exports.slice = slice5;
     exports.slice1d = slice1d2;
     exports.slice2d = slice2d2;
     exports.slice3d = slice3d2;
@@ -16828,19 +16828,19 @@ var require_tf_core_node = __commonJS({
     exports.sqrt = sqrt7;
     exports.square = square4;
     exports.squaredDifference = squaredDifference4;
-    exports.squeeze = squeeze6;
+    exports.squeeze = squeeze5;
     exports.stack = stack5;
     exports.step = step4;
     exports.stridedSlice = stridedSlice4;
     exports.string = string;
-    exports.sub = sub10;
+    exports.sub = sub9;
     exports.sum = sum10;
     exports.sumOutType = sumOutType4;
     exports.tan = tan4;
     exports.tanh = tanh5;
     exports.tensor = tensor4;
-    exports.tensor1d = tensor1d6;
-    exports.tensor2d = tensor2d3;
+    exports.tensor1d = tensor1d5;
+    exports.tensor2d = tensor2d2;
     exports.tensor3d = tensor3d;
     exports.tensor4d = tensor4d;
     exports.tensor5d = tensor5d;
@@ -16848,7 +16848,7 @@ var require_tf_core_node = __commonJS({
     exports.tensorScatterUpdate = tensorScatterUpdate3;
     exports.tensor_util = tensor_util2;
     exports.test_util = test_util;
-    exports.tidy = tidy44;
+    exports.tidy = tidy43;
     exports.tile = tile7;
     exports.time = time;
     exports.topk = topk2;
@@ -16942,7 +16942,7 @@ var require_tf_converter_node = __commonJS({
       }
       d.prototype = b === null ? Object.create(b) : (__.prototype = b.prototype, new __());
     }
-    function __awaiter2(thisArg, _arguments, P, generator2) {
+    function __awaiter(thisArg, _arguments, P, generator2) {
       function adopt(value) {
         return value instanceof P ? value : new P(function(resolve) {
           resolve(value);
@@ -16969,7 +16969,7 @@ var require_tf_converter_node = __commonJS({
         step5((generator2 = generator2.apply(thisArg, _arguments || [])).next());
       });
     }
-    function __generator2(thisArg, body) {
+    function __generator(thisArg, body) {
       var _ = { label: 0, sent: function() {
         if (t[0] & 1)
           throw t[1];
@@ -24361,9 +24361,9 @@ var require_tf_converter_node = __commonJS({
           }
         };
         Environment3.prototype.getAsync = function(flagName) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var _a, _b;
-            return __generator2(this, function(_c) {
+            return __generator(this, function(_c) {
               switch (_c.label) {
                 case 0:
                   if (flagName in this.flags) {
@@ -25193,8 +25193,8 @@ var require_tf_converter_node = __commonJS({
         return "0";
       if (this.isNegative()) {
         if (this.eq(MIN_VALUE)) {
-          var radixLong = fromNumber(radix), div13 = this.div(radixLong), rem1 = div13.mul(radixLong).sub(this);
-          return div13.toString(radix) + rem1.toInt().toString(radix);
+          var radixLong = fromNumber(radix), div12 = this.div(radixLong), rem1 = div12.mul(radixLong).sub(this);
+          return div12.toString(radix) + rem1.toInt().toString(radix);
         } else
           return "-" + this.neg().toString(radix);
       }
@@ -25316,7 +25316,7 @@ var require_tf_converter_node = __commonJS({
       return this.not().add(ONE);
     };
     LongPrototype.neg = LongPrototype.negate;
-    LongPrototype.add = function add24(addend) {
+    LongPrototype.add = function add23(addend) {
       if (!isLong(addend))
         addend = fromValue(addend);
       var a48 = this.high >>> 16;
@@ -25874,7 +25874,7 @@ var require_tf_converter_node = __commonJS({
       }
       return filteredTape;
     }
-    function backpropagateGradients2(tensorAccumulatedGradientMap, filteredTape, tidy45, add24) {
+    function backpropagateGradients2(tensorAccumulatedGradientMap, filteredTape, tidy44, add23) {
       var _loop_1 = function(i2) {
         var node = filteredTape[i2];
         var dys = [];
@@ -25894,7 +25894,7 @@ var require_tf_converter_node = __commonJS({
           if (!(inputName2 in inputGradients)) {
             throw new Error("Cannot backprop through input ".concat(inputName2, ". ") + "Available gradients found: ".concat(Object.keys(inputGradients), "."));
           }
-          var dx = tidy45(function() {
+          var dx = tidy44(function() {
             return inputGradients[inputName2]();
           });
           if (dx.dtype !== "float32") {
@@ -25908,7 +25908,7 @@ var require_tf_converter_node = __commonJS({
             tensorAccumulatedGradientMap[x.id] = dx;
           } else {
             var curGradient = tensorAccumulatedGradientMap[x.id];
-            tensorAccumulatedGradientMap[x.id] = add24(curGradient, dx);
+            tensorAccumulatedGradientMap[x.id] = add23(curGradient, dx);
             curGradient.dispose();
           }
         };
@@ -26192,10 +26192,10 @@ var require_tf_converter_node = __commonJS({
     function setTensorTracker2(fn) {
       trackerFn2 = fn;
     }
-    var Tensor9 = (
+    var Tensor8 = (
       /** @class */
       function() {
-        function Tensor10(shape, dtype, dataId, id) {
+        function Tensor9(shape, dtype, dataId, id) {
           this.kept = false;
           this.isDisposedInternal = false;
           this.shape = shape.slice();
@@ -26206,17 +26206,17 @@ var require_tf_converter_node = __commonJS({
           this.id = id;
           this.rankType = this.rank < 5 ? this.rank.toString() : "higher";
         }
-        Object.defineProperty(Tensor10.prototype, "rank", {
+        Object.defineProperty(Tensor9.prototype, "rank", {
           get: function() {
             return this.shape.length;
           },
           enumerable: false,
           configurable: true
         });
-        Tensor10.prototype.buffer = function() {
-          return __awaiter2(this, void 0, void 0, function() {
+        Tensor9.prototype.buffer = function() {
+          return __awaiter(this, void 0, void 0, function() {
             var vals;
-            return __generator2(this, function(_b) {
+            return __generator(this, function(_b) {
               switch (_b.label) {
                 case 0:
                   return [4, this.data()];
@@ -26227,13 +26227,13 @@ var require_tf_converter_node = __commonJS({
             });
           });
         };
-        Tensor10.prototype.bufferSync = function() {
+        Tensor9.prototype.bufferSync = function() {
           return opHandler2.buffer(this.shape, this.dtype, this.dataSync());
         };
-        Tensor10.prototype.array = function() {
-          return __awaiter2(this, void 0, void 0, function() {
+        Tensor9.prototype.array = function() {
+          return __awaiter(this, void 0, void 0, function() {
             var vals;
-            return __generator2(this, function(_b) {
+            return __generator(this, function(_b) {
               switch (_b.label) {
                 case 0:
                   return [4, this.data()];
@@ -26244,13 +26244,13 @@ var require_tf_converter_node = __commonJS({
             });
           });
         };
-        Tensor10.prototype.arraySync = function() {
+        Tensor9.prototype.arraySync = function() {
           return toNestedArray2(this.shape, this.dataSync(), this.dtype === "complex64");
         };
-        Tensor10.prototype.data = function() {
-          return __awaiter2(this, void 0, void 0, function() {
+        Tensor9.prototype.data = function() {
+          return __awaiter(this, void 0, void 0, function() {
             var data, bytes;
-            return __generator2(this, function(_b) {
+            return __generator(this, function(_b) {
               switch (_b.label) {
                 case 0:
                   this.throwIfDisposed();
@@ -26273,11 +26273,11 @@ var require_tf_converter_node = __commonJS({
             });
           });
         };
-        Tensor10.prototype.dataToGPU = function(options) {
+        Tensor9.prototype.dataToGPU = function(options) {
           this.throwIfDisposed();
           return trackerFn2().readToGPU(this.dataId, options);
         };
-        Tensor10.prototype.dataSync = function() {
+        Tensor9.prototype.dataSync = function() {
           this.throwIfDisposed();
           var data = trackerFn2().readSync(this.dataId);
           if (this.dtype === "string") {
@@ -26291,10 +26291,10 @@ var require_tf_converter_node = __commonJS({
           }
           return data;
         };
-        Tensor10.prototype.bytes = function() {
-          return __awaiter2(this, void 0, void 0, function() {
+        Tensor9.prototype.bytes = function() {
+          return __awaiter(this, void 0, void 0, function() {
             var data;
-            return __generator2(this, function(_b) {
+            return __generator(this, function(_b) {
               switch (_b.label) {
                 case 0:
                   this.throwIfDisposed();
@@ -26310,7 +26310,7 @@ var require_tf_converter_node = __commonJS({
             });
           });
         };
-        Tensor10.prototype.dispose = function() {
+        Tensor9.prototype.dispose = function() {
           if (this.isDisposed) {
             return;
           }
@@ -26320,57 +26320,57 @@ var require_tf_converter_node = __commonJS({
           trackerFn2().disposeTensor(this);
           this.isDisposedInternal = true;
         };
-        Object.defineProperty(Tensor10.prototype, "isDisposed", {
+        Object.defineProperty(Tensor9.prototype, "isDisposed", {
           get: function() {
             return this.isDisposedInternal;
           },
           enumerable: false,
           configurable: true
         });
-        Tensor10.prototype.throwIfDisposed = function() {
+        Tensor9.prototype.throwIfDisposed = function() {
           if (this.isDisposed) {
             throw new Error("Tensor is disposed.");
           }
         };
-        Tensor10.prototype.print = function(verbose) {
+        Tensor9.prototype.print = function(verbose) {
           if (verbose === void 0) {
             verbose = false;
           }
           return opHandler2.print(this, verbose);
         };
-        Tensor10.prototype.clone = function() {
+        Tensor9.prototype.clone = function() {
           this.throwIfDisposed();
           return opHandler2.clone(this);
         };
-        Tensor10.prototype.toString = function(verbose) {
+        Tensor9.prototype.toString = function(verbose) {
           if (verbose === void 0) {
             verbose = false;
           }
           var vals = this.dataSync();
           return tensorToString2(vals, this.shape, this.dtype, verbose);
         };
-        Tensor10.prototype.cast = function(dtype) {
+        Tensor9.prototype.cast = function(dtype) {
           this.throwIfDisposed();
           return opHandler2.cast(this, dtype);
         };
-        Tensor10.prototype.variable = function(trainable, name, dtype) {
+        Tensor9.prototype.variable = function(trainable, name, dtype) {
           if (trainable === void 0) {
             trainable = true;
           }
           this.throwIfDisposed();
           return trackerFn2().makeVariable(this, trainable, name, dtype);
         };
-        return Tensor10;
+        return Tensor9;
       }()
     );
-    Object.defineProperty(Tensor9, Symbol.hasInstance, {
+    Object.defineProperty(Tensor8, Symbol.hasInstance, {
       value: function(instance) {
         return !!instance && instance.data != null && instance.dataSync != null && instance.throwIfDisposed != null;
       }
     });
     function getGlobalTensorClass2() {
       return getGlobal2("Tensor", function() {
-        return Tensor9;
+        return Tensor8;
       });
     }
     getGlobalTensorClass2();
@@ -26404,11 +26404,11 @@ var require_tf_converter_node = __commonJS({
           this.isDisposedInternal = true;
         };
         return Variable3;
-      }(Tensor9)
+      }(Tensor8)
     );
     Object.defineProperty(Variable2, Symbol.hasInstance, {
       value: function(instance) {
-        return instance instanceof Tensor9 && instance.assign != null && instance.assign instanceof Function;
+        return instance instanceof Tensor8 && instance.assign != null && instance.assign instanceof Function;
       }
     });
     var Rank2;
@@ -26492,7 +26492,7 @@ var require_tf_converter_node = __commonJS({
       if (container == null) {
         return;
       }
-      if (container instanceof Tensor9) {
+      if (container instanceof Tensor8) {
         list.push(container);
         return;
       }
@@ -26563,9 +26563,9 @@ var require_tf_converter_node = __commonJS({
           this.state = new EngineState2();
         }
         Engine3.prototype.ready = function() {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var sortedBackends, i, backendName, success;
-            return __generator2(this, function(_a) {
+            return __generator(this, function(_a) {
               switch (_a.label) {
                 case 0:
                   if (this.pendingBackendInit != null) {
@@ -26655,9 +26655,9 @@ var require_tf_converter_node = __commonJS({
           return true;
         };
         Engine3.prototype.setBackend = function(backendName) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var _a, success, asyncInit, result, _b;
-            return __generator2(this, function(_c) {
+            return __generator(this, function(_c) {
               switch (_c.label) {
                 case 0:
                   if (this.registryFactory[backendName] == null) {
@@ -27049,7 +27049,7 @@ var require_tf_converter_node = __commonJS({
             });
           }
           var dataId = backend3.write(backendVals, shape, dtype);
-          var t = new Tensor9(shape, dtype, dataId, this.nextTensorId());
+          var t = new Tensor8(shape, dtype, dataId, this.nextTensorId());
           this.trackTensor(t, backend3);
           if (dtype === "string") {
             var info = this.state.tensorInfo.get(dataId);
@@ -27066,7 +27066,7 @@ var require_tf_converter_node = __commonJS({
         };
         Engine3.prototype.makeTensorFromTensorInfo = function(tensorInfo, backend3) {
           var dataId = tensorInfo.dataId, shape = tensorInfo.shape, dtype = tensorInfo.dtype;
-          var t = new Tensor9(shape, dtype, dataId, this.nextTensorId());
+          var t = new Tensor8(shape, dtype, dataId, this.nextTensorId());
           this.trackTensor(t, backend3);
           return t;
         };
@@ -27164,10 +27164,10 @@ var require_tf_converter_node = __commonJS({
           return info;
         };
         Engine3.prototype.profile = function(query) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var startBytes, startNumTensors, _a, _b, _c, kernel, _d, _e, e_1_1;
             var e_1, _f;
-            return __generator2(this, function(_g) {
+            return __generator(this, function(_g) {
               switch (_g.label) {
                 case 0:
                   this.state.profiling = true;
@@ -27314,7 +27314,7 @@ var require_tf_converter_node = __commonJS({
           }, function() {
             return _this.tidy("forward", f);
           });
-          assert3(y instanceof Tensor9, function() {
+          assert3(y instanceof Tensor8, function() {
             return "The result y returned by f() must be a tensor.";
           });
           var filteredTape = getFilteredNodesXToY2(this.state.activeTape, xs, y);
@@ -27371,7 +27371,7 @@ var require_tf_converter_node = __commonJS({
               inputs[_i] = arguments[_i];
             }
             assert3(inputs.every(function(t) {
-              return t instanceof Tensor9;
+              return t instanceof Tensor8;
             }), function() {
               return "The args passed in customGrad(f)(x1, x2,...) must all be tensors";
             });
@@ -27382,7 +27382,7 @@ var require_tf_converter_node = __commonJS({
             });
             var forwardFunc = function(_, save) {
               res = f.apply(void 0, __spreadArray([], __read(__spreadArray(__spreadArray([], __read(inputs), false), [save], false)), false));
-              assert3(res.value instanceof Tensor9, function() {
+              assert3(res.value instanceof Tensor8, function() {
                 return "The function f passed in customGrad(f) must return an object where `obj.value` is a tensor";
               });
               assert3(isFunction2(res.gradFunc), function() {
@@ -27397,7 +27397,7 @@ var require_tf_converter_node = __commonJS({
                 return "The function f passed in customGrad(f) must return an object where `obj.gradFunc` is a function that returns the same number of tensors as inputs passed to f(...).";
               });
               assert3(grads.every(function(t) {
-                return t instanceof Tensor9;
+                return t instanceof Tensor8;
               }), function() {
                 return "The function f passed in customGrad(f) must return an object where `obj.gradFunc` is a function that returns a list of only tensors.";
               });
@@ -27429,9 +27429,9 @@ var require_tf_converter_node = __commonJS({
           return info.backend.readToGPU(dataId, options);
         };
         Engine3.prototype.time = function(query) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var start, timingInfo;
-            return __generator2(this, function(_a) {
+            return __generator(this, function(_a) {
               switch (_a.label) {
                 case 0:
                   start = now2();
@@ -27653,7 +27653,7 @@ var require_tf_converter_node = __commonJS({
       var inputs = { a: $a, b: $b };
       return ENGINE2.runKernel(Add5, inputs);
     }
-    var add23 = /* @__PURE__ */ op2({ add_: add_2 });
+    var add22 = /* @__PURE__ */ op2({ add_: add_2 });
     function addN_(tensors) {
       assert3(Array.isArray(tensors), function() {
         return "The argument passed to tf.addN() must be a list of tensors";
@@ -27770,7 +27770,7 @@ var require_tf_converter_node = __commonJS({
       var attrs = { dtype };
       return ENGINE2.runKernel(Cast4, inputs, attrs);
     }
-    var cast16 = /* @__PURE__ */ op2({ cast_: cast_2 });
+    var cast15 = /* @__PURE__ */ op2({ cast_: cast_2 });
     function computePool2DInfo2(inShape, filterSize, strides, dilations, pad4, roundingMode, dataFormat) {
       if (dataFormat === void 0) {
         dataFormat = "channelsLast";
@@ -27962,7 +27962,7 @@ var require_tf_converter_node = __commonJS({
       var attrs = { shape };
       return ENGINE2.runKernel(Reshape5, inputs, attrs);
     }
-    var reshape17 = /* @__PURE__ */ op2({ reshape_: reshape_2 });
+    var reshape16 = /* @__PURE__ */ op2({ reshape_: reshape_2 });
     function avgPool_2(x, filterSize, strides, pad4, dimRoundingMode) {
       var $x = convertToTensor2(x, "x", "avgPool", "float32");
       var dilations = 1;
@@ -27973,7 +27973,7 @@ var require_tf_converter_node = __commonJS({
       var reshapedTo4D = false;
       if ($x.rank === 3) {
         reshapedTo4D = true;
-        x4D = reshape17($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
+        x4D = reshape16($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
       }
       assert3(x4D.rank === 4, function() {
         return "Error in avgPool: x must be rank 4 but got rank ".concat(x4D.rank, ".");
@@ -27982,9 +27982,9 @@ var require_tf_converter_node = __commonJS({
       var inputs = { x: x4D };
       var attrs = { filterSize, strides, pad: pad4, dimRoundingMode };
       var res = ENGINE2.runKernel(AvgPool4, inputs, attrs);
-      res = cast16(res, $x.dtype);
+      res = cast15(res, $x.dtype);
       if (reshapedTo4D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
       }
       return res;
     }
@@ -27998,7 +27998,7 @@ var require_tf_converter_node = __commonJS({
       var reshapedTo5D = false;
       if ($x.rank === 4) {
         reshapedTo5D = true;
-        x5D = reshape17($x, [1, $x.shape[0], $x.shape[1], $x.shape[2], $x.shape[3]]);
+        x5D = reshape16($x, [1, $x.shape[0], $x.shape[1], $x.shape[2], $x.shape[3]]);
       }
       assert3(x5D.rank === 5, function() {
         return "Error in avgPool3d: x must be rank 5 but got rank ".concat(x5D.rank, ".");
@@ -28013,9 +28013,9 @@ var require_tf_converter_node = __commonJS({
       var inputs = { x: x5D };
       var attrs = { filterSize, strides, pad: pad4, dimRoundingMode, dataFormat };
       var res = ENGINE2.runKernel(AvgPool3D4, inputs, attrs);
-      res = cast16(res, x5D.dtype);
+      res = cast15(res, x5D.dtype);
       if (reshapedTo5D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3], res.shape[4]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3], res.shape[4]]);
       }
       return res;
     }
@@ -28048,7 +28048,7 @@ var require_tf_converter_node = __commonJS({
       var attr = { axis };
       return ENGINE2.runKernel(Concat4, inputs, attr);
     }
-    var concat8 = /* @__PURE__ */ op2({ concat_: concat_2 });
+    var concat7 = /* @__PURE__ */ op2({ concat_: concat_2 });
     function matMul_2(a, b, transposeA, transposeB) {
       var _a;
       if (transposeA === void 0) {
@@ -28073,13 +28073,13 @@ var require_tf_converter_node = __commonJS({
       var inputs = { a: $a, b: $b };
       return ENGINE2.runKernel(Multiply5, inputs);
     }
-    var mul24 = /* @__PURE__ */ op2({ mul_: mul_2 });
+    var mul23 = /* @__PURE__ */ op2({ mul_: mul_2 });
     function sigmoid_2(x) {
       var $x = convertToTensor2(x, "x", "sigmoid", "float32");
       var inputs = { x: $x };
       return ENGINE2.runKernel(Sigmoid5, inputs);
     }
-    var sigmoid6 = /* @__PURE__ */ op2({ sigmoid_: sigmoid_2 });
+    var sigmoid5 = /* @__PURE__ */ op2({ sigmoid_: sigmoid_2 });
     function slice_2(x, begin, size) {
       var $x = convertToTensor2(x, "x", "slice", "string_or_numeric");
       if ($x.rank === 0) {
@@ -28089,7 +28089,7 @@ var require_tf_converter_node = __commonJS({
       var attrs = { begin, size };
       return ENGINE2.runKernel(Slice4, inputs, attrs);
     }
-    var slice6 = /* @__PURE__ */ op2({ slice_: slice_2 });
+    var slice5 = /* @__PURE__ */ op2({ slice_: slice_2 });
     function tanh_2(x) {
       var $x = convertToTensor2(x, "x", "tanh", "float32");
       var inputs = { x: $x };
@@ -28103,18 +28103,18 @@ var require_tf_converter_node = __commonJS({
       var $data = convertToTensor2(data, "data", "basicLSTMCell");
       var $c = convertToTensor2(c, "c", "basicLSTMCell");
       var $h = convertToTensor2(h, "h", "basicLSTMCell");
-      var combined = concat8([$data, $h], 1);
+      var combined = concat7([$data, $h], 1);
       var weighted = matMul$1(combined, $lstmKernel);
-      var res = add23(weighted, $lstmBias);
+      var res = add22(weighted, $lstmBias);
       var batchSize = res.shape[0];
       var sliceCols = res.shape[1] / 4;
       var sliceSize = [batchSize, sliceCols];
-      var i = slice6(res, [0, 0], sliceSize);
-      var j = slice6(res, [0, sliceCols], sliceSize);
-      var f = slice6(res, [0, sliceCols * 2], sliceSize);
-      var o = slice6(res, [0, sliceCols * 3], sliceSize);
-      var newC = add23(mul24(sigmoid6(i), tanh5(j)), mul24($c, sigmoid6(add23($forgetBias, f))));
-      var newH = mul24(tanh5(newC), sigmoid6(o));
+      var i = slice5(res, [0, 0], sliceSize);
+      var j = slice5(res, [0, sliceCols], sliceSize);
+      var f = slice5(res, [0, sliceCols * 2], sliceSize);
+      var o = slice5(res, [0, sliceCols * 3], sliceSize);
+      var newC = add22(mul23(sigmoid5(i), tanh5(j)), mul23($c, sigmoid5(add22($forgetBias, f))));
+      var newH = mul23(tanh5(newC), sigmoid5(o));
       return [newC, newH];
     }
     var basicLSTMCell = /* @__PURE__ */ op2({ basicLSTMCell_ });
@@ -28140,11 +28140,11 @@ var require_tf_converter_node = __commonJS({
     function xAs4D2(x) {
       var x4D;
       if (x.rank === 0 || x.rank === 1) {
-        x4D = reshape17(x, [1, 1, 1, x.size]);
+        x4D = reshape16(x, [1, 1, 1, x.size]);
       } else if (x.rank === 2) {
-        x4D = reshape17(x, [1, 1, x.shape[0], x.shape[1]]);
+        x4D = reshape16(x, [1, 1, x.shape[0], x.shape[1]]);
       } else if (x.rank === 3) {
-        x4D = reshape17(x, [1, x.shape[0], x.shape[1], x.shape[2]]);
+        x4D = reshape16(x, [1, x.shape[0], x.shape[1], x.shape[2]]);
       } else {
         x4D = x;
       }
@@ -28184,7 +28184,7 @@ var require_tf_converter_node = __commonJS({
       };
       var attrs = { varianceEpsilon };
       var res = ENGINE2.runKernel(FusedBatchNorm4, inputs, attrs);
-      return reshape17(res, $x.shape);
+      return reshape16(res, $x.shape);
     }
     var batchNorm4 = /* @__PURE__ */ op2({ batchNorm_: batchNorm_2 });
     function batchNorm2d_(x, mean8, variance, offset, scale2, varianceEpsilon) {
@@ -28344,7 +28344,7 @@ var require_tf_converter_node = __commonJS({
         while (newShape.length < shape.length) {
           newShape.unshift(1);
         }
-        input2 = reshape17(input2, newShape);
+        input2 = reshape16(input2, newShape);
       }
       var inputShape = input2.shape;
       var reps = Array.from(shape);
@@ -28410,7 +28410,7 @@ var require_tf_converter_node = __commonJS({
     }
     var complex4 = /* @__PURE__ */ op2({ complex_: complex_2 });
     function concat1d_(tensors) {
-      return concat8(
+      return concat7(
         tensors,
         0
         /* axis */
@@ -28418,15 +28418,15 @@ var require_tf_converter_node = __commonJS({
     }
     var concat1d2 = /* @__PURE__ */ op2({ concat1d_ });
     function concat2d_(tensors, axis) {
-      return concat8(tensors, axis);
+      return concat7(tensors, axis);
     }
-    var concat2d3 = /* @__PURE__ */ op2({ concat2d_ });
+    var concat2d2 = /* @__PURE__ */ op2({ concat2d_ });
     function concat3d_(tensors, axis) {
-      return concat8(tensors, axis);
+      return concat7(tensors, axis);
     }
     var concat3d2 = /* @__PURE__ */ op2({ concat3d_ });
     function concat4d_(tensors, axis) {
-      return concat8(tensors, axis);
+      return concat7(tensors, axis);
     }
     var concat4d2 = /* @__PURE__ */ op2({ concat4d_ });
     function conv2d_2(x, filter, strides, pad4, dataFormat, dilations, dimRoundingMode) {
@@ -28442,7 +28442,7 @@ var require_tf_converter_node = __commonJS({
       var reshapedTo4D = false;
       if ($x.rank === 3) {
         reshapedTo4D = true;
-        x4D = reshape17($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
+        x4D = reshape16($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
       }
       assert3(x4D.rank === 4, function() {
         return "Error in conv2d: input must be rank 4, but got rank ".concat(x4D.rank, ".");
@@ -28468,7 +28468,7 @@ var require_tf_converter_node = __commonJS({
       var attrs = { strides, pad: pad4, dataFormat, dilations, dimRoundingMode };
       var res = ENGINE2.runKernel(Conv2D5, inputs, attrs);
       if (reshapedTo4D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
       }
       return res;
     }
@@ -28486,7 +28486,7 @@ var require_tf_converter_node = __commonJS({
       var reshapedTo3D = false;
       if ($x.rank === 2) {
         reshapedTo3D = true;
-        x3D = reshape17($x, [1, $x.shape[0], $x.shape[1]]);
+        x3D = reshape16($x, [1, $x.shape[0], $x.shape[1]]);
       }
       assert3(x3D.rank === 3, function() {
         return "Error in conv1d: input must be rank 3, but got rank ".concat(x3D.rank, ".");
@@ -28510,16 +28510,16 @@ var require_tf_converter_node = __commonJS({
       assert3(dataFormat === "NWC", function() {
         return "Error in conv1d: got dataFormat of ".concat(dataFormat, " but only NWC is currently supported.");
       });
-      var filter4D = reshape17($filter, [1, $filter.shape[0], $filter.shape[1], $filter.shape[2]]);
-      var input4D = reshape17(x3D, [x3D.shape[0], 1, x3D.shape[1], x3D.shape[2]]);
+      var filter4D = reshape16($filter, [1, $filter.shape[0], $filter.shape[1], $filter.shape[2]]);
+      var input4D = reshape16(x3D, [x3D.shape[0], 1, x3D.shape[1], x3D.shape[2]]);
       var strides = [1, stride];
       var dilations = [1, dilation];
       var conv2dDataFormat = "NHWC";
       var res = conv2d$1(input4D, filter4D, strides, pad4, conv2dDataFormat, dilations, dimRoundingMode);
       if (reshapedTo3D) {
-        return reshape17(res, [res.shape[2], res.shape[3]]);
+        return reshape16(res, [res.shape[2], res.shape[3]]);
       }
-      return reshape17(res, [res.shape[0], res.shape[2], res.shape[3]]);
+      return reshape16(res, [res.shape[0], res.shape[2], res.shape[3]]);
     }
     var conv1d4 = /* @__PURE__ */ op2({ conv1d_: conv1d_2 });
     function conv2DBackpropInput_2(xShape, dy, filter, strides, pad4, dataFormat, dimRoundingMode) {
@@ -28534,7 +28534,7 @@ var require_tf_converter_node = __commonJS({
       var reshapedTo4D = false;
       if (dy.rank === 3) {
         reshapedTo4D = true;
-        dy4D = reshape17(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2]]);
+        dy4D = reshape16(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2]]);
         xShape4D = [1, xShape[0], xShape[1], xShape[2]];
       }
       assert3(xShape4D.length === 4, function() {
@@ -28559,7 +28559,7 @@ var require_tf_converter_node = __commonJS({
       var attrs = { strides, pad: pad4, dataFormat, dimRoundingMode, inputShape: xShape4D };
       var res = ENGINE2.runKernel(Conv2DBackpropInput4, inputs, attrs);
       if (reshapedTo4D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
       }
       return res;
     }
@@ -28583,7 +28583,7 @@ var require_tf_converter_node = __commonJS({
       var reshapedTo5D = false;
       if ($x.rank === 4) {
         reshapedTo5D = true;
-        x5D = reshape17($x, [1, $x.shape[0], $x.shape[1], $x.shape[2], $x.shape[3]]);
+        x5D = reshape16($x, [1, $x.shape[0], $x.shape[1], $x.shape[2], $x.shape[3]]);
       }
       assert3(x5D.rank === 5, function() {
         return "Error in conv3d: input must be rank 5, but got rank ".concat(x5D.rank, ".");
@@ -28610,7 +28610,7 @@ var require_tf_converter_node = __commonJS({
       var attrs = { strides, pad: pad4, dataFormat, dilations };
       var res = ENGINE2.runKernel(Conv3D5, inputs, attrs);
       if (reshapedTo5D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3], res.shape[4]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3], res.shape[4]]);
       }
       return res;
     }
@@ -28624,7 +28624,7 @@ var require_tf_converter_node = __commonJS({
       var reshapedTo5D = false;
       if (dy.rank === 4) {
         reshapedTo5D = true;
-        dy5D = reshape17(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2], dy.shape[3]]);
+        dy5D = reshape16(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2], dy.shape[3]]);
         xShape5D = [1, xShape[0], xShape[1], xShape[2], xShape[3]];
       }
       var inDepth = xShape5D[4];
@@ -28648,7 +28648,7 @@ var require_tf_converter_node = __commonJS({
       var attrs = { pad: pad4, strides, inputShape: xShape5D };
       var res = ENGINE2.runKernel(Conv3DBackpropInputV24, inputs, attrs);
       if (reshapedTo5D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3], res.shape[4]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3], res.shape[4]]);
       }
       return res;
     }
@@ -28764,7 +28764,7 @@ var require_tf_converter_node = __commonJS({
       var reshapedTo4D = false;
       if ($x.rank === 3) {
         reshapedTo4D = true;
-        x4D = reshape17($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
+        x4D = reshape16($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
       }
       assert3(x4D.rank === 4, function() {
         return "Error in depthwiseConv2d: input must be rank 4, but got " + "rank ".concat(x4D.rank, ".");
@@ -28781,7 +28781,7 @@ var require_tf_converter_node = __commonJS({
       var attrs = { strides, pad: pad4, dataFormat, dilations, dimRoundingMode };
       var res = ENGINE2.runKernel(DepthwiseConv2dNative4, inputs, attrs);
       if (reshapedTo4D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
       }
       return res;
     }
@@ -28813,7 +28813,7 @@ var require_tf_converter_node = __commonJS({
       var x4D = $x;
       var reshapedTo4D = false;
       if ($x.rank === 3) {
-        x4D = reshape17($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
+        x4D = reshape16($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
         reshapedTo4D = true;
       }
       assert3(x4D.shape[3] === $filter.shape[2], function() {
@@ -28823,7 +28823,7 @@ var require_tf_converter_node = __commonJS({
       var attrs = { strides, pad: pad4, dilations };
       var res = ENGINE2.runKernel(Dilation2D4, inputs, attrs);
       if (reshapedTo4D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
       }
       return res;
     }
@@ -28849,7 +28849,7 @@ var require_tf_converter_node = __commonJS({
       var attrs = {};
       return ENGINE2.runKernel(RealDiv4, inputs, attrs);
     }
-    var div12 = /* @__PURE__ */ op2({ div_: div_2 });
+    var div11 = /* @__PURE__ */ op2({ div_: div_2 });
     function getReductionAxes2(inShape, outShape) {
       var result = [];
       for (var i = 0; i < outShape.length; i++) {
@@ -28924,7 +28924,7 @@ var require_tf_converter_node = __commonJS({
       var $a = convertToTensor2(a, "a", "div");
       var $b = convertToTensor2(b, "b", "div");
       _a = __read(makeTypesMatch2($a, $b), 2), $a = _a[0], $b = _a[1];
-      var divResult = div12($a, $b);
+      var divResult = div11($a, $b);
       var zeros11 = zerosLike6(divResult);
       var bEqualsZero = equal6($b, zeros11);
       return where4(bEqualsZero, zeros11, divResult);
@@ -28942,21 +28942,21 @@ var require_tf_converter_node = __commonJS({
         return "Error in dot: inner dimensions of inputs must match, but got " + "".concat(t1Inner, " and ").concat(t2Inner, ".");
       });
       if ($t1.rank === 1 && $t2.rank === 1) {
-        var t12D = reshape17($t1, [1, -1]);
-        var t22D = reshape17($t2, [-1, 1]);
+        var t12D = reshape16($t1, [1, -1]);
+        var t22D = reshape16($t2, [-1, 1]);
         var t1t2 = matMul$1(t12D, t22D);
-        return reshape17(t1t2, []);
+        return reshape16(t1t2, []);
       } else if ($t1.rank === 1 && $t2.rank === 2) {
-        var t12D = reshape17($t1, [1, -1]);
-        var t22D = reshape17($t2, [$t2.shape[0], $t2.shape[1]]);
+        var t12D = reshape16($t1, [1, -1]);
+        var t22D = reshape16($t2, [$t2.shape[0], $t2.shape[1]]);
         var t1t2 = matMul$1(t12D, t22D);
-        return reshape17(t1t2, [t1t2.size]);
+        return reshape16(t1t2, [t1t2.size]);
       } else if ($t1.rank === 2 && $t2.rank === 1) {
-        var t22D = reshape17($t2, [-1, 1]);
+        var t22D = reshape16($t2, [-1, 1]);
         var t1t2 = matMul$1($t1, t22D);
-        return reshape17(t1t2, [t1t2.size]);
+        return reshape16(t1t2, [t1t2.size]);
       } else {
-        var t22D = reshape17($t2, [$t2.shape[0], $t2.shape[1]]);
+        var t22D = reshape16($t2, [$t2.shape[0], $t2.shape[1]]);
         var t1t2 = matMul$1($t1, t22D);
         return t1t2;
       }
@@ -28994,7 +28994,7 @@ var require_tf_converter_node = __commonJS({
         return "Input dtype must be `int32` or `float32`.";
       });
       if ($x.dtype === "int32") {
-        $x = cast16($x, "float32");
+        $x = cast15($x, "float32");
       }
       var inputs = { x: $x };
       return ENGINE2.runKernel(Erf4, inputs);
@@ -29124,7 +29124,7 @@ var require_tf_converter_node = __commonJS({
       }
       var $x = convertToTensor2(x, "x", "sum");
       if ($x.dtype === "bool") {
-        $x = cast16($x, "int32");
+        $x = cast15($x, "int32");
       }
       var inputs = { x: $x };
       var attrs = { axis, keepDims };
@@ -29148,7 +29148,7 @@ var require_tf_converter_node = __commonJS({
         var axes = parseAxisParam2(axis, x.shape);
         keepDimsShape = expandShapeToKeepDim2(norm3.shape, axes);
       }
-      return reshape17(norm3, keepDimsShape);
+      return reshape16(norm3, keepDimsShape);
     }
     function normImpl2(x, p2, axis) {
       if (axis === void 0) {
@@ -29158,7 +29158,7 @@ var require_tf_converter_node = __commonJS({
         return abs7(x);
       }
       if (x.rank !== 1 && axis === null) {
-        return normImpl2(reshape17(x, [-1]), p2, axis);
+        return normImpl2(reshape16(x, [-1]), p2, axis);
       }
       if (x.rank === 1 || typeof axis === "number" || Array.isArray(axis) && axis.length === 1) {
         if (p2 === 1) {
@@ -29221,7 +29221,7 @@ var require_tf_converter_node = __commonJS({
       var attrs = { dim: axis };
       return ENGINE2.runKernel(ExpandDims4, inputs, attrs);
     }
-    var expandDims10 = /* @__PURE__ */ op2({ expandDims_: expandDims_2 });
+    var expandDims9 = /* @__PURE__ */ op2({ expandDims_: expandDims_2 });
     function expm1_2(x) {
       var $x = convertToTensor2(x, "x", "expm1");
       var inputs = { x: $x };
@@ -29250,16 +29250,16 @@ var require_tf_converter_node = __commonJS({
       for (var i = 0; i < n; ++i) {
         buff.set(1, i, i);
       }
-      var out = reshape17(buff.toTensor(), [numRows, numColumns]);
+      var out = reshape16(buff.toTensor(), [numRows, numColumns]);
       if (batchShape == null) {
         return out;
       } else {
         if (batchShape.length === 1) {
-          return tile7(expandDims10(out, 0), [batchShape[0], 1, 1]);
+          return tile7(expandDims9(out, 0), [batchShape[0], 1, 1]);
         } else if (batchShape.length === 2) {
-          return tile7(expandDims10(expandDims10(out, 0), 0), [batchShape[0], batchShape[1], 1, 1]);
+          return tile7(expandDims9(expandDims9(out, 0), 0), [batchShape[0], batchShape[1], 1, 1]);
         } else if (batchShape.length === 3) {
-          return tile7(expandDims10(expandDims10(expandDims10(out, 0), 0), 0), [
+          return tile7(expandDims9(expandDims9(expandDims9(out, 0), 0), 0), [
             batchShape[0],
             batchShape[1],
             batchShape[2],
@@ -29398,13 +29398,13 @@ var require_tf_converter_node = __commonJS({
       var reshapedTo4D = false;
       if ($x.rank === 3) {
         reshapedTo4D = true;
-        x4D = reshape17($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
+        x4D = reshape16($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
       }
       var inputs = { x: x4D };
       var attrs = { depthRadius, bias, alpha, beta };
       var res = ENGINE2.runKernel(LRN4, inputs, attrs);
       if (reshapedTo4D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
       } else {
         return res;
       }
@@ -29442,7 +29442,7 @@ var require_tf_converter_node = __commonJS({
       var customOp = customGrad2(function(x2) {
         var value = neg6(softplus6(neg6(x2)));
         var gradFunc = function(dy) {
-          var derX = mul24(dy, sigmoid6(neg6(x2)));
+          var derX = mul23(dy, sigmoid5(neg6(x2)));
           return derX;
         };
         return { value, gradFunc };
@@ -29458,7 +29458,7 @@ var require_tf_converter_node = __commonJS({
       var inputs = { a: $a, b: $b };
       return ENGINE2.runKernel(Sub4, inputs);
     }
-    var sub10 = /* @__PURE__ */ op2({ sub_: sub_2 });
+    var sub9 = /* @__PURE__ */ op2({ sub_: sub_2 });
     function logSoftmax_2(logits, axis) {
       if (axis === void 0) {
         axis = -1;
@@ -29473,14 +29473,14 @@ var require_tf_converter_node = __commonJS({
       var customOp = customGrad2(function(logits2, save) {
         var keepDims = true;
         var xMax = max8(logits2, axis, true);
-        var shifted = sub10(logits2, xMax);
-        var value = sub10(cast16(shifted, "float32"), log6(sum10(exp6(shifted), axis, keepDims)));
+        var shifted = sub9(logits2, xMax);
+        var value = sub9(cast15(shifted, "float32"), log6(sum10(exp6(shifted), axis, keepDims)));
         save([value]);
         var gradFunc = function(dy, saved) {
           var _a = __read(saved, 1), value2 = _a[0];
           var keepDims2 = true;
           var softmax8 = exp6(value2);
-          return sub10(dy, mul24(sum10(dy, axis, keepDims2), softmax8));
+          return sub9(dy, mul23(sum10(dy, axis, keepDims2), softmax8));
         };
         return { value, gradFunc };
       });
@@ -29502,14 +29502,14 @@ var require_tf_converter_node = __commonJS({
         true
         /* keepDims */
       );
-      var a = sub10($x, xMax);
+      var a = sub9($x, xMax);
       var b = exp6(a);
       var c = sum10(b, axes);
       var d = log6(c);
-      var res = add23(reshape17(xMax, d.shape), d);
+      var res = add22(reshape16(xMax, d.shape), d);
       if (keepDims) {
         var newShape = expandShapeToKeepDim2(res.shape, axes);
-        return reshape17(res, newShape);
+        return reshape16(res, newShape);
       }
       return res;
     }
@@ -29552,8 +29552,8 @@ var require_tf_converter_node = __commonJS({
       var $values = convertToTensor2(values, "values", "searchSorted");
       var sequenceSize = $sortedSequence.shape[$sortedSequence.shape.length - 1];
       var valuesSize = $values.shape[$values.shape.length - 1];
-      var $sortedSequence2D = reshape17($sortedSequence, [-1, sequenceSize]);
-      var $values2D = reshape17($values, [-1, valuesSize]);
+      var $sortedSequence2D = reshape16($sortedSequence, [-1, sequenceSize]);
+      var $values2D = reshape16($values, [-1, valuesSize]);
       if ($sortedSequence2D.rank < 2) {
         throw new Error("Sorted input argument must be at least 2-dimensional");
       }
@@ -29584,7 +29584,7 @@ var require_tf_converter_node = __commonJS({
       var reshapedTo4D = false;
       if ($x.rank === 3) {
         reshapedTo4D = true;
-        x4D = reshape17($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
+        x4D = reshape16($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
       }
       assert3(x4D.rank === 4, function() {
         return "Error in maxPool: input must be rank 4 but got rank ".concat(x4D.rank, ".");
@@ -29597,7 +29597,7 @@ var require_tf_converter_node = __commonJS({
       var attrs = { filterSize, strides, pad: pad4, dimRoundingMode };
       var res = ENGINE2.runKernel(MaxPool4, inputs, attrs);
       if (reshapedTo4D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
       }
       return res;
     }
@@ -29614,7 +29614,7 @@ var require_tf_converter_node = __commonJS({
       var reshapedTo5D = false;
       if ($x.rank === 4) {
         reshapedTo5D = true;
-        x5D = reshape17($x, [1, $x.shape[0], $x.shape[1], $x.shape[2], $x.shape[3]]);
+        x5D = reshape16($x, [1, $x.shape[0], $x.shape[1], $x.shape[2], $x.shape[3]]);
       }
       assert3(x5D.rank === 5, function() {
         return "Error in maxPool3d: x must be rank 5 but got rank ".concat(x5D.rank, ".");
@@ -29627,7 +29627,7 @@ var require_tf_converter_node = __commonJS({
       var attrs = { filterSize, strides, pad: pad4, dimRoundingMode, dataFormat };
       var res = ENGINE2.runKernel(MaxPool3D4, inputs, attrs);
       if (reshapedTo5D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3], res.shape[4]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3], res.shape[4]]);
       }
       return res;
     }
@@ -29649,8 +29649,8 @@ var require_tf_converter_node = __commonJS({
       var $b = convertToTensor2(b, "b", "maximum");
       _a = __read(makeTypesMatch2($a, $b), 2), $a = _a[0], $b = _a[1];
       if ($a.dtype === "bool") {
-        $a = cast16($a, "int32");
-        $b = cast16($b, "int32");
+        $a = cast15($a, "int32");
+        $b = cast15($b, "int32");
       }
       assertAndGetBroadcastShape2($a.shape, $b.shape);
       var inputs = { a: $a, b: $b };
@@ -29704,23 +29704,23 @@ var require_tf_converter_node = __commonJS({
       if (x === void 0) {
         return [];
       }
-      var $x = convertToTensor2(x, "x", "meshgrid", x instanceof Tensor9 ? x.dtype : "float32");
+      var $x = convertToTensor2(x, "x", "meshgrid", x instanceof Tensor8 ? x.dtype : "float32");
       if (y === void 0) {
         return [$x];
       }
-      var $y = convertToTensor2(y, "y", "meshgrid", y instanceof Tensor9 ? y.dtype : "float32");
+      var $y = convertToTensor2(y, "y", "meshgrid", y instanceof Tensor8 ? y.dtype : "float32");
       var w = sizeFromShape2($x.shape);
       var h = sizeFromShape2($y.shape);
       if (indexing === "xy") {
-        $x = reshape17($x, [1, -1]);
-        $y = reshape17($y, [-1, 1]);
+        $x = reshape16($x, [1, -1]);
+        $y = reshape16($y, [-1, 1]);
         return [
           matMul$1(ones8([h, 1], $x.dtype), $x),
           matMul$1($y, ones8([1, w], $y.dtype))
         ];
       }
-      $x = reshape17($x, [-1, 1]);
-      $y = reshape17($y, [1, -1]);
+      $x = reshape16($x, [-1, 1]);
+      $y = reshape16($y, [1, -1]);
       return [
         matMul$1($x, ones8([1, h], $x.dtype)),
         matMul$1(ones8([w, 1], $y.dtype), $y)
@@ -29732,8 +29732,8 @@ var require_tf_converter_node = __commonJS({
       var $b = convertToTensor2(b, "b", "minimum");
       _a = __read(makeTypesMatch2($a, $b), 2), $a = _a[0], $b = _a[1];
       if ($a.dtype === "bool") {
-        $a = cast16($a, "int32");
-        $b = cast16($b, "int32");
+        $a = cast15($a, "int32");
+        $b = cast15($b, "int32");
       }
       assertAndGetBroadcastShape2($a.shape, $b.shape);
       var inputs = { a: $a, b: $b };
@@ -29791,7 +29791,7 @@ var require_tf_converter_node = __commonJS({
       if (!keepDims) {
         keepDimsShape = expandShapeToKeepDim2(xMean.shape, axes);
       }
-      var devSquared = square4(sub10(cast16(x, "float32"), reshape17(xMean, keepDimsShape)));
+      var devSquared = square4(sub9(cast15(x, "float32"), reshape16(xMean, keepDimsShape)));
       var variance = mean7(devSquared, axes, keepDims);
       return { mean: xMean, variance };
     }
@@ -29831,11 +29831,11 @@ var require_tf_converter_node = __commonJS({
         throw new Error("Rank of probabilities must be 1 or 2, but is ".concat(origRank));
       }
       seed = seed || Math.random();
-      var logits2D = origRank === 1 ? reshape17($logits, [1, -1]) : $logits;
+      var logits2D = origRank === 1 ? reshape16($logits, [1, -1]) : $logits;
       var inputs = { logits: logits2D };
       var attrs = { numSamples, seed, normalized };
       var res = ENGINE2.runKernel(Multinomial3, inputs, attrs);
-      return origRank === 1 ? reshape17(res, [res.size]) : res;
+      return origRank === 1 ? reshape16(res, [res.size]) : res;
     }
     var multinomial3 = /* @__PURE__ */ op2({ multinomial_ });
     function notEqual_2(a, b) {
@@ -29879,8 +29879,8 @@ var require_tf_converter_node = __commonJS({
       assert3($v1.rank === 1 && $v2.rank === 1, function() {
         return "Error in outerProduct: inputs must be rank 1, but got ranks " + "".concat($v1.rank, " and ").concat($v2.rank, ".");
       });
-      var v12D = reshape17($v1, [-1, 1]);
-      var v22D = reshape17($v2, [1, -1]);
+      var v12D = reshape16($v1, [-1, 1]);
+      var v22D = reshape16($v2, [1, -1]);
       return matMul$1(v12D, v22D);
     }
     var outerProduct = /* @__PURE__ */ op2({ outerProduct_ });
@@ -29973,7 +29973,7 @@ var require_tf_converter_node = __commonJS({
       var reshapedTo4D = false;
       if ($x.rank === 3) {
         reshapedTo4D = true;
-        x4D = reshape17($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
+        x4D = reshape16($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
       }
       assert3(eitherStridesOrDilationsAreOne2(strides, dilations), function() {
         return "Error in pool: Either strides or dilations must be 1. " + "Got strides ".concat(strides, " and dilations '").concat(dilations, "'");
@@ -29998,7 +29998,7 @@ var require_tf_converter_node = __commonJS({
       var y = forwardOp();
       var res = isDilationOne ? y : batchToSpaceND4(y, dilation, adjustedCrops);
       if (reshapedTo4D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
       }
       return res;
     }
@@ -30064,7 +30064,7 @@ var require_tf_converter_node = __commonJS({
       }
       var $x = convertToTensor2(x, "x", "prod");
       if ($x.dtype === "bool") {
-        $x = cast16($x, "int32");
+        $x = cast15($x, "int32");
       }
       var inputs = { x: $x };
       var attrs = { axis, keepDims };
@@ -30777,7 +30777,7 @@ var require_tf_converter_node = __commonJS({
             }
             return tostring(out);
           } catch (e) {
-            var browser3 = global2.navigator, plugins = browser3 && browser3.plugins;
+            var browser2 = global2.navigator, plugins = browser2 && browser2.plugins;
             return [+/* @__PURE__ */ new Date(), global2, plugins, global2.screen, tostring(pool4)];
           }
         }
@@ -30850,9 +30850,9 @@ var require_tf_converter_node = __commonJS({
               v2 = 2 * this.random() - 1;
               s = v1 * v1 + v2 * v2;
             } while (s >= 1 || s === 0);
-            var mul25 = Math.sqrt(-2 * Math.log(s) / s);
-            resultX = this.mean + this.stdDev * v1 * mul25;
-            resultY = this.mean + this.stdDev * v2 * mul25;
+            var mul24 = Math.sqrt(-2 * Math.log(s) / s);
+            resultX = this.mean + this.stdDev * v1 * mul24;
+            resultY = this.mean + this.stdDev * v2 * mul24;
             if (!this.truncated || this.isValidTruncated(resultX)) {
               isValid = true;
             }
@@ -31144,7 +31144,7 @@ var require_tf_converter_node = __commonJS({
       var reshapedTo4D = false;
       if ($x.rank === 3) {
         reshapedTo4D = true;
-        x4D = reshape17($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
+        x4D = reshape16($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
       }
       if (dataFormat === "NCHW") {
         throw new Error("separableConv2d currently does not support dataFormat NCHW; only NHWC is supported");
@@ -31173,15 +31173,15 @@ var require_tf_converter_node = __commonJS({
       var pointwiseStride = 1;
       var res = conv2d$1(depthwise, $pointwiseFilter, pointwiseStride, "valid", dataFormat);
       if (reshapedTo4D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
       }
       return res;
     }
     var separableConv2d4 = /* @__PURE__ */ op2({ separableConv2d_: separableConv2d_2 });
     function setdiff1dAsync_(x, y) {
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var $x, $y, xVals, yVals, ySet, outputSize, i, buffer23, indices, i, p2;
-        return __generator2(this, function(_a) {
+        return __generator(this, function(_a) {
           switch (_a.label) {
             case 0:
               $x = convertToTensor2(x, "x", "setdiff1d");
@@ -31246,7 +31246,7 @@ var require_tf_converter_node = __commonJS({
       assert3($x.rank === 1, function() {
         return "slice1d expects a rank-1 tensor, but got a rank-".concat($x.rank, " tensor");
       });
-      return slice6($x, [begin], [size]);
+      return slice5($x, [begin], [size]);
     }
     var slice1d2 = /* @__PURE__ */ op2({ slice1d_ });
     function slice2d_(x, begin, size) {
@@ -31254,7 +31254,7 @@ var require_tf_converter_node = __commonJS({
       assert3($x.rank === 2, function() {
         return "slice2d expects a rank-2 tensor, but got a rank-".concat($x.rank, " tensor");
       });
-      return slice6($x, begin, size);
+      return slice5($x, begin, size);
     }
     var slice2d2 = /* @__PURE__ */ op2({ slice2d_ });
     function slice3d_(x, begin, size) {
@@ -31262,7 +31262,7 @@ var require_tf_converter_node = __commonJS({
       assert3($x.rank === 3, function() {
         return "slice3d expects a rank-3 tensor, but got a rank-".concat($x.rank, " tensor");
       });
-      return slice6($x, begin, size);
+      return slice5($x, begin, size);
     }
     var slice3d2 = /* @__PURE__ */ op2({ slice3d_ });
     function slice4d_(x, begin, size) {
@@ -31270,7 +31270,7 @@ var require_tf_converter_node = __commonJS({
       assert3($x.rank === 4, function() {
         return "slice4d expects a rank-4 tensor, but got a rank-".concat($x.rank, " tensor");
       });
-      return slice6($x, begin, size);
+      return slice5($x, begin, size);
     }
     var slice4d2 = /* @__PURE__ */ op2({ slice4d_ });
     function softmax_2(logits, dim) {
@@ -31310,24 +31310,24 @@ var require_tf_converter_node = __commonJS({
       var batch = input2.size / innerDimensionSize;
       var ret;
       if (innerDimensionSize <= 2) {
-        var complexInput = reshape17(input2, [batch, innerDimensionSize]);
+        var complexInput = reshape16(input2, [batch, innerDimensionSize]);
         ret = ifft4(complexInput);
       } else {
         var outputShape = [batch, 2 * (innerDimensionSize - 1)];
-        var realInput = reshape17(real4(input2), [batch, innerDimensionSize]);
-        var imagInput = reshape17(imag4(input2), [batch, innerDimensionSize]);
-        var realConjugate = reverse6(slice6(realInput, [0, 1], [batch, innerDimensionSize - 2]), 1);
-        var imagConjugate = mul24(reverse6(slice6(imagInput, [0, 1], [batch, innerDimensionSize - 2]), 1), scalar9(-1));
-        var r = concat8([realInput, realConjugate], 1);
-        var i = concat8([imagInput, imagConjugate], 1);
-        var complexInput = reshape17(complex4(r, i), [outputShape[0], outputShape[1]]);
+        var realInput = reshape16(real4(input2), [batch, innerDimensionSize]);
+        var imagInput = reshape16(imag4(input2), [batch, innerDimensionSize]);
+        var realConjugate = reverse6(slice5(realInput, [0, 1], [batch, innerDimensionSize - 2]), 1);
+        var imagConjugate = mul23(reverse6(slice5(imagInput, [0, 1], [batch, innerDimensionSize - 2]), 1), scalar9(-1));
+        var r = concat7([realInput, realConjugate], 1);
+        var i = concat7([imagInput, imagConjugate], 1);
+        var complexInput = reshape16(complex4(r, i), [outputShape[0], outputShape[1]]);
         ret = ifft4(complexInput);
       }
       ret = real4(ret);
       if (input2.rank === 3 && input2.shape[0] !== 0) {
         var temp = ret;
         var batch_1 = input2.shape[0];
-        ret = reshape17(ret, [batch_1, ret.shape[0] / batch_1, ret.shape[1]]);
+        ret = reshape16(ret, [batch_1, ret.shape[0] / batch_1, ret.shape[1]]);
         temp.dispose();
       }
       return ret;
@@ -31358,20 +31358,20 @@ var require_tf_converter_node = __commonJS({
           return v;
         });
         size[input2.shape.length - 1] = fftLength;
-        adjustedInput = slice6(input2, begin, size);
+        adjustedInput = slice5(input2, begin, size);
         innerDimensionSize = fftLength;
       } else if (fftLength != null && fftLength > innerDimensionSize) {
         var zerosShape = input2.shape.map(function(v) {
           return v;
         });
         zerosShape[input2.shape.length - 1] = fftLength - innerDimensionSize;
-        adjustedInput = concat8([input2, zeros10(zerosShape)], input2.shape.length - 1);
+        adjustedInput = concat7([input2, zeros10(zerosShape)], input2.shape.length - 1);
         innerDimensionSize = fftLength;
       } else {
         adjustedInput = input2;
       }
       var zerosInput = zerosLike6(adjustedInput);
-      var complexInput = reshape17(complex4(adjustedInput, zerosInput), [batch, innerDimensionSize]);
+      var complexInput = reshape16(complex4(adjustedInput, zerosInput), [batch, innerDimensionSize]);
       var ret = fft4(complexInput);
       var half = Math.floor(innerDimensionSize / 2) + 1;
       var realValues = real4(ret);
@@ -31380,7 +31380,7 @@ var require_tf_converter_node = __commonJS({
       var imagComplexConjugate = split$1(imagValues, [half, innerDimensionSize - half], imagValues.shape.length - 1);
       var outputShape = adjustedInput.shape.slice();
       outputShape[adjustedInput.shape.length - 1] = half;
-      return reshape17(complex4(realComplexConjugate[0], imagComplexConjugate[0]), outputShape);
+      return reshape16(complex4(realComplexConjugate[0], imagComplexConjugate[0]), outputShape);
     }
     var rfft2 = /* @__PURE__ */ op2({ rfft_: rfft_2 });
     function squaredDifference_2(a, b) {
@@ -31396,9 +31396,9 @@ var require_tf_converter_node = __commonJS({
     var squaredDifference4 = /* @__PURE__ */ op2({ squaredDifference_: squaredDifference_2 });
     function squeeze_2(x, axis) {
       var $x = convertToTensor2(x, "x", "squeeze", "string_or_numeric");
-      return reshape17($x, squeezeShape2($x.shape, axis).newShape);
+      return reshape16($x, squeezeShape2($x.shape, axis).newShape);
     }
-    var squeeze6 = /* @__PURE__ */ op2({ squeeze_: squeeze_2 });
+    var squeeze5 = /* @__PURE__ */ op2({ squeeze_: squeeze_2 });
     function stack_2(tensors, axis) {
       if (axis === void 0) {
         axis = 0;
@@ -31468,7 +31468,7 @@ var require_tf_converter_node = __commonJS({
       var inferredShape = inferShape2(values, dtype);
       return makeTensor2(values, shape, inferredShape, dtype);
     }
-    function tensor1d6(values, dtype) {
+    function tensor1d5(values, dtype) {
       assertNonNull(values);
       var inferredShape = inferShape2(values, dtype);
       if (inferredShape.length !== 1) {
@@ -31477,7 +31477,7 @@ var require_tf_converter_node = __commonJS({
       var shape = null;
       return makeTensor2(values, shape, inferredShape, dtype);
     }
-    function tensor2d3(values, shape, dtype) {
+    function tensor2d2(values, shape, dtype) {
       assertNonNull(values);
       if (shape != null && shape.length !== 2) {
         throw new Error("tensor2d() requires shape to have two numbers");
@@ -31719,9 +31719,9 @@ var require_tf_converter_node = __commonJS({
       return out.toTensor();
     }
     function whereAsync_(condition) {
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var $condition, vals, res;
-        return __generator2(this, function(_a) {
+        return __generator(this, function(_a) {
           switch (_a.label) {
             case 0:
               $condition = convertToTensor2(condition, "condition", "whereAsync", "bool");
@@ -31739,9 +31739,9 @@ var require_tf_converter_node = __commonJS({
     }
     var whereAsync = whereAsync_;
     function booleanMaskAsync_(tensor5, mask, axis) {
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var $tensor, $mask, axisFrom, maskDim, tensorShape, leadingSize, i, targetTensorShape, reshapedTensor, reshapedMask, positivePositions, indices, res;
-        return __generator2(this, function(_a) {
+        return __generator(this, function(_a) {
           switch (_a.label) {
             case 0:
               $tensor = convertToTensor2(tensor5, "tensor", "boolMask");
@@ -31758,12 +31758,12 @@ var require_tf_converter_node = __commonJS({
                 leadingSize *= tensorShape[i];
               }
               targetTensorShape = tensorShape.slice(0, axisFrom).concat([leadingSize], tensorShape.slice(axisFrom + maskDim));
-              reshapedTensor = reshape17($tensor, targetTensorShape);
-              reshapedMask = reshape17($mask, [-1]);
+              reshapedTensor = reshape16($tensor, targetTensorShape);
+              reshapedMask = reshape16($mask, [-1]);
               return [4, whereAsync(reshapedMask)];
             case 1:
               positivePositions = _a.sent();
-              indices = squeeze6(positivePositions, [1]);
+              indices = squeeze5(positivePositions, [1]);
               res = gather4(reshapedTensor, indices, axisFrom);
               if (tensor5 !== $tensor) {
                 $tensor.dispose();
@@ -31781,7 +31781,7 @@ var require_tf_converter_node = __commonJS({
       });
     }
     var booleanMaskAsync = booleanMaskAsync_;
-    function tidy44(nameOrFn, fn) {
+    function tidy43(nameOrFn, fn) {
       return ENGINE2.tidy(nameOrFn, fn);
     }
     function dispose10(container) {
@@ -31817,7 +31817,7 @@ var require_tf_converter_node = __commonJS({
       var inputs = { x: $x };
       var attrs = { perm };
       if ($x.dtype === "complex64") {
-        return tidy44(function() {
+        return tidy43(function() {
           var $real = real4($x);
           var $imag = imag4($x);
           $real = ENGINE2.runKernel(Transpose4, { x: $real }, attrs);
@@ -31843,16 +31843,16 @@ var require_tf_converter_node = __commonJS({
         return "Shape mismatch in v and x";
       });
       var one = scalar9(1);
-      var oneMinusDecay = sub10(one, $decay);
-      var update = mul24(sub10($x, $v), oneMinusDecay);
+      var oneMinusDecay = sub9(one, $decay);
+      var update = mul23(sub9($x, $v), oneMinusDecay);
       if (zeroDebias) {
         assert3(step5 != null, function() {
           return "When using zeroDebias: true, step is required.";
         });
         var $step = convertToTensor2(step5, "step", "movingAverage");
-        update = div12(update, sub10(one, pow6($decay, $step)));
+        update = div11(update, sub9(one, pow6($decay, $step)));
       }
-      return add23($v, update);
+      return add22($v, update);
     }
     var movingAverage = /* @__PURE__ */ op2({ movingAverage_ });
     function scatterND_(indices, updates, shape) {
@@ -31939,12 +31939,12 @@ var require_tf_converter_node = __commonJS({
         return "rate must be a float in the range [0, 1), but got ".concat(rate, ".");
       });
       if (rate === 0) {
-        return x instanceof Tensor9 ? $x.clone() : $x;
+        return x instanceof Tensor8 ? $x.clone() : $x;
       }
       var $noiseShape = getNoiseShape($x, noiseShape);
       var keepProb = 1 - rate;
-      var multiplier = div12(floor5(add23(randomUniform6($noiseShape, 0, 1, "float32", seed), keepProb)), keepProb);
-      return mul24($x, multiplier);
+      var multiplier = div11(floor5(add22(randomUniform6($noiseShape, 0, 1, "float32", seed), keepProb)), keepProb);
+      return mul23($x, multiplier);
     }
     var dropout4 = /* @__PURE__ */ op2({ dropout_ });
     function enclosingPowerOfTwo(value) {
@@ -31957,15 +31957,15 @@ var require_tf_converter_node = __commonJS({
         var cosArg = 2 * Math.PI * i / (windowLength + even - 1);
         newValues[i] = a - b * Math.cos(cosArg);
       }
-      return tensor1d6(newValues, "float32");
+      return tensor1d5(newValues, "float32");
     }
     function inTopKAsync_(predictions, targets, k) {
       if (k === void 0) {
         k = 1;
       }
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var $predictions, $targets, lastDim, predictionsVals, targetsVals, _a, batch, size, precision3, b, offset, vals, valAndInd, i, i;
-        return __generator2(this, function(_b) {
+        return __generator(this, function(_b) {
           switch (_b.label) {
             case 0:
               $predictions = convertToTensor2(predictions, "predictions", "inTopK");
@@ -32025,11 +32025,11 @@ var require_tf_converter_node = __commonJS({
       }
       var x4D = x;
       if (x.rank === 3) {
-        x4D = reshape17(x, [1, x.shape[0], x.shape[1], x.shape[2]]);
+        x4D = reshape16(x, [1, x.shape[0], x.shape[1], x.shape[2]]);
       }
       var dy4D = dy;
       if (dy4D.rank === 3) {
-        dy4D = reshape17(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2]]);
+        dy4D = reshape16(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2]]);
       }
       assert3(x4D.rank === 4, function() {
         return "Error in conv2dDerFilter: input must be rank 4, but got shape " + "".concat(x4D.shape, ".");
@@ -32059,7 +32059,7 @@ var require_tf_converter_node = __commonJS({
         return dy;
       }
       if (activation2 === "relu") {
-        return mul24(dy, step4(y));
+        return mul23(dy, step4(y));
       }
       throw new Error("Cannot compute gradient for fused activation ".concat(activation2, "."));
     }
@@ -32069,7 +32069,7 @@ var require_tf_converter_node = __commonJS({
       if (reduceAxes.length > 0) {
         res = sum10(res, reduceAxes);
       }
-      return reshape17(res, bias.shape);
+      return reshape16(res, bias.shape);
     }
     function applyActivation3(x, activation2, preluActivationWeights, leakyreluAlpha) {
       if (activation2 === "linear") {
@@ -32085,7 +32085,7 @@ var require_tf_converter_node = __commonJS({
       } else if (activation2 === "leakyrelu") {
         return leakyRelu5(x, leakyreluAlpha);
       } else if (activation2 === "sigmoid") {
-        return sigmoid6(x);
+        return sigmoid5(x);
       }
       throw new Error("Unknown fused activation ".concat(activation2, "."));
     }
@@ -32103,7 +32103,7 @@ var require_tf_converter_node = __commonJS({
         });
         var result = conv2d$1(x, filter, strides, pad4, dataFormat, dilations, dimRoundingMode);
         if (bias != null) {
-          result = add23(result, bias);
+          result = add22(result, bias);
         }
         return applyActivation3(result, activation2, preluActivationWeights, leakyreluAlpha);
       }
@@ -32113,7 +32113,7 @@ var require_tf_converter_node = __commonJS({
       var reshapedTo4D = false;
       if ($x.rank === 3) {
         reshapedTo4D = true;
-        x4D = reshape17($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
+        x4D = reshape16($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
       }
       assert3(x4D.rank === 4, function() {
         return "Error in fused conv2d: input must be rank 4, but got rank " + "".concat(x4D.rank, ".");
@@ -32206,7 +32206,7 @@ var require_tf_converter_node = __commonJS({
           );
           save([filter2, x4D2, res]);
           if (reshapedTo4D) {
-            res = reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+            res = reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
           }
           return { value: res, gradFunc: grad };
         });
@@ -32216,7 +32216,7 @@ var require_tf_converter_node = __commonJS({
           var res = ENGINE2.runKernel(FusedConv2D3, inputs, attrs);
           save([filter2, x4D2, res, bias2]);
           if (reshapedTo4D) {
-            res = reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+            res = reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
           }
           return { value: res, gradFunc: grad };
         });
@@ -32230,11 +32230,11 @@ var require_tf_converter_node = __commonJS({
       }
       var x4D = x;
       if (x.rank === 3) {
-        x4D = reshape17(x, [1, x.shape[0], x.shape[1], x.shape[2]]);
+        x4D = reshape16(x, [1, x.shape[0], x.shape[1], x.shape[2]]);
       }
       var dy4D = dy;
       if (dy4D.rank === 3) {
-        dy4D = reshape17(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2]]);
+        dy4D = reshape16(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2]]);
       }
       var inputs = { x: x4D, dy: dy4D };
       var attrs = { strides, pad: pad4, dimRoundingMode, dilations, filterShape };
@@ -32249,7 +32249,7 @@ var require_tf_converter_node = __commonJS({
       var reshapedTo4D = false;
       if (dy.rank === 3) {
         reshapedTo4D = true;
-        dy4D = reshape17(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2]]);
+        dy4D = reshape16(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2]]);
       }
       var inputs = { dy: dy4D, filter };
       var attrs = { strides, pad: pad4, dimRoundingMode, dilations, inputShape: xShape };
@@ -32258,7 +32258,7 @@ var require_tf_converter_node = __commonJS({
         ENGINE2.runKernel(DepthwiseConv2dNativeBackpropInput4, inputs, attrs)
       );
       if (reshapedTo4D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
       }
       return res;
     }
@@ -32269,7 +32269,7 @@ var require_tf_converter_node = __commonJS({
       if (shouldFuse2(ENGINE2.state.gradientDepth, activation2) === false) {
         var result = depthwiseConv2d$1(x, filter, strides, pad4, dataFormat, dilations, dimRoundingMode);
         if (bias != null) {
-          result = add23(result, bias);
+          result = add22(result, bias);
         }
         return applyActivation3(result, activation2, preluActivationWeights, leakyreluAlpha);
       }
@@ -32279,7 +32279,7 @@ var require_tf_converter_node = __commonJS({
       var reshapedTo4D = false;
       if ($x.rank === 3) {
         reshapedTo4D = true;
-        x4D = reshape17($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
+        x4D = reshape16($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
       }
       assert3(x4D.rank === 4, function() {
         return "Error in fused depthwiseConv2d: input must be rank 4, but got " + "rank ".concat(x4D.rank, ".");
@@ -32351,7 +32351,7 @@ var require_tf_converter_node = __commonJS({
           var res = ENGINE2.runKernel(FusedDepthwiseConv2D3, inputs, attrs);
           save([filter2, x4D2, res]);
           if (reshapedTo4D) {
-            res = reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+            res = reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
           }
           return { value: res, gradFunc: grad };
         });
@@ -32361,7 +32361,7 @@ var require_tf_converter_node = __commonJS({
           var res = ENGINE2.runKernel(FusedDepthwiseConv2D3, inputs, attrs);
           save([filter2, x4D2, res, bias2]);
           if (reshapedTo4D) {
-            res = reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+            res = reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
           }
           return { value: res, gradFunc: grad };
         });
@@ -32375,7 +32375,7 @@ var require_tf_converter_node = __commonJS({
       if (shouldFuse2(ENGINE2.state.gradientDepth, activation2) === false) {
         var result = matMul$1(a, b, transposeA, transposeB);
         if (bias != null) {
-          result = add23(result, bias);
+          result = add22(result, bias);
         }
         return applyActivation3(result, activation2, preluActivationWeights, leakyreluAlpha);
       }
@@ -32395,8 +32395,8 @@ var require_tf_converter_node = __commonJS({
       });
       var outShapeOuterDims = assertAndGetBroadcastShape2($a.shape.slice(0, -2), $b.shape.slice(0, -2));
       var outShape = outShapeOuterDims.concat([outerShapeA, outerShapeB]);
-      var a3D = transposeA ? reshape17($a, [batchDimA, innerShapeA, outerShapeA]) : reshape17($a, [batchDimA, outerShapeA, innerShapeA]);
-      var b3D = transposeB ? reshape17($b, [batchDimB, outerShapeB, innerShapeB]) : reshape17($b, [batchDimB, innerShapeB, outerShapeB]);
+      var a3D = transposeA ? reshape16($a, [batchDimA, innerShapeA, outerShapeA]) : reshape16($a, [batchDimA, outerShapeA, innerShapeA]);
+      var b3D = transposeB ? reshape16($b, [batchDimB, outerShapeB, innerShapeB]) : reshape16($b, [batchDimB, innerShapeB, outerShapeB]);
       var $bias;
       if (bias != null) {
         $bias = convertToTensor2(bias, "bias", "fused matMul");
@@ -32409,7 +32409,7 @@ var require_tf_converter_node = __commonJS({
       }
       var grad = function(dy, saved) {
         var _a2 = __read(saved, 4), a3D2 = _a2[0], b3D2 = _a2[1], y = _a2[2], $bias2 = _a2[3];
-        var dyActivation = getFusedDyActivation2(reshape17(dy, y.shape), y, activation2);
+        var dyActivation = getFusedDyActivation2(reshape16(dy, y.shape), y, activation2);
         var aDer;
         var bDer;
         if (!transposeA && !transposeB) {
@@ -32446,7 +32446,7 @@ var require_tf_converter_node = __commonJS({
             ENGINE2.runKernel(_FusedMatMul3, inputs, attrs)
           );
           save([a3D2, b3D2, res]);
-          return { value: reshape17(res, outShape), gradFunc: grad };
+          return { value: reshape16(res, outShape), gradFunc: grad };
         });
         return customOp(a3D, b3D);
       } else {
@@ -32456,7 +32456,7 @@ var require_tf_converter_node = __commonJS({
             ENGINE2.runKernel(_FusedMatMul3, inputs, attrs)
           );
           save([a3D2, b3D2, res, $bias2]);
-          return { value: reshape17(res, outShape), gradFunc: grad };
+          return { value: reshape16(res, outShape), gradFunc: grad };
         });
         return customOpWithBias(a3D, b3D, $bias);
       }
@@ -32486,14 +32486,14 @@ var require_tf_converter_node = __commonJS({
       var start = 0;
       var output = [];
       while (start + frameLength <= signal2.size) {
-        output.push(slice6(signal2, start, frameLength));
+        output.push(slice5(signal2, start, frameLength));
         start += frameStep;
       }
       if (padEnd) {
         while (start < signal2.size) {
           var padLen = start + frameLength - signal2.size;
-          var pad4 = concat8([
-            slice6(signal2, start, frameLength - padLen),
+          var pad4 = concat7([
+            slice5(signal2, start, frameLength - padLen),
             fill5([padLen], padValue)
           ]);
           output.push(pad4);
@@ -32501,9 +32501,9 @@ var require_tf_converter_node = __commonJS({
         }
       }
       if (output.length === 0) {
-        return tensor2d3([], [0, frameLength]);
+        return tensor2d2([], [0, frameLength]);
       }
-      return reshape17(concat8(output), [output.length, frameLength]);
+      return reshape16(concat7(output), [output.length, frameLength]);
     }
     var frame = /* @__PURE__ */ op2({ frame_ });
     function stft_(signal2, frameLength, frameStep, fftLength, windowFn) {
@@ -32514,18 +32514,18 @@ var require_tf_converter_node = __commonJS({
         fftLength = enclosingPowerOfTwo(frameLength);
       }
       var framedSignal = frame(signal2, frameLength, frameStep);
-      var windowedSignal = mul24(framedSignal, windowFn(frameLength));
+      var windowedSignal = mul23(framedSignal, windowFn(frameLength));
       return rfft2(windowedSignal, fftLength);
     }
     var stft = /* @__PURE__ */ op2({ stft_ });
-    function cropAndResize_(image8, boxes, boxInd, cropSize, method, extrapolationValue) {
+    function cropAndResize_(image7, boxes, boxInd, cropSize, method, extrapolationValue) {
       if (method === void 0) {
         method = "bilinear";
       }
       if (extrapolationValue === void 0) {
         extrapolationValue = 0;
       }
-      var $image = convertToTensor2(image8, "image", "cropAndResize");
+      var $image = convertToTensor2(image7, "image", "cropAndResize");
       var $boxes = convertToTensor2(boxes, "boxes", "cropAndResize", "float32");
       var $boxInd = convertToTensor2(boxInd, "boxInd", "cropAndResize", "int32");
       var numBoxes = $boxes.shape[0];
@@ -32553,8 +32553,8 @@ var require_tf_converter_node = __commonJS({
       return res;
     }
     var cropAndResize4 = /* @__PURE__ */ op2({ cropAndResize_ });
-    function flipLeftRight_(image8) {
-      var $image = convertToTensor2(image8, "image", "flipLeftRight", "float32");
+    function flipLeftRight_(image7) {
+      var $image = convertToTensor2(image7, "image", "flipLeftRight", "float32");
       assert3($image.rank === 4, function() {
         return "Error in flipLeftRight: image must be rank 4," + "but got rank ".concat($image.rank, ".");
       });
@@ -32563,8 +32563,8 @@ var require_tf_converter_node = __commonJS({
       return res;
     }
     var flipLeftRight = /* @__PURE__ */ op2({ flipLeftRight_ });
-    function grayscaleToRGB_(image8) {
-      var $image = convertToTensor2(image8, "image", "grayscaleToRGB");
+    function grayscaleToRGB_(image7) {
+      var $image = convertToTensor2(image7, "image", "grayscaleToRGB");
       var lastDimsIdx = $image.rank - 1;
       var lastDims = $image.shape[lastDimsIdx];
       assert3($image.rank >= 2, function() {
@@ -32579,8 +32579,8 @@ var require_tf_converter_node = __commonJS({
       return tile7($image, reps);
     }
     var grayscaleToRGB = /* @__PURE__ */ op2({ grayscaleToRGB_ });
-    function rgbToGrayscale_(image8) {
-      var $image = convertToTensor2(image8, "image", "RGBToGrayscale");
+    function rgbToGrayscale_(image7) {
+      var $image = convertToTensor2(image7, "image", "RGBToGrayscale");
       var lastDimsIdx = $image.rank - 1;
       var lastDims = $image.shape[lastDimsIdx];
       assert3($image.rank >= 2, function() {
@@ -32590,8 +32590,8 @@ var require_tf_converter_node = __commonJS({
         return "Error in RGBToGrayscale: last dimension of an RGB image " + "should be size 3, but got size ".concat(lastDims, ".");
       });
       var origDtype = $image.dtype;
-      var fltImage = cast16($image, "float32");
-      var rgbWeights = tensor1d6([0.2989, 0.587, 0.114]);
+      var fltImage = cast15($image, "float32");
+      var rgbWeights = tensor1d5([0.2989, 0.587, 0.114]);
       var grayFloat;
       switch ($image.rank) {
         case 2:
@@ -32612,18 +32612,18 @@ var require_tf_converter_node = __commonJS({
         default:
           throw new Error("Not a valid tensor rank.");
       }
-      grayFloat = expandDims10(grayFloat, -1);
-      return cast16(grayFloat, origDtype);
+      grayFloat = expandDims9(grayFloat, -1);
+      return cast15(grayFloat, origDtype);
     }
     var rgbToGrayscale = /* @__PURE__ */ op2({ rgbToGrayscale_ });
-    function rotateWithOffset_(image8, radians, fillValue, center) {
+    function rotateWithOffset_(image7, radians, fillValue, center) {
       if (fillValue === void 0) {
         fillValue = 0;
       }
       if (center === void 0) {
         center = 0.5;
       }
-      var $image = convertToTensor2(image8, "image", "rotateWithOffset", "float32");
+      var $image = convertToTensor2(image7, "image", "rotateWithOffset", "float32");
       assert3($image.rank === 4, function() {
         return "Error in rotateWithOffset: image must be rank 4," + "but got rank ".concat($image.rank, ".");
       });
@@ -32847,9 +32847,9 @@ var require_tf_converter_node = __commonJS({
       if (scoreThreshold === void 0) {
         scoreThreshold = Number.NEGATIVE_INFINITY;
       }
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var $boxes, $scores, inputs, boxesAndScores, boxesVals, scoresVals, selectedIndices;
-        return __generator2(this, function(_a) {
+        return __generator(this, function(_a) {
           switch (_a.label) {
             case 0:
               $boxes = convertToTensor2(boxes, "boxes", "nonMaxSuppressionAsync");
@@ -32870,7 +32870,7 @@ var require_tf_converter_node = __commonJS({
               if ($scores !== scores) {
                 $scores.dispose();
               }
-              return [2, tensor1d6(selectedIndices, "int32")];
+              return [2, tensor1d5(selectedIndices, "int32")];
           }
         });
       });
@@ -32909,9 +32909,9 @@ var require_tf_converter_node = __commonJS({
       if (softNmsSigma === void 0) {
         softNmsSigma = 0;
       }
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var $boxes, $scores, params2, boxesAndScores, boxesVals, scoresVals, _a, selectedIndices, selectedScores;
-        return __generator2(this, function(_b) {
+        return __generator(this, function(_b) {
           switch (_b.label) {
             case 0:
               $boxes = convertToTensor2(boxes, "boxes", "nonMaxSuppressionAsync");
@@ -32934,8 +32934,8 @@ var require_tf_converter_node = __commonJS({
                 $scores.dispose();
               }
               return [2, {
-                selectedIndices: tensor1d6(selectedIndices, "int32"),
-                selectedScores: tensor1d6(selectedScores)
+                selectedIndices: tensor1d5(selectedIndices, "int32"),
+                selectedScores: tensor1d5(selectedScores)
               }];
           }
         });
@@ -32987,9 +32987,9 @@ var require_tf_converter_node = __commonJS({
       if (padToMaxOutputSize === void 0) {
         padToMaxOutputSize = false;
       }
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var $boxes, $scores, params2, $maxOutputSize, $iouThreshold, $scoreThreshold, _a, boxesVals, scoresVals, _b, selectedIndices, validOutputs;
-        return __generator2(this, function(_c) {
+        return __generator(this, function(_c) {
           switch (_c.label) {
             case 0:
               $boxes = convertToTensor2(boxes, "boxes", "nonMaxSuppressionAsync");
@@ -33017,7 +33017,7 @@ var require_tf_converter_node = __commonJS({
                 $scores.dispose();
               }
               return [2, {
-                selectedIndices: tensor1d6(selectedIndices, "int32"),
+                selectedIndices: tensor1d5(selectedIndices, "int32"),
                 validOutputs: scalar9(validOutputs, "int32")
               }];
           }
@@ -33046,14 +33046,14 @@ var require_tf_converter_node = __commonJS({
       var reshapedTo4D = false;
       if ($images.rank === 3) {
         reshapedTo4D = true;
-        batchImages = reshape17($images, [1, $images.shape[0], $images.shape[1], $images.shape[2]]);
+        batchImages = reshape16($images, [1, $images.shape[0], $images.shape[1], $images.shape[2]]);
       }
       __read(size, 0);
       var inputs = { images: batchImages };
       var attrs = { alignCorners, halfPixelCenters, size };
       var res = ENGINE2.runKernel(ResizeBilinear4, inputs, attrs);
       if (reshapedTo4D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
       }
       return res;
     }
@@ -33082,19 +33082,19 @@ var require_tf_converter_node = __commonJS({
       var reshapedTo4D = false;
       if ($images.rank === 3) {
         reshapedTo4D = true;
-        batchImages = reshape17($images, [1, $images.shape[0], $images.shape[1], $images.shape[2]]);
+        batchImages = reshape16($images, [1, $images.shape[0], $images.shape[1], $images.shape[2]]);
       }
       __read(size, 0);
       var inputs = { images: batchImages };
       var attrs = { alignCorners, halfPixelCenters, size };
       var res = ENGINE2.runKernel(ResizeNearestNeighbor4, inputs, attrs);
       if (reshapedTo4D) {
-        return reshape17(res, [res.shape[1], res.shape[2], res.shape[3]]);
+        return reshape16(res, [res.shape[1], res.shape[2], res.shape[3]]);
       }
       return res;
     }
     var resizeNearestNeighbor4 = /* @__PURE__ */ op2({ resizeNearestNeighbor_: resizeNearestNeighbor_2 });
-    function threshold_(image8, method, inverted, threshValue) {
+    function threshold_(image7, method, inverted, threshValue) {
       var _a;
       if (method === void 0) {
         method = "binary";
@@ -33105,12 +33105,12 @@ var require_tf_converter_node = __commonJS({
       if (threshValue === void 0) {
         threshValue = 0.5;
       }
-      var $image = convertToTensor2(image8, "image", "threshold");
+      var $image = convertToTensor2(image7, "image", "threshold");
       var RED_INTENCITY_COEF = 0.2989;
       var GREEN_INTENCITY_COEF = 0.587;
       var BLUE_INTENCITY_COEF = 0.114;
       var totalPixelsInImage = $image.shape[0] * $image.shape[1];
-      var $threshold = mul24(tensor1d6([threshValue]), 255);
+      var $threshold = mul23(tensor1d5([threshValue]), 255);
       var r, g, b, grayscale;
       assert3($image.rank === 3, function() {
         return "Error in threshold: image must be rank 3," + "but got rank ".concat($image.rank, ".");
@@ -33126,49 +33126,49 @@ var require_tf_converter_node = __commonJS({
       });
       if ($image.shape[2] === 3) {
         _a = __read(split$1($image, [1, 1, 1], -1), 3), r = _a[0], g = _a[1], b = _a[2];
-        var $r = mul24(r, RED_INTENCITY_COEF);
-        var $g = mul24(g, GREEN_INTENCITY_COEF);
-        var $b = mul24(b, BLUE_INTENCITY_COEF);
-        grayscale = add23(add23($r, $g), $b);
+        var $r = mul23(r, RED_INTENCITY_COEF);
+        var $g = mul23(g, GREEN_INTENCITY_COEF);
+        var $b = mul23(b, BLUE_INTENCITY_COEF);
+        grayscale = add22(add22($r, $g), $b);
       } else {
-        grayscale = image8;
+        grayscale = image7;
       }
       if (method === "otsu") {
-        var $histogram = bincount3(cast16(round5(grayscale), "int32"), tensor4([]), 256);
+        var $histogram = bincount3(cast15(round5(grayscale), "int32"), tensor4([]), 256);
         $threshold = otsu($histogram, totalPixelsInImage);
       }
       var invCondition = inverted ? lessEqual4(grayscale, $threshold) : greater9(grayscale, $threshold);
-      var result = cast16(mul24(invCondition, 255), "int32");
+      var result = cast15(mul23(invCondition, 255), "int32");
       return result;
     }
     function otsu(histogram, total) {
-      var bestThresh = tensor1d6([-1]);
-      var bestInBetVar = tensor1d6([0]);
-      var cInBetVar = tensor1d6([0]);
+      var bestThresh = tensor1d5([-1]);
+      var bestInBetVar = tensor1d5([0]);
+      var cInBetVar = tensor1d5([0]);
       var classFirst, classSecond, meanFirst, meanSec, weightForeground, weightBack;
       for (var index = 0; index < histogram.size - 1; index++) {
-        classFirst = slice6(histogram, 0, index + 1);
-        classSecond = slice6(histogram, index + 1);
-        weightForeground = div12(sum10(classFirst), total);
-        weightBack = div12(sum10(classSecond), total);
-        var meanFirstDivA = sum10(mul24(classFirst, range5(0, classFirst.size)));
-        meanFirst = div12(meanFirstDivA, sum10(classFirst));
+        classFirst = slice5(histogram, 0, index + 1);
+        classSecond = slice5(histogram, index + 1);
+        weightForeground = div11(sum10(classFirst), total);
+        weightBack = div11(sum10(classSecond), total);
+        var meanFirstDivA = sum10(mul23(classFirst, range5(0, classFirst.size)));
+        meanFirst = div11(meanFirstDivA, sum10(classFirst));
         var meanSecFill = fill5(classSecond.shape, classFirst.size);
-        var meanSecAdd = add23(range5(0, classSecond.size), meanSecFill);
-        var meanSecMul = mul24(classSecond, meanSecAdd);
-        meanSec = div12(sum10(meanSecMul), sum10(classSecond));
-        var cInBetVarSubA = sub10(meanFirst, meanSec);
-        var cInBetVarSubB = sub10(meanFirst, meanSec);
-        var cInBetVarMul = mul24(weightForeground, weightBack);
-        cInBetVar = mul24(mul24(cInBetVarMul, cInBetVarSubA), cInBetVarSubB);
+        var meanSecAdd = add22(range5(0, classSecond.size), meanSecFill);
+        var meanSecMul = mul23(classSecond, meanSecAdd);
+        meanSec = div11(sum10(meanSecMul), sum10(classSecond));
+        var cInBetVarSubA = sub9(meanFirst, meanSec);
+        var cInBetVarSubB = sub9(meanFirst, meanSec);
+        var cInBetVarMul = mul23(weightForeground, weightBack);
+        cInBetVar = mul23(mul23(cInBetVarMul, cInBetVarSubA), cInBetVarSubB);
         var condition = greater9(cInBetVar, bestInBetVar);
         bestInBetVar = where4(condition, cInBetVar, bestInBetVar);
-        bestThresh = where4(condition, tensor1d6([index]), bestThresh);
+        bestThresh = where4(condition, tensor1d5([index]), bestThresh);
       }
       return bestThresh;
     }
     var threshold2 = /* @__PURE__ */ op2({ threshold_ });
-    function transform_(image8, transforms, interpolation, fillMode, fillValue, outputShape) {
+    function transform_(image7, transforms, interpolation, fillMode, fillValue, outputShape) {
       if (interpolation === void 0) {
         interpolation = "nearest";
       }
@@ -33178,7 +33178,7 @@ var require_tf_converter_node = __commonJS({
       if (fillValue === void 0) {
         fillValue = 0;
       }
-      var $image = convertToTensor2(image8, "image", "transform", "float32");
+      var $image = convertToTensor2(image7, "image", "transform", "float32");
       var $transforms = convertToTensor2(transforms, "transforms", "transform", "float32");
       assert3($image.rank === 4, function() {
         return "Error in transform: image must be rank 4," + "but got rank ".concat($image.rank, ".");
@@ -33231,12 +33231,12 @@ var require_tf_converter_node = __commonJS({
         });
         $numUpper = where4(less5(numUpper, 0), N, minimum7(numUpper, N));
       }
-      var i = reshape17(range5(0, M, 1, "int32"), [-1, 1]);
+      var i = reshape16(range5(0, M, 1, "int32"), [-1, 1]);
       var j = range5(0, N, 1, "int32");
-      var ij = sub10(i, j);
+      var ij = sub9(i, j);
       var inBand = logicalAnd6(lessEqual4(ij, $numLower), greaterEqual6(ij, neg6($numUpper)));
       var zero = zeros10([M, N], $a.dtype);
-      return reshape17(stack5(unstack4(reshape17($a, [-1, M, N])).map(function(mat) {
+      return reshape16(stack5(unstack4(reshape16($a, [-1, M, N])).map(function(mat) {
         return where4(inBand, mat, zero);
       })), shape);
     }
@@ -33260,7 +33260,7 @@ var require_tf_converter_node = __commonJS({
       } else {
         inputIsTensor2D = true;
         xs = split$1(xs, xs.shape[0], 0).map(function(x) {
-          return squeeze6(x, [0]);
+          return squeeze5(x, [0]);
         });
       }
       assert3(xs.length <= xs[0].shape[0], function() {
@@ -33273,11 +33273,11 @@ var require_tf_converter_node = __commonJS({
           var x = xs1d[i2];
           if (i2 > 0) {
             for (var j = 0; j < i2; ++j) {
-              var proj = mul24(sum10(mul24(ys[j], x)), ys[j]);
-              x = sub10(x, proj);
+              var proj = mul23(sum10(mul23(ys[j], x)), ys[j]);
+              x = sub9(x, proj);
             }
           }
-          return div12(x, norm2(x, "euclidean"));
+          return div11(x, norm2(x, "euclidean"));
         }));
       };
       for (var i = 0; i < xs.length; ++i) {
@@ -33303,7 +33303,7 @@ var require_tf_converter_node = __commonJS({
         var outerDimsProd = x.shape.slice(0, x.shape.length - 2).reduce(function(value, prev) {
           return value * prev;
         });
-        var x2ds = unstack4(reshape17(x, [
+        var x2ds = unstack4(reshape16(x, [
           outerDimsProd,
           x.shape[x.shape.length - 2],
           x.shape[x.shape.length - 1]
@@ -33315,8 +33315,8 @@ var require_tf_converter_node = __commonJS({
           q2ds_1.push(q2d);
           r2ds_1.push(r2d);
         });
-        var q = reshape17(stack5(q2ds_1, 0), x.shape);
-        var r = reshape17(stack5(r2ds_1, 0), x.shape);
+        var q = reshape16(stack5(q2ds_1, 0), x.shape);
+        var r = reshape16(stack5(r2ds_1, 0), x.shape);
         return [q, r];
       }
     }
@@ -33332,7 +33332,7 @@ var require_tf_converter_node = __commonJS({
         var n = x.shape[1];
         var q = eye3(m);
         var r = clone3(x);
-        var one2D = tensor2d3([[1]], [1, 1]);
+        var one2D = tensor2d2([[1]], [1, 1]);
         var w = clone3(one2D);
         var iters = m >= n ? n : m;
         var _loop_1 = function(j2) {
@@ -33341,37 +33341,37 @@ var require_tf_converter_node = __commonJS({
           var wTemp = w;
           var qTemp = q;
           _a = __read(ENGINE2.tidy(function() {
-            var rjEnd1 = slice6(r, [j2, j2], [m - j2, 1]);
+            var rjEnd1 = slice5(r, [j2, j2], [m - j2, 1]);
             var normX = norm2(rjEnd1);
-            var rjj = slice6(r, [j2, j2], [1, 1]);
-            var s = where4(greater9(rjj, 0), tensor2d3([[-1]]), tensor2d3([[1]]));
-            var u1 = sub10(rjj, mul24(s, normX));
-            var wPre = div12(rjEnd1, u1);
+            var rjj = slice5(r, [j2, j2], [1, 1]);
+            var s = where4(greater9(rjj, 0), tensor2d2([[-1]]), tensor2d2([[1]]));
+            var u1 = sub9(rjj, mul23(s, normX));
+            var wPre = div11(rjEnd1, u1);
             if (wPre.shape[0] === 1) {
               w = clone3(one2D);
             } else {
-              w = concat8([
+              w = concat7([
                 one2D,
-                slice6(wPre, [1, 0], [wPre.shape[0] - 1, wPre.shape[1]])
+                slice5(wPre, [1, 0], [wPre.shape[0] - 1, wPre.shape[1]])
               ], 0);
             }
-            var tau = neg6(div12(matMul$1(s, u1), normX));
-            var rjEndAll = slice6(r, [j2, 0], [m - j2, n]);
-            var tauTimesW = mul24(tau, w);
+            var tau = neg6(div11(matMul$1(s, u1), normX));
+            var rjEndAll = slice5(r, [j2, 0], [m - j2, n]);
+            var tauTimesW = mul23(tau, w);
             var wT = transpose11(w);
             if (j2 === 0) {
-              r = sub10(rjEndAll, matMul$1(tauTimesW, matMul$1(wT, rjEndAll)));
+              r = sub9(rjEndAll, matMul$1(tauTimesW, matMul$1(wT, rjEndAll)));
             } else {
-              var rTimesTau = sub10(rjEndAll, matMul$1(tauTimesW, matMul$1(wT, rjEndAll)));
-              r = concat8([slice6(r, [0, 0], [j2, n]), rTimesTau], 0);
+              var rTimesTau = sub9(rjEndAll, matMul$1(tauTimesW, matMul$1(wT, rjEndAll)));
+              r = concat7([slice5(r, [0, 0], [j2, n]), rTimesTau], 0);
             }
             var tawTimesWT = transpose11(tauTimesW);
-            var qAllJEnd = slice6(q, [0, j2], [m, q.shape[1] - j2]);
+            var qAllJEnd = slice5(q, [0, j2], [m, q.shape[1] - j2]);
             if (j2 === 0) {
-              q = sub10(qAllJEnd, matMul$1(matMul$1(qAllJEnd, w), tawTimesWT));
+              q = sub9(qAllJEnd, matMul$1(matMul$1(qAllJEnd, w), tawTimesWT));
             } else {
-              var qTimesTau = sub10(qAllJEnd, matMul$1(matMul$1(qAllJEnd, w), tawTimesWT));
-              q = concat8([slice6(q, [0, 0], [m, j2]), qTimesTau], 1);
+              var qTimesTau = sub9(qAllJEnd, matMul$1(matMul$1(qAllJEnd, w), tawTimesWT));
+              q = concat7([slice5(q, [0, 0], [m, j2]), qTimesTau], 1);
             }
             return [w, r, q];
           }), 3), w = _a[0], r = _a[1], q = _a[2];
@@ -33381,8 +33381,8 @@ var require_tf_converter_node = __commonJS({
           _loop_1(j);
         }
         if (!fullMatrices && m > n) {
-          q = slice6(q, [0, 0], [m, n]);
-          r = slice6(r, [0, 0], [n, n]);
+          q = slice5(q, [0, 0], [m, n]);
+          r = slice5(r, [0, 0], [n, n]);
         }
         return [q, r];
       });
@@ -33404,7 +33404,7 @@ var require_tf_converter_node = __commonJS({
       if (weights != null) {
         $weights = convertToTensor2(weights, "weights", "computeWeightedLoss");
       }
-      var weightedLoss = $weights == null ? $losses : mul24($losses, $weights);
+      var weightedLoss = $weights == null ? $losses : mul23($losses, $weights);
       if (reduction2 === Reduction.NONE) {
         return weightedLoss;
       }
@@ -33416,17 +33416,17 @@ var require_tf_converter_node = __commonJS({
           return mean7(weightedLoss);
         } else {
           var broadcastFactor = $losses.size / $weights.size;
-          var result = div12(sum10(weightedLoss), sum10($weights));
-          return broadcastFactor > 1 ? div12(result, scalar9(broadcastFactor)) : result;
+          var result = div11(sum10(weightedLoss), sum10($weights));
+          return broadcastFactor > 1 ? div11(result, scalar9(broadcastFactor)) : result;
         }
       }
       if (reduction2 === Reduction.SUM_BY_NONZERO_WEIGHTS) {
         if ($weights == null) {
-          return div12(sum10(weightedLoss), scalar9($losses.size));
+          return div11(sum10(weightedLoss), scalar9($losses.size));
         } else {
-          var broadcastedWeights = mul24($weights, ones8($losses.shape));
-          var numNonZeros = cast16(sum10(notEqual6(broadcastedWeights, scalar9(0))), "float32");
-          return div12(sum10(weightedLoss), numNonZeros);
+          var broadcastedWeights = mul23($weights, ones8($losses.shape));
+          var numNonZeros = cast15(sum10(notEqual6(broadcastedWeights, scalar9(0))), "float32");
+          return div11(sum10(weightedLoss), numNonZeros);
         }
       }
       throw Error("Unknown reduction: ".concat(reduction2));
@@ -33443,7 +33443,7 @@ var require_tf_converter_node = __commonJS({
         $weights = convertToTensor2(weights, "weights", "absoluteDifference");
       }
       assertShapesMatch2($labels.shape, $predictions.shape, "Error in absoluteDifference: ");
-      var losses2 = abs7(sub10($labels, $predictions));
+      var losses2 = abs7(sub9($labels, $predictions));
       return computeWeightedLoss2(losses2, $weights, reduction2);
     }
     var absoluteDifference = /* @__PURE__ */ op2({ absoluteDifference_ });
@@ -33459,7 +33459,7 @@ var require_tf_converter_node = __commonJS({
       }
       assertShapesMatch2($labels.shape, $predictions.shape, "Error in cosineDistance: ");
       var one = scalar9(1);
-      var losses2 = sub10(one, sum10(mul24($labels, $predictions), axis, true));
+      var losses2 = sub9(one, sum10(mul23($labels, $predictions), axis, true));
       return computeWeightedLoss2(losses2, $weights, reduction2);
     }
     var cosineDistance = /* @__PURE__ */ op2({ cosineDistance_ });
@@ -33475,8 +33475,8 @@ var require_tf_converter_node = __commonJS({
       }
       assertShapesMatch2($labels.shape, $predictions.shape, "Error in hingeLoss: ");
       var one = scalar9(1);
-      $labels = sub10(mul24(scalar9(2), $labels), one);
-      var losses2 = relu9(sub10(one, mul24($labels, $predictions)));
+      $labels = sub9(mul23(scalar9(2), $labels), one);
+      var losses2 = relu9(sub9(one, mul23($labels, $predictions)));
       return computeWeightedLoss2(losses2, $weights, reduction2);
     }
     var hingeLoss = /* @__PURE__ */ op2({ hingeLoss_ });
@@ -33495,10 +33495,10 @@ var require_tf_converter_node = __commonJS({
       }
       assertShapesMatch2($labels.shape, $predictions.shape, "Error in huberLoss: ");
       var deltaScalar = scalar9(delta);
-      var error = abs7(sub10($predictions, $labels));
+      var error = abs7(sub9($predictions, $labels));
       var quadratic = minimum7(error, deltaScalar);
-      var linear = sub10(error, quadratic);
-      var losses2 = add23(mul24(scalar9(0.5), square4(quadratic)), mul24(deltaScalar, linear));
+      var linear = sub9(error, quadratic);
+      var losses2 = add22(mul23(scalar9(0.5), square4(quadratic)), mul23(deltaScalar, linear));
       return computeWeightedLoss2(losses2, $weights, reduction2);
     }
     var huberLoss = /* @__PURE__ */ op2({ huberLoss_ });
@@ -33518,9 +33518,9 @@ var require_tf_converter_node = __commonJS({
       assertShapesMatch2($labels.shape, $predictions.shape, "Error in logLoss: ");
       var one = scalar9(1);
       var epsilonScalar = scalar9(epsilon3);
-      var l13 = neg6(mul24($labels, log6(add23($predictions, epsilonScalar))));
-      var l23 = mul24(sub10(one, $labels), log6(add23(sub10(one, $predictions), epsilonScalar)));
-      var losses2 = sub10(l13, l23);
+      var l13 = neg6(mul23($labels, log6(add22($predictions, epsilonScalar))));
+      var l23 = mul23(sub9(one, $labels), log6(add22(sub9(one, $predictions), epsilonScalar)));
+      var losses2 = sub9(l13, l23);
       return computeWeightedLoss2(losses2, $weights, reduction2);
     }
     var logLoss = /* @__PURE__ */ op2({ logLoss_ });
@@ -33544,9 +33544,9 @@ var require_tf_converter_node = __commonJS({
       var $logits = convertToTensor2(logits, "logits", "sigmoidCrossEntropyWithLogits");
       assertShapesMatch2($labels.shape, $logits.shape, "Error in sigmoidCrossEntropyWithLogits: ");
       var maxOutput = relu9($logits);
-      var outputXTarget = mul24($logits, $labels);
+      var outputXTarget = mul23($logits, $labels);
       var sigmoidOutput = log1p5(exp6(neg6(abs7($logits))));
-      return add23(sub10(maxOutput, outputXTarget), sigmoidOutput);
+      return add22(sub9(maxOutput, outputXTarget), sigmoidOutput);
     }
     function sigmoidCrossEntropy_(multiClassLabels, logits, weights, labelSmoothing, reduction2) {
       if (labelSmoothing === void 0) {
@@ -33566,7 +33566,7 @@ var require_tf_converter_node = __commonJS({
         var labelSmoothingScalar = scalar9(labelSmoothing);
         var one = scalar9(1);
         var half = scalar9(0.5);
-        $multiClassLabels = add23(mul24($multiClassLabels, sub10(one, labelSmoothingScalar)), mul24(half, labelSmoothingScalar));
+        $multiClassLabels = add22(mul23($multiClassLabels, sub9(one, labelSmoothingScalar)), mul23(half, labelSmoothingScalar));
       }
       var losses2 = sigmoidCrossEntropyWithLogits_($multiClassLabels, $logits);
       return computeWeightedLoss2(losses2, $weights, reduction2);
@@ -33585,16 +33585,16 @@ var require_tf_converter_node = __commonJS({
       var customOp = customGrad2(function(labels2, logits2, save) {
         var keepDims = true;
         var lse = logSumExp3(logits2, [dim], keepDims);
-        var logResult = sub10(cast16(logits2, "float32"), lse);
+        var logResult = sub9(cast15(logits2, "float32"), lse);
         save([labels2, logResult]);
-        var costVector = neg6(mul24(logResult, labels2));
+        var costVector = neg6(mul23(logResult, labels2));
         var value = sum10(costVector, [dim]);
         var gradFunc = function(dy, saved) {
           var _a = __read(saved, 2), labels3 = _a[0], logResult2 = _a[1];
           var dyShape = expandShapeToKeepDim2(dy.shape, [dim]);
           return [
-            mul24(reshape17(dy, dyShape), sub10(cast16(labels3, "float32"), exp6(logResult2))),
-            mul24(reshape17(dy, dyShape), sub10(exp6(logResult2), cast16(labels3, "float32")))
+            mul23(reshape16(dy, dyShape), sub9(cast15(labels3, "float32"), exp6(logResult2))),
+            mul23(reshape16(dy, dyShape), sub9(exp6(logResult2), cast15(labels3, "float32")))
           ];
         };
         return { value, gradFunc };
@@ -33619,7 +33619,7 @@ var require_tf_converter_node = __commonJS({
         var labelSmoothingScalar = scalar9(labelSmoothing);
         var one = scalar9(1);
         var numClasses = scalar9($onehotLabels.shape[1]);
-        $onehotLabels = add23(mul24($onehotLabels, sub10(one, labelSmoothingScalar)), div12(labelSmoothingScalar, numClasses));
+        $onehotLabels = add22(mul23($onehotLabels, sub9(one, labelSmoothingScalar)), div11(labelSmoothingScalar, numClasses));
       }
       var losses2 = softmaxCrossEntropyWithLogits_($onehotLabels, $logits);
       return computeWeightedLoss2(losses2, $weights, reduction2);
@@ -33795,7 +33795,7 @@ var require_tf_converter_node = __commonJS({
       frame,
       stft
     };
-    var image7 = {
+    var image6 = {
       flipLeftRight,
       grayscaleToRGB,
       resizeNearestNeighbor: resizeNearestNeighbor4,
@@ -33846,7 +33846,7 @@ var require_tf_converter_node = __commonJS({
       abs: abs7,
       acos: acos4,
       acosh: acosh4,
-      add: add23,
+      add: add22,
       addN: addN3,
       all: all5,
       any: any5,
@@ -33871,14 +33871,14 @@ var require_tf_converter_node = __commonJS({
       broadcastArgs: broadcastArgs3,
       broadcastTo: broadcastTo3,
       buffer: buffer22,
-      cast: cast16,
+      cast: cast15,
       ceil: ceil4,
       clipByValue: clipByValue8,
       clone: clone3,
       complex: complex4,
-      concat: concat8,
+      concat: concat7,
       concat1d: concat1d2,
-      concat2d: concat2d3,
+      concat2d: concat2d2,
       concat3d: concat3d2,
       concat4d: concat4d2,
       conv1d: conv1d4,
@@ -33896,7 +33896,7 @@ var require_tf_converter_node = __commonJS({
       depthwiseConv2d: depthwiseConv2d$1,
       diag: diag3,
       dilation2d: dilation2d2,
-      div: div12,
+      div: div11,
       divNoNan: divNoNan2,
       dot: dot4,
       dropout: dropout4,
@@ -33908,7 +33908,7 @@ var require_tf_converter_node = __commonJS({
       erf: erf5,
       euclideanNorm: euclideanNorm2,
       exp: exp6,
-      expandDims: expandDims10,
+      expandDims: expandDims9,
       expm1: expm14,
       eye: eye3,
       fft: fft4,
@@ -33922,7 +33922,7 @@ var require_tf_converter_node = __commonJS({
       greaterEqual: greaterEqual6,
       ifft: ifft4,
       imag: imag4,
-      image: image7,
+      image: image6,
       inTopKAsync,
       irfft: irfft2,
       isFinite: isFinite$1,
@@ -33959,7 +33959,7 @@ var require_tf_converter_node = __commonJS({
       mod: mod4,
       moments: moments3,
       movingAverage,
-      mul: mul24,
+      mul: mul23,
       multiRNNCell,
       multinomial: multinomial3,
       neg: neg6,
@@ -33994,7 +33994,7 @@ var require_tf_converter_node = __commonJS({
       reciprocal: reciprocal4,
       relu: relu9,
       relu6: relu64,
-      reshape: reshape17,
+      reshape: reshape16,
       reverse: reverse6,
       reverse1d,
       reverse2d,
@@ -34009,12 +34009,12 @@ var require_tf_converter_node = __commonJS({
       selu: selu5,
       separableConv2d: separableConv2d4,
       setdiff1dAsync,
-      sigmoid: sigmoid6,
+      sigmoid: sigmoid5,
       sign: sign4,
       signal,
       sin: sin4,
       sinh: sinh4,
-      slice: slice6,
+      slice: slice5,
       slice1d: slice1d2,
       slice2d: slice2d2,
       slice3d: slice3d2,
@@ -34029,18 +34029,18 @@ var require_tf_converter_node = __commonJS({
       sqrt: sqrt7,
       square: square4,
       squaredDifference: squaredDifference4,
-      squeeze: squeeze6,
+      squeeze: squeeze5,
       stack: stack5,
       step: step4,
       stridedSlice: stridedSlice4,
       string,
-      sub: sub10,
+      sub: sub9,
       sum: sum10,
       tan: tan4,
       tanh: tanh5,
       tensor: tensor4,
-      tensor1d: tensor1d6,
-      tensor2d: tensor2d3,
+      tensor1d: tensor1d5,
+      tensor2d: tensor2d2,
       tensor3d,
       tensor4d,
       tensor5d,
@@ -34692,9 +34692,9 @@ var require_tf_converter_node = __commonJS({
       return list;
     }
     var executeOp$i = function(node, tensorMap, context) {
-      return __awaiter2(void 0, void 0, void 0, function() {
+      return __awaiter(void 0, void 0, void 0, function() {
         var _a, thenFunc, elseFunc, cond, args, condValue, bodyFunc, condFunc, args, condResult, argIds_1, condValue, result, _loop_1, pred, pred, data, inputName, data, frameId, data, data, data, size, dtype, elementShape, dynamicSize, clearAfterRead, identicalElementShapes, name, tensorArray, id, index, writeTensor, writeTensorArray, readId, readIndex, readTensorArray, gatherId, gatherIndices, gatherDtype, gatherTensorArray, scatterId, scatterIndices, scatterTensor, scatterTensorArray, concatId, concatTensorArray, concatDtype, splitId, splitTensor, lengths, splitTensorArray, sizeId, sizeTensorArray, closeId, closeTensorArray, idTensor, index, writeTensor, tensorList, idTensor, readIndex, elementShape, elementDType, tensorList, scatterIndices, scatterTensor, elementShape, numElements, tensorList, elementShape, elementDtype, numElementsParam, numElements, maxNumElements, tensorList, gatherId, gatherIndices, elementShape, elementDtype, tensorList, idTensor, elementShape, elementDtype, numElements, tensorList, tensor5, elementShape, elementDtype, tensorList, concatId, tensorList, concatDtype, elementShape, idTensor, writeTensor, tensorList, idTensor, elementShape, elementDType, tensorList, splitTensor, elementShape, lengths, tensorList, idTensor, tensorList, idTensor, size, srcTensorList, destTensorList;
-        return __generator2(this, function(_b) {
+        return __generator(this, function(_b) {
           switch (_b.label) {
             case 0:
               _a = node.op;
@@ -34805,7 +34805,7 @@ var require_tf_converter_node = __commonJS({
               result = args;
               _loop_1 = function() {
                 var origResult, resultIds, condResult_1;
-                return __generator2(this, function(_c) {
+                return __generator(this, function(_c) {
                   switch (_c.label) {
                     case 0:
                       origResult = result;
@@ -35323,9 +35323,9 @@ var require_tf_converter_node = __commonJS({
       if (ops === void 0) {
         ops = tfOps;
       }
-      return __awaiter2(void 0, void 0, void 0, function() {
+      return __awaiter(void 0, void 0, void 0, function() {
         var _a, _b, boxes, scores, maxOutputSize, iouThreshold, scoreThreshold, softNmsSigma, result, _c, boxes, scores, maxOutputSize, iouThreshold, scoreThreshold, padToMaxOutputSize, result, _d, boxes, scores, maxOutputSize, iouThreshold, scoreThreshold, condition, result;
-        return __generator2(this, function(_e) {
+        return __generator(this, function(_e) {
           switch (_e.label) {
             case 0:
               _a = node.op;
@@ -35499,10 +35499,10 @@ var require_tf_converter_node = __commonJS({
           return scalar9(this.size(), "int32");
         };
         HashTable2.prototype.import = function(keys, values) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var $keys;
             var _this = this;
-            return __generator2(this, function(_a) {
+            return __generator(this, function(_a) {
               switch (_a.label) {
                 case 0:
                   this.checkKeyAndValueTensor(keys, values);
@@ -35533,10 +35533,10 @@ var require_tf_converter_node = __commonJS({
           });
         };
         HashTable2.prototype.find = function(keys, defaultValue) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var $keys;
             var _this = this;
-            return __generator2(this, function(_a) {
+            return __generator(this, function(_a) {
               switch (_a.label) {
                 case 0:
                   this.checkKeyAndValueTensor(keys, defaultValue);
@@ -35572,9 +35572,9 @@ var require_tf_converter_node = __commonJS({
       }()
     );
     var executeOp$c = function(node, tensorMap, context, resourceManager) {
-      return __awaiter2(void 0, void 0, void 0, function() {
+      return __awaiter(void 0, void 0, void 0, function() {
         var _a, existingTableHandle, keyDType, valueDType, hashTable2, handle, keys, values, hashTable2, handle, keys, defaultValue, hashTable2, handle, hashTable2;
-        return __generator2(this, function(_b) {
+        return __generator(this, function(_b) {
           switch (_b.label) {
             case 0:
               _a = node.op;
@@ -35660,13 +35660,13 @@ var require_tf_converter_node = __commonJS({
           return [ops.image.resizeNearestNeighbor(images, [size[0], size[1]], alignCorners, halfPixelCenters)];
         }
         case "CropAndResize": {
-          var image8 = getParamValue("image", node, tensorMap, context);
+          var image7 = getParamValue("image", node, tensorMap, context);
           var boxes = getParamValue("boxes", node, tensorMap, context);
           var boxInd = getParamValue("boxInd", node, tensorMap, context);
           var cropSize = getParamValue("cropSize", node, tensorMap, context);
           var method = getParamValue("method", node, tensorMap, context);
           var extrapolationValue = getParamValue("extrapolationValue", node, tensorMap, context);
-          return [ops.image.cropAndResize(image8, boxes, boxInd, cropSize, method, extrapolationValue)];
+          return [ops.image.cropAndResize(image7, boxes, boxInd, cropSize, method, extrapolationValue)];
         }
         case "ImageProjectiveTransformV3": {
           var images = getParamValue("images", node, tensorMap, context);
@@ -36138,82 +36138,82 @@ var require_tf_converter_node = __commonJS({
           throw TypeError("Node type ".concat(node.op, " is not implemented"));
       }
     };
-    function executeOp(node, tensorMap, context, resourceManager, tidy45) {
-      if (tidy45 === void 0) {
-        tidy45 = tfc__namespace.tidy;
+    function executeOp(node, tensorMap, context, resourceManager, tidy44) {
+      if (tidy44 === void 0) {
+        tidy44 = tfc__namespace.tidy;
       }
       var value = function(node2, tensorMap2, context2) {
         switch (node2.category) {
           case "arithmetic":
-            return tidy45(function() {
+            return tidy44(function() {
               return executeOp$k(node2, tensorMap2, context2);
             });
           case "basic_math":
-            return tidy45(function() {
+            return tidy44(function() {
               return executeOp$j(node2, tensorMap2, context2);
             });
           case "control":
             return executeOp$i(node2, tensorMap2, context2);
           case "convolution":
-            return tidy45(function() {
+            return tidy44(function() {
               return executeOp$h(node2, tensorMap2, context2);
             });
           case "creation":
-            return tidy45(function() {
+            return tidy44(function() {
               return executeOp$g(node2, tensorMap2, context2);
             });
           case "dynamic":
             return executeOp$f(node2, tensorMap2, context2);
           case "evaluation":
-            return tidy45(function() {
+            return tidy44(function() {
               return executeOp$e(node2, tensorMap2, context2);
             });
           case "image":
-            return tidy45(function() {
+            return tidy44(function() {
               return executeOp$b(node2, tensorMap2, context2);
             });
           case "graph":
-            return tidy45(function() {
+            return tidy44(function() {
               return executeOp$d(node2, tensorMap2, context2);
             });
           case "logical":
-            return tidy45(function() {
+            return tidy44(function() {
               return executeOp$a(node2, tensorMap2, context2);
             });
           case "matrices":
-            return tidy45(function() {
+            return tidy44(function() {
               return executeOp$9(node2, tensorMap2, context2);
             });
           case "normalization":
-            return tidy45(function() {
+            return tidy44(function() {
               return executeOp$8(node2, tensorMap2, context2);
             });
           case "ragged":
-            return tidy45(function() {
+            return tidy44(function() {
               return executeOp$7(node2, tensorMap2, context2);
             });
           case "reduction":
-            return tidy45(function() {
+            return tidy44(function() {
               return executeOp$6(node2, tensorMap2, context2);
             });
           case "slice_join":
-            return tidy45(function() {
+            return tidy44(function() {
               return executeOp$5(node2, tensorMap2, context2);
             });
           case "sparse":
-            return tidy45(function() {
+            return tidy44(function() {
               return executeOp$4(node2, tensorMap2, context2);
             });
           case "spectral":
-            return tidy45(function() {
+            return tidy44(function() {
               return executeOp$3(node2, tensorMap2, context2);
             });
           case "string":
-            return tidy45(function() {
+            return tidy44(function() {
               return executeOp$2(node2, tensorMap2, context2);
             });
           case "transformation":
-            return tidy45(function() {
+            return tidy44(function() {
               return executeOp$1(node2, tensorMap2, context2);
             });
           case "hash_table":
@@ -37082,8 +37082,8 @@ var require_tf_converter_node = __commonJS({
           }
         };
         GraphExecutor2.prototype.executeAsync = function(inputs, outputs) {
-          return __awaiter2(this, void 0, void 0, function() {
-            return __generator2(this, function(_c) {
+          return __awaiter(this, void 0, void 0, function() {
+            return __generator(this, function(_c) {
               return [2, this._executeAsync(inputs, outputs)];
             });
           });
@@ -37126,9 +37126,9 @@ var require_tf_converter_node = __commonJS({
           if (tensorListMap === void 0) {
             tensorListMap = {};
           }
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var context, tensorsMap, results, outputIds, inputIds, keepIds;
-            return __generator2(this, function(_c) {
+            return __generator(this, function(_c) {
               switch (_c.label) {
                 case 0:
                   this.disposeIntermediateTensors();
@@ -37178,10 +37178,10 @@ var require_tf_converter_node = __commonJS({
           });
         };
         GraphExecutor2.prototype.executeFunctionAsync = function(inputs, tensorArrayMap, tensorListMap) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var mappedInputs;
             var _this = this;
-            return __generator2(this, function(_c) {
+            return __generator(this, function(_c) {
               mappedInputs = inputs.reduce(function(map, tensor5, index) {
                 map[_this.inputs[index].name] = tensor5;
                 return map;
@@ -37191,10 +37191,10 @@ var require_tf_converter_node = __commonJS({
           });
         };
         GraphExecutor2.prototype.executeWithControlFlow = function(inputs, context, outputNames, isFunctionExecution) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var names, inputNodes, outputNodeNames, outputNodeNameSet, outputNodes, _c, usedNodes, missingInputs, dynamicNode, syncInputs, stack6, tensorsMap, intermediateTensorConsumerCount, tensorsToKeep, added, promises, missingOutputs, alternativeMsg;
             var _this = this;
-            return __generator2(this, function(_d) {
+            return __generator(this, function(_d) {
               switch (_d.label) {
                 case 0:
                   names = Object.keys(inputs);
@@ -37443,10 +37443,10 @@ var require_tf_converter_node = __commonJS({
       "complex64": 8
     };
     var NUM_BYTES_STRING_LENGTH = 4;
-    function getWeightBytelengthAsync(spec, slice7) {
-      return __awaiter2(this, void 0, void 0, function() {
+    function getWeightBytelengthAsync(spec, slice6) {
+      return __awaiter(this, void 0, void 0, function() {
         var size, bytesPerValue, quantization, byteLength, i, _a, _b, _c;
-        return __generator2(this, function(_d) {
+        return __generator(this, function(_d) {
           switch (_d.label) {
             case 0:
               size = sizeFromShape2(spec.shape);
@@ -37464,7 +37464,7 @@ var require_tf_converter_node = __commonJS({
               _a = byteLength;
               _b = NUM_BYTES_STRING_LENGTH;
               _c = Uint32Array.bind;
-              return [4, slice7(byteLength, byteLength + NUM_BYTES_STRING_LENGTH)];
+              return [4, slice6(byteLength, byteLength + NUM_BYTES_STRING_LENGTH)];
             case 3:
               byteLength = _a + (_b + new (_c.apply(Uint32Array, [void 0, _d.sent()]))()[0]);
               _d.label = 4;
@@ -37551,13 +37551,13 @@ var require_tf_converter_node = __commonJS({
         } else if (dtype === "complex64") {
           values = new Float32Array(byteBuffer);
           var real5 = new Float32Array(values.length / 2);
-          var image8 = new Float32Array(values.length / 2);
+          var image7 = new Float32Array(values.length / 2);
           for (var i = 0; i < real5.length; i++) {
             real5[i] = values[i * 2];
-            image8[i] = values[i * 2 + 1];
+            image7[i] = values[i * 2 + 1];
           }
           var realTensor = tensor4(real5, shape, "float32");
-          var imageTensor = tensor4(image8, shape, "float32");
+          var imageTensor = tensor4(image7, shape, "float32");
           var complexTensor = complex4(realTensor, imageTensor);
           realTensor.dispose();
           imageTensor.dispose();
@@ -37570,9 +37570,9 @@ var require_tf_converter_node = __commonJS({
       return tensor4(values, shape, dtype);
     }
     function readToLength(reader, initialData, length) {
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var data, _a, done, value, missing, newData;
-        return __generator2(this, function(_b) {
+        return __generator(this, function(_b) {
           switch (_b.label) {
             case 0:
               data = new Uint8Array(initialData);
@@ -37598,11 +37598,11 @@ var require_tf_converter_node = __commonJS({
       });
     }
     function decodeWeightsStream2(weightStream, specs) {
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var tensors, reader, data, specs_2, specs_2_1, spec, byteLength, tensorData, weightTensor, b, e_2_1;
         var e_2, _a;
         var _this = this;
-        return __generator2(this, function(_b) {
+        return __generator(this, function(_b) {
           switch (_b.label) {
             case 0:
               tensors = {};
@@ -37617,8 +37617,8 @@ var require_tf_converter_node = __commonJS({
               if (!!specs_2_1.done) return [3, 6];
               spec = specs_2_1.value;
               return [4, getWeightBytelengthAsync(spec, function(start, end) {
-                return __awaiter2(_this, void 0, void 0, function() {
-                  return __generator2(this, function(_a2) {
+                return __awaiter(_this, void 0, void 0, function() {
+                  return __generator(this, function(_a2) {
                     switch (_a2.label) {
                       case 0:
                         return [4, readToLength(reader, data, end)];
@@ -37852,9 +37852,9 @@ var require_tf_converter_node = __commonJS({
           return this.loadWithWeightMap(artifacts, weightMap);
         };
         GraphModel2.prototype.loadStreaming = function(artifacts) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var weightMap;
-            return __generator2(this, function(_d) {
+            return __generator(this, function(_d) {
               switch (_d.label) {
                 case 0:
                   if (artifacts.getWeightStream == null) {
@@ -37896,9 +37896,9 @@ var require_tf_converter_node = __commonJS({
           return true;
         };
         GraphModel2.prototype.save = function(handlerOrURL, config) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var handlers;
-            return __generator2(this, function(_d) {
+            return __generator(this, function(_d) {
               if (typeof handlerOrURL === "string") {
                 handlers = this.io.getSaveHandlers(handlerOrURL);
                 if (handlers.length === 0) {
@@ -37932,9 +37932,9 @@ var require_tf_converter_node = __commonJS({
           return this.addStructuredOutputNames(outputTensors);
         };
         GraphModel2.prototype.predictAsync = function(inputs, config) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var outputTensors;
-            return __generator2(this, function(_d) {
+            return __generator(this, function(_d) {
               switch (_d.label) {
                 case 0:
                   return [4, this.executeAsync(inputs, this.outputNodes)];
@@ -37992,8 +37992,8 @@ var require_tf_converter_node = __commonJS({
           }
         };
         GraphModel2.prototype.executeInitializerGraphAsync = function() {
-          return __awaiter2(this, void 0, void 0, function() {
-            return __generator2(this, function(_d) {
+          return __awaiter(this, void 0, void 0, function() {
+            return __generator(this, function(_d) {
               if (this.initializer == null) {
                 return [2, []];
               }
@@ -38027,9 +38027,9 @@ var require_tf_converter_node = __commonJS({
           return result.length > 1 ? result : result[0];
         };
         GraphModel2.prototype.executeAsync = function(inputs, outputs) {
-          return __awaiter2(this, void 0, void 0, function() {
+          return __awaiter(this, void 0, void 0, function() {
             var _d, result;
-            return __generator2(this, function(_e) {
+            return __generator(this, function(_e) {
               switch (_e.label) {
                 case 0:
                   if (!(this.resourceIdToCapturedInput == null)) return [3, 2];
@@ -38074,16 +38074,16 @@ var require_tf_converter_node = __commonJS({
         return GraphModel2;
       }()
     );
-    function loadGraphModel2(modelUrl, options, tfio) {
+    function loadGraphModel(modelUrl, options, tfio) {
       if (options === void 0) {
         options = {};
       }
       if (tfio === void 0) {
         tfio = tfc20.io;
       }
-      return __awaiter2(this, void 0, void 0, function() {
+      return __awaiter(this, void 0, void 0, function() {
         var model2;
-        return __generator2(this, function(_d) {
+        return __generator(this, function(_d) {
           switch (_d.label) {
             case 0:
               if (modelUrl == null) {
@@ -38146,7 +38146,7 @@ var require_tf_converter_node = __commonJS({
     var version7 = "4.22.0";
     exports.GraphModel = GraphModel;
     exports.deregisterOp = deregisterOp;
-    exports.loadGraphModel = loadGraphModel2;
+    exports.loadGraphModel = loadGraphModel;
     exports.loadGraphModelSync = loadGraphModelSync;
     exports.registerOp = registerOp;
     exports.version_converter = version7;
@@ -38859,7 +38859,7 @@ var require_seedrandom = __commonJS({
           }
           return tostring(out);
         } catch (e) {
-          var browser3 = global2.navigator, plugins = browser3 && browser3.plugins;
+          var browser2 = global2.navigator, plugins = browser2 && browser2.plugins;
           return [+/* @__PURE__ */ new Date(), global2, plugins, global2.screen, tostring(pool3)];
         }
       }
@@ -38928,479 +38928,6 @@ var require_fs = __commonJS({
 var ASSESSMENT_API = "https://azania-paragon.vercel.app/api/admissions/assessment-sessions";
 var PRIVACY_NOTICE = "Before the assessment starts, you must grant camera, microphone, and screen-sharing access. Camera and screen video are processed locally by on-device AI; no screenshots or continuous audio/video are recorded or uploaded. Detector alert types and timestamps are sent to admissions for human review, and the report's AI-generated summary uses those event descriptions only. Three qualifying alerts end the attempt and require human review; this is not an automatic fail. De-identified written answers may separately be sent to Gemini for advisory scoring, which staff must review.";
 var PRIVACY_CONSENT = "I understand that camera, microphone, and screen-sharing access are required; video is analyzed on this device and no screenshots or continuous audio/video are recorded or uploaded. Detector alert types and timestamps are sent to admissions for human review, not proof of misconduct. Three qualifying alerts end the attempt for human review, not automatic failure. I also consent to de-identified written responses being processed by Gemini for suggested scores that staff must review.";
-
-// node_modules/@tensorflow-models/blazeface/dist/blazeface.esm.js
-var tfconv = __toESM(require_tf_converter_node());
-var tf = __toESM(require_tf_core_node());
-function __awaiter(thisArg, _arguments, P, generator2) {
-  function adopt(value) {
-    return value instanceof P ? value : new P(function(resolve) {
-      resolve(value);
-    });
-  }
-  return new (P || (P = Promise))(function(resolve, reject) {
-    function fulfilled(value) {
-      try {
-        step4(generator2.next(value));
-      } catch (e) {
-        reject(e);
-      }
-    }
-    function rejected(value) {
-      try {
-        step4(generator2["throw"](value));
-      } catch (e) {
-        reject(e);
-      }
-    }
-    function step4(result) {
-      result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected);
-    }
-    step4((generator2 = generator2.apply(thisArg, _arguments || [])).next());
-  });
-}
-function __generator(thisArg, body) {
-  var _ = { label: 0, sent: function() {
-    if (t[0] & 1) throw t[1];
-    return t[1];
-  }, trys: [], ops: [] }, f, y, t, g;
-  return g = { next: verb(0), "throw": verb(1), "return": verb(2) }, typeof Symbol === "function" && (g[Symbol.iterator] = function() {
-    return this;
-  }), g;
-  function verb(n) {
-    return function(v) {
-      return step4([n, v]);
-    };
-  }
-  function step4(op2) {
-    if (f) throw new TypeError("Generator is already executing.");
-    while (_) try {
-      if (f = 1, y && (t = op2[0] & 2 ? y["return"] : op2[0] ? y["throw"] || ((t = y["return"]) && t.call(y), 0) : y.next) && !(t = t.call(y, op2[1])).done) return t;
-      if (y = 0, t) op2 = [op2[0] & 2, t.value];
-      switch (op2[0]) {
-        case 0:
-        case 1:
-          t = op2;
-          break;
-        case 4:
-          _.label++;
-          return { value: op2[1], done: false };
-        case 5:
-          _.label++;
-          y = op2[1];
-          op2 = [0];
-          continue;
-        case 7:
-          op2 = _.ops.pop();
-          _.trys.pop();
-          continue;
-        default:
-          if (!(t = _.trys, t = t.length > 0 && t[t.length - 1]) && (op2[0] === 6 || op2[0] === 2)) {
-            _ = 0;
-            continue;
-          }
-          if (op2[0] === 3 && (!t || op2[1] > t[0] && op2[1] < t[3])) {
-            _.label = op2[1];
-            break;
-          }
-          if (op2[0] === 6 && _.label < t[1]) {
-            _.label = t[1];
-            t = op2;
-            break;
-          }
-          if (t && _.label < t[2]) {
-            _.label = t[2];
-            _.ops.push(op2);
-            break;
-          }
-          if (t[2]) _.ops.pop();
-          _.trys.pop();
-          continue;
-      }
-      op2 = body.call(thisArg, _);
-    } catch (e) {
-      op2 = [6, e];
-      y = 0;
-    } finally {
-      f = t = 0;
-    }
-    if (op2[0] & 5) throw op2[1];
-    return { value: op2[0] ? op2[1] : void 0, done: true };
-  }
-}
-var disposeBox = function(box) {
-  box.startEndTensor.dispose();
-  box.startPoint.dispose();
-  box.endPoint.dispose();
-};
-var createBox = function(startEndTensor) {
-  return {
-    startEndTensor,
-    startPoint: tf.slice(startEndTensor, [0, 0], [-1, 2]),
-    endPoint: tf.slice(startEndTensor, [0, 2], [-1, 2])
-  };
-};
-var scaleBox = function(box, factors) {
-  var starts = tf.mul(box.startPoint, factors);
-  var ends = tf.mul(box.endPoint, factors);
-  var newCoordinates = tf.concat2d([starts, ends], 1);
-  return createBox(newCoordinates);
-};
-var ANCHORS_CONFIG = {
-  "strides": [8, 16],
-  "anchors": [2, 6]
-};
-var NUM_LANDMARKS = 6;
-function generateAnchors(width, height, outputSpec) {
-  var anchors = [];
-  for (var i = 0; i < outputSpec.strides.length; i++) {
-    var stride = outputSpec.strides[i];
-    var gridRows = Math.floor((height + stride - 1) / stride);
-    var gridCols = Math.floor((width + stride - 1) / stride);
-    var anchorsNum = outputSpec.anchors[i];
-    for (var gridY = 0; gridY < gridRows; gridY++) {
-      var anchorY = stride * (gridY + 0.5);
-      for (var gridX = 0; gridX < gridCols; gridX++) {
-        var anchorX = stride * (gridX + 0.5);
-        for (var n = 0; n < anchorsNum; n++) {
-          anchors.push([anchorX, anchorY]);
-        }
-      }
-    }
-  }
-  return anchors;
-}
-function decodeBounds(boxOutputs, anchors, inputSize) {
-  var boxStarts = tf.slice(boxOutputs, [0, 1], [-1, 2]);
-  var centers = tf.add(boxStarts, anchors);
-  var boxSizes = tf.slice(boxOutputs, [0, 3], [-1, 2]);
-  var boxSizesNormalized = tf.div(boxSizes, inputSize);
-  var centersNormalized = tf.div(centers, inputSize);
-  var halfBoxSize = tf.div(boxSizesNormalized, 2);
-  var starts = tf.sub(centersNormalized, halfBoxSize);
-  var ends = tf.add(centersNormalized, halfBoxSize);
-  var startNormalized = tf.mul(starts, inputSize);
-  var endNormalized = tf.mul(ends, inputSize);
-  var concatAxis = 1;
-  return tf.concat2d([startNormalized, endNormalized], concatAxis);
-}
-function getInputTensorDimensions(input2) {
-  return input2 instanceof tf.Tensor ? [input2.shape[0], input2.shape[1]] : [input2.height, input2.width];
-}
-function flipFaceHorizontal(face, imageWidth) {
-  var flippedTopLeft, flippedBottomRight, flippedLandmarks;
-  if (face.topLeft instanceof tf.Tensor && face.bottomRight instanceof tf.Tensor) {
-    var _a = tf.tidy(function() {
-      return [
-        tf.concat([
-          tf.slice(tf.sub(imageWidth - 1, face.topLeft), 0, 1),
-          tf.slice(face.topLeft, 1, 1)
-        ]),
-        tf.concat([
-          tf.sub(imageWidth - 1, tf.slice(face.bottomRight, 0, 1)),
-          tf.slice(face.bottomRight, 1, 1)
-        ])
-      ];
-    }), topLeft = _a[0], bottomRight = _a[1];
-    flippedTopLeft = topLeft;
-    flippedBottomRight = bottomRight;
-    if (face.landmarks != null) {
-      flippedLandmarks = tf.tidy(function() {
-        var a = tf.sub(tf.tensor1d([imageWidth - 1, 0]), face.landmarks);
-        var b = tf.tensor1d([1, -1]);
-        var product = tf.mul(a, b);
-        return product;
-      });
-    }
-  } else {
-    var _b = face.topLeft, topLeftX = _b[0], topLeftY = _b[1];
-    var _c = face.bottomRight, bottomRightX = _c[0], bottomRightY = _c[1];
-    flippedTopLeft = [imageWidth - 1 - topLeftX, topLeftY];
-    flippedBottomRight = [imageWidth - 1 - bottomRightX, bottomRightY];
-    if (face.landmarks != null) {
-      flippedLandmarks = face.landmarks.map(function(coord) {
-        return [
-          imageWidth - 1 - coord[0],
-          coord[1]
-        ];
-      });
-    }
-  }
-  var flippedFace = {
-    topLeft: flippedTopLeft,
-    bottomRight: flippedBottomRight
-  };
-  if (flippedLandmarks != null) {
-    flippedFace.landmarks = flippedLandmarks;
-  }
-  if (face.probability != null) {
-    flippedFace.probability = face.probability instanceof tf.Tensor ? face.probability.clone() : face.probability;
-  }
-  return flippedFace;
-}
-function scaleBoxFromPrediction(face, scaleFactor) {
-  return tf.tidy(function() {
-    var box;
-    if (face.hasOwnProperty("box")) {
-      box = face.box;
-    } else {
-      box = face;
-    }
-    return tf.squeeze(scaleBox(box, scaleFactor).startEndTensor);
-  });
-}
-var BlazeFaceModel = (
-  /** @class */
-  function() {
-    function BlazeFaceModel2(model2, width, height, maxFaces, iouThreshold, scoreThreshold) {
-      this.blazeFaceModel = model2;
-      this.width = width;
-      this.height = height;
-      this.maxFaces = maxFaces;
-      this.anchorsData = generateAnchors(width, height, ANCHORS_CONFIG);
-      this.anchors = tf.tensor2d(this.anchorsData);
-      this.inputSizeData = [width, height];
-      this.inputSize = tf.tensor1d([width, height]);
-      this.iouThreshold = iouThreshold;
-      this.scoreThreshold = scoreThreshold;
-    }
-    BlazeFaceModel2.prototype.getBoundingBoxes = function(inputImage, returnTensors, annotateBoxes) {
-      if (annotateBoxes === void 0) {
-        annotateBoxes = true;
-      }
-      return __awaiter(this, void 0, void 0, function() {
-        var _a, detectedOutputs, boxes, scores, savedConsoleWarnFn, boxIndicesTensor, boxIndices, boundingBoxes, originalHeight, originalWidth, scaleFactor, annotatedBoxes, _loop_1, i;
-        var _this = this;
-        return __generator(this, function(_b) {
-          switch (_b.label) {
-            case 0:
-              _a = tf.tidy(function() {
-                var resizedImage = tf.image.resizeBilinear(inputImage, [_this.width, _this.height]);
-                var normalizedImage = tf.mul(tf.sub(tf.div(resizedImage, 255), 0.5), 2);
-                var batchedPrediction = _this.blazeFaceModel.predict(normalizedImage);
-                var prediction = tf.squeeze(batchedPrediction);
-                var decodedBounds = decodeBounds(prediction, _this.anchors, _this.inputSize);
-                var logits = tf.slice(prediction, [0, 0], [-1, 1]);
-                var scores2 = tf.squeeze(tf.sigmoid(logits));
-                return [prediction, decodedBounds, scores2];
-              }), detectedOutputs = _a[0], boxes = _a[1], scores = _a[2];
-              savedConsoleWarnFn = console.warn;
-              console.warn = function() {
-              };
-              boxIndicesTensor = tf.image.nonMaxSuppression(boxes, scores, this.maxFaces, this.iouThreshold, this.scoreThreshold);
-              console.warn = savedConsoleWarnFn;
-              return [4, boxIndicesTensor.array()];
-            case 1:
-              boxIndices = _b.sent();
-              boxIndicesTensor.dispose();
-              boundingBoxes = boxIndices.map(function(boxIndex) {
-                return tf.slice(boxes, [boxIndex, 0], [1, -1]);
-              });
-              if (!!returnTensors) return [3, 3];
-              return [4, Promise.all(boundingBoxes.map(function(boundingBox) {
-                return __awaiter(_this, void 0, void 0, function() {
-                  var vals;
-                  return __generator(this, function(_a2) {
-                    switch (_a2.label) {
-                      case 0:
-                        return [4, boundingBox.array()];
-                      case 1:
-                        vals = _a2.sent();
-                        boundingBox.dispose();
-                        return [2, vals];
-                    }
-                  });
-                });
-              }))];
-            case 2:
-              boundingBoxes = _b.sent();
-              _b.label = 3;
-            case 3:
-              originalHeight = inputImage.shape[1];
-              originalWidth = inputImage.shape[2];
-              if (returnTensors) {
-                scaleFactor = tf.div([originalWidth, originalHeight], this.inputSize);
-              } else {
-                scaleFactor = [
-                  originalWidth / this.inputSizeData[0],
-                  originalHeight / this.inputSizeData[1]
-                ];
-              }
-              annotatedBoxes = [];
-              _loop_1 = function(i2) {
-                var boundingBox = boundingBoxes[i2];
-                var annotatedBox = tf.tidy(function() {
-                  var box = boundingBox instanceof tf.Tensor ? createBox(boundingBox) : createBox(tf.tensor2d(boundingBox));
-                  if (!annotateBoxes) {
-                    return box;
-                  }
-                  var boxIndex = boxIndices[i2];
-                  var anchor;
-                  if (returnTensors) {
-                    anchor = tf.slice(_this.anchors, [boxIndex, 0], [1, 2]);
-                  } else {
-                    anchor = _this.anchorsData[boxIndex];
-                  }
-                  var landmarks = tf.reshape(tf.squeeze(tf.slice(detectedOutputs, [boxIndex, NUM_LANDMARKS - 1], [1, -1])), [NUM_LANDMARKS, -1]);
-                  var probability = tf.slice(scores, [boxIndex], [1]);
-                  return { box, landmarks, probability, anchor };
-                });
-                annotatedBoxes.push(annotatedBox);
-              };
-              for (i = 0; i < boundingBoxes.length; i++) {
-                _loop_1(i);
-              }
-              boxes.dispose();
-              scores.dispose();
-              detectedOutputs.dispose();
-              return [2, {
-                boxes: annotatedBoxes,
-                scaleFactor
-              }];
-          }
-        });
-      });
-    };
-    BlazeFaceModel2.prototype.estimateFaces = function(input2, returnTensors, flipHorizontal, annotateBoxes) {
-      if (returnTensors === void 0) {
-        returnTensors = false;
-      }
-      if (flipHorizontal === void 0) {
-        flipHorizontal = false;
-      }
-      if (annotateBoxes === void 0) {
-        annotateBoxes = true;
-      }
-      return __awaiter(this, void 0, void 0, function() {
-        var _a, width, image7, _b, boxes, scaleFactor;
-        var _this = this;
-        return __generator(this, function(_c) {
-          switch (_c.label) {
-            case 0:
-              _a = getInputTensorDimensions(input2), width = _a[1];
-              image7 = tf.tidy(function() {
-                if (!(input2 instanceof tf.Tensor)) {
-                  input2 = tf.browser.fromPixels(input2);
-                }
-                return tf.expandDims(tf.cast(input2, "float32"), 0);
-              });
-              return [4, this.getBoundingBoxes(image7, returnTensors, annotateBoxes)];
-            case 1:
-              _b = _c.sent(), boxes = _b.boxes, scaleFactor = _b.scaleFactor;
-              image7.dispose();
-              if (returnTensors) {
-                return [2, boxes.map(function(face) {
-                  var scaledBox = scaleBoxFromPrediction(face, scaleFactor);
-                  var normalizedFace = {
-                    topLeft: tf.slice(scaledBox, [0], [2]),
-                    bottomRight: tf.slice(scaledBox, [2], [2])
-                  };
-                  if (annotateBoxes) {
-                    var _a2 = face, landmarks = _a2.landmarks, probability = _a2.probability, anchor = _a2.anchor;
-                    var normalizedLandmarks = tf.mul(tf.add(landmarks, anchor), scaleFactor);
-                    normalizedFace.landmarks = normalizedLandmarks;
-                    normalizedFace.probability = probability;
-                  }
-                  if (flipHorizontal) {
-                    normalizedFace = flipFaceHorizontal(normalizedFace, width);
-                  }
-                  return normalizedFace;
-                })];
-              }
-              return [2, Promise.all(boxes.map(function(face) {
-                return __awaiter(_this, void 0, void 0, function() {
-                  var scaledBox, normalizedFace, boxData, _a2, landmarkData, boxData, probabilityData, anchor_1, _b2, scaleFactorX_1, scaleFactorY_1, scaledLandmarks;
-                  var _this2 = this;
-                  return __generator(this, function(_c2) {
-                    switch (_c2.label) {
-                      case 0:
-                        scaledBox = scaleBoxFromPrediction(face, scaleFactor);
-                        if (!!annotateBoxes) return [3, 2];
-                        return [4, scaledBox.array()];
-                      case 1:
-                        boxData = _c2.sent();
-                        normalizedFace = {
-                          topLeft: boxData.slice(0, 2),
-                          bottomRight: boxData.slice(2)
-                        };
-                        return [3, 4];
-                      case 2:
-                        return [4, Promise.all([face.landmarks, scaledBox, face.probability].map(function(d) {
-                          return __awaiter(_this2, void 0, void 0, function() {
-                            return __generator(this, function(_a3) {
-                              return [2, d.array()];
-                            });
-                          });
-                        }))];
-                      case 3:
-                        _a2 = _c2.sent(), landmarkData = _a2[0], boxData = _a2[1], probabilityData = _a2[2];
-                        anchor_1 = face.anchor;
-                        _b2 = scaleFactor, scaleFactorX_1 = _b2[0], scaleFactorY_1 = _b2[1];
-                        scaledLandmarks = landmarkData.map(function(landmark) {
-                          return [
-                            (landmark[0] + anchor_1[0]) * scaleFactorX_1,
-                            (landmark[1] + anchor_1[1]) * scaleFactorY_1
-                          ];
-                        });
-                        normalizedFace = {
-                          topLeft: boxData.slice(0, 2),
-                          bottomRight: boxData.slice(2),
-                          landmarks: scaledLandmarks,
-                          probability: probabilityData
-                        };
-                        disposeBox(face.box);
-                        face.landmarks.dispose();
-                        face.probability.dispose();
-                        _c2.label = 4;
-                      case 4:
-                        scaledBox.dispose();
-                        if (flipHorizontal) {
-                          normalizedFace = flipFaceHorizontal(normalizedFace, width);
-                        }
-                        return [2, normalizedFace];
-                    }
-                  });
-                });
-              }))];
-          }
-        });
-      });
-    };
-    BlazeFaceModel2.prototype.dispose = function() {
-      this.blazeFaceModel.dispose();
-      this.anchors.dispose();
-      this.inputSize.dispose();
-    };
-    return BlazeFaceModel2;
-  }()
-);
-var BLAZEFACE_MODEL_URL = "https://tfhub.dev/tensorflow/tfjs-model/blazeface/1/default/1";
-function load(_a) {
-  var _b = _a === void 0 ? {} : _a, _c = _b.maxFaces, maxFaces = _c === void 0 ? 10 : _c, _d = _b.inputWidth, inputWidth = _d === void 0 ? 128 : _d, _e = _b.inputHeight, inputHeight = _e === void 0 ? 128 : _e, _f = _b.iouThreshold, iouThreshold = _f === void 0 ? 0.3 : _f, _g = _b.scoreThreshold, scoreThreshold = _g === void 0 ? 0.75 : _g, modelUrl = _b.modelUrl;
-  return __awaiter(this, void 0, void 0, function() {
-    var blazeface, model2;
-    return __generator(this, function(_h) {
-      switch (_h.label) {
-        case 0:
-          if (!(modelUrl != null)) return [3, 2];
-          return [4, tfconv.loadGraphModel(modelUrl)];
-        case 1:
-          blazeface = _h.sent();
-          return [3, 4];
-        case 2:
-          return [4, tfconv.loadGraphModel(BLAZEFACE_MODEL_URL, {
-            fromTFHub: true
-          })];
-        case 3:
-          blazeface = _h.sent();
-          _h.label = 4;
-        case 4:
-          model2 = new BlazeFaceModel(blazeface, inputWidth, inputHeight, maxFaces, iouThreshold, scoreThreshold);
-          return [2, model2];
-      }
-    });
-  });
-}
 
 // src/proctoring.js
 var cocoSsd = __toESM(require_coco_ssd_es2017_esm_min(), 1);
@@ -40307,7 +39834,7 @@ function getFilteredNodesXToY(tape, xs, y) {
   }
   return filteredTape;
 }
-function backpropagateGradients(tensorAccumulatedGradientMap, filteredTape, tidy44, add23) {
+function backpropagateGradients(tensorAccumulatedGradientMap, filteredTape, tidy43, add22) {
   for (let i = filteredTape.length - 1; i >= 0; i--) {
     const node = filteredTape[i];
     const dys = [];
@@ -40327,7 +39854,7 @@ function backpropagateGradients(tensorAccumulatedGradientMap, filteredTape, tidy
       if (!(inputName in inputGradients)) {
         throw new Error(`Cannot backprop through input ${inputName}. Available gradients found: ${Object.keys(inputGradients)}.`);
       }
-      const dx = tidy44(() => inputGradients[inputName]());
+      const dx = tidy43(() => inputGradients[inputName]());
       if (dx.dtype !== "float32") {
         throw new Error(`Error in gradient for op ${node.kernelName}. The gradient of input ${inputName} must have 'float32' dtype, but has '${dx.dtype}'`);
       }
@@ -40339,7 +39866,7 @@ function backpropagateGradients(tensorAccumulatedGradientMap, filteredTape, tidy
         tensorAccumulatedGradientMap[x.id] = dx;
       } else {
         const curGradient = tensorAccumulatedGradientMap[x.id];
-        tensorAccumulatedGradientMap[x.id] = add23(curGradient, dx);
+        tensorAccumulatedGradientMap[x.id] = add22(curGradient, dx);
         curGradient.dispose();
       }
     }
@@ -40506,7 +40033,7 @@ function setTensorTracker(fn) {
 function setDeprecationWarningFn(fn) {
   deprecationWarningFn = fn;
 }
-var Tensor2 = class {
+var Tensor = class {
   constructor(shape, dtype, dataId, id) {
     this.kept = false;
     this.isDisposedInternal = false;
@@ -40701,18 +40228,18 @@ var Tensor2 = class {
     return trackerFn().makeVariable(this, trainable, name, dtype);
   }
 };
-Object.defineProperty(Tensor2, Symbol.hasInstance, {
+Object.defineProperty(Tensor, Symbol.hasInstance, {
   value: (instance) => {
     return !!instance && instance.data != null && instance.dataSync != null && instance.throwIfDisposed != null;
   }
 });
 function getGlobalTensorClass() {
   return getGlobal("Tensor", () => {
-    return Tensor2;
+    return Tensor;
   });
 }
 getGlobalTensorClass();
-var Variable = class extends Tensor2 {
+var Variable = class extends Tensor {
   constructor(initialValue, trainable, name, tensorId) {
     super(initialValue.shape, initialValue.dtype, initialValue.dataId, tensorId);
     this.trainable = trainable;
@@ -40748,7 +40275,7 @@ var Variable = class extends Tensor2 {
 };
 Object.defineProperty(Variable, Symbol.hasInstance, {
   value: (instance) => {
-    return instance instanceof Tensor2 && instance.assign != null && instance.assign instanceof Function;
+    return instance instanceof Tensor && instance.assign != null && instance.assign instanceof Function;
   }
 });
 
@@ -40831,7 +40358,7 @@ function walkTensorContainer(container, list, seen) {
   if (container == null) {
     return;
   }
-  if (container instanceof Tensor2) {
+  if (container instanceof Tensor) {
     list.push(container);
     return;
   }
@@ -41340,7 +40867,7 @@ var Engine = class _Engine {
       backendVals = values.map((d) => encodeString(d));
     }
     const dataId = backend2.write(backendVals, shape, dtype);
-    const t = new Tensor2(shape, dtype, dataId, this.nextTensorId());
+    const t = new Tensor(shape, dtype, dataId, this.nextTensorId());
     this.trackTensor(t, backend2);
     if (dtype === "string") {
       const info = this.state.tensorInfo.get(dataId);
@@ -41368,7 +40895,7 @@ var Engine = class _Engine {
    */
   makeTensorFromTensorInfo(tensorInfo, backend2) {
     const { dataId, shape, dtype } = tensorInfo;
-    const t = new Tensor2(shape, dtype, dataId, this.nextTensorId());
+    const t = new Tensor(shape, dtype, dataId, this.nextTensorId());
     this.trackTensor(t, backend2);
     return t;
   }
@@ -41569,7 +41096,7 @@ var Engine = class _Engine {
       throw new Error(`dy must have 'float32' dtype, but has '${dy.dtype}'`);
     }
     const y = this.scopedRun(() => this.startTape(), () => this.endTape(), () => this.tidy("forward", f));
-    assert(y instanceof Tensor2, () => "The result y returned by f() must be a tensor.");
+    assert(y instanceof Tensor, () => "The result y returned by f() must be a tensor.");
     const filteredTape = getFilteredNodesXToY(this.state.activeTape, xs, y);
     if (!allowNoGradients && filteredTape.length === 0 && xs.length > 0) {
       throw new Error("Cannot compute gradient of y=f(x) with respect to x. Make sure that the f you passed encloses all operations that lead from x to y.");
@@ -41583,7 +41110,7 @@ var Engine = class _Engine {
         // Pass the tidy function to avoid circular dep with `tape.ts`.
         (f2) => this.tidy(f2),
         // Pass an add function to avoide a circular dep with `tape.ts`.
-        add2
+        add
       );
       const grads = xs.map((x) => accumulatedGradientMap[x.id]);
       if (this.state.gradientDepth === 0) {
@@ -41600,7 +41127,7 @@ var Engine = class _Engine {
   customGrad(f) {
     assert(isFunction(f), () => "The f passed in customGrad(f) must be a function.");
     return (...inputs) => {
-      assert(inputs.every((t) => t instanceof Tensor2), () => "The args passed in customGrad(f)(x1, x2,...) must all be tensors");
+      assert(inputs.every((t) => t instanceof Tensor), () => "The args passed in customGrad(f)(x1, x2,...) must all be tensors");
       let res;
       const inputMap = {};
       inputs.forEach((input2, i) => {
@@ -41608,7 +41135,7 @@ var Engine = class _Engine {
       });
       const forwardFunc = (_, save) => {
         res = f(...[...inputs, save]);
-        assert(res.value instanceof Tensor2, () => "The function f passed in customGrad(f) must return an object where `obj.value` is a tensor");
+        assert(res.value instanceof Tensor, () => "The function f passed in customGrad(f) must return an object where `obj.value` is a tensor");
         assert(isFunction(res.gradFunc), () => "The function f passed in customGrad(f) must return an object where `obj.gradFunc` is a function.");
         return res.value;
       };
@@ -41616,7 +41143,7 @@ var Engine = class _Engine {
         const gradRes = res.gradFunc(dy, saved);
         const grads = Array.isArray(gradRes) ? gradRes : [gradRes];
         assert(grads.length === inputs.length, () => "The function f passed in customGrad(f) must return an object where `obj.gradFunc` is a function that returns the same number of tensors as inputs passed to f(...).");
-        assert(grads.every((t) => t instanceof Tensor2), () => "The function f passed in customGrad(f) must return an object where `obj.gradFunc` is a function that returns a list of only tensors.");
+        assert(grads.every((t) => t instanceof Tensor), () => "The function f passed in customGrad(f) must return an object where `obj.gradFunc` is a function that returns a list of only tensors.");
         const gradMap = {};
         grads.forEach((grad, i) => {
           gradMap[i] = () => grad;
@@ -41700,7 +41227,7 @@ function getOrMakeEngine() {
   return ns._tfengine;
 }
 var ENGINE = getOrMakeEngine();
-function add2(a, b) {
+function add(a, b) {
   const inputs = { a, b };
   return ENGINE.runKernel(Add, inputs);
 }
@@ -41828,7 +41355,7 @@ function cast_(x, dtype) {
   const attrs = { dtype };
   return ENGINE.runKernel(Cast, inputs, attrs);
 }
-var cast2 = /* @__PURE__ */ op({ cast_ });
+var cast = /* @__PURE__ */ op({ cast_ });
 
 // node_modules/@tensorflow/tfjs-core/dist/ops/mul.js
 function mul_(a, b) {
@@ -41838,7 +41365,7 @@ function mul_(a, b) {
   const inputs = { a: $a, b: $b };
   return ENGINE.runKernel(Multiply, inputs);
 }
-var mul2 = /* @__PURE__ */ op({ mul_ });
+var mul = /* @__PURE__ */ op({ mul_ });
 
 // node_modules/@tensorflow/tfjs-core/dist/ops/step.js
 function step_(x, alpha = 0) {
@@ -41855,7 +41382,7 @@ var absGradConfig = {
   inputsToSave: ["x"],
   gradFunc: (dy, saved) => {
     const [x] = saved;
-    return { x: () => mul2(dy, step(cast2(x, "float32"), -1)) };
+    return { x: () => mul(dy, step(cast(x, "float32"), -1)) };
   }
 };
 
@@ -41881,7 +41408,7 @@ function div_(a, b) {
   const attrs = {};
   return ENGINE.runKernel(RealDiv, inputs, attrs);
 }
-var div2 = /* @__PURE__ */ op({ div_ });
+var div = /* @__PURE__ */ op({ div_ });
 
 // node_modules/@tensorflow/tfjs-core/dist/ops/neg.js
 function neg_(x) {
@@ -41963,7 +41490,7 @@ function sub_(a, b) {
   const inputs = { a: $a, b: $b };
   return ENGINE.runKernel(Sub, inputs);
 }
-var sub2 = /* @__PURE__ */ op({ sub_ });
+var sub = /* @__PURE__ */ op({ sub_ });
 
 // node_modules/@tensorflow/tfjs-core/dist/gradients/Acos_grad.js
 var acosGradConfig = {
@@ -41973,9 +41500,9 @@ var acosGradConfig = {
     const [x] = saved;
     return {
       x: () => {
-        const a = square(cast2(x, "float32"));
-        const b = sqrt(sub2(scalar(1), a));
-        return neg(div2(dy, b));
+        const a = square(cast(x, "float32"));
+        const b = sqrt(sub(scalar(1), a));
+        return neg(div(dy, b));
       }
     };
   }
@@ -41989,8 +41516,8 @@ var acoshGradConfig = {
     const [x] = saved;
     return {
       x: () => {
-        const a = sqrt(sub2(square(cast2(x, "float32")), 1));
-        return div2(dy, a);
+        const a = sqrt(sub(square(cast(x, "float32")), 1));
+        return div(dy, a);
       }
     };
   }
@@ -42055,13 +41582,13 @@ function reshape_(x, shape) {
   const attrs = { shape };
   return ENGINE.runKernel(Reshape, inputs, attrs);
 }
-var reshape2 = /* @__PURE__ */ op({ reshape_ });
+var reshape = /* @__PURE__ */ op({ reshape_ });
 
 // node_modules/@tensorflow/tfjs-core/dist/ops/sum.js
 function sum_(x, axis = null, keepDims = false) {
   let $x = convertToTensor(x, "x", "sum");
   if ($x.dtype === "bool") {
-    $x = cast2($x, "int32");
+    $x = cast($x, "int32");
   }
   const inputs = { x: $x };
   const attrs = { axis, keepDims };
@@ -42082,7 +41609,7 @@ var addGradConfig = {
       if (reduceAxes.length > 0) {
         res = sum(res, reduceAxes);
       }
-      return reshape2(res, a.shape);
+      return reshape(res, a.shape);
     };
     const derB = () => {
       let res = dy;
@@ -42090,7 +41617,7 @@ var addGradConfig = {
       if (reduceAxes.length > 0) {
         res = sum(res, reduceAxes);
       }
-      return reshape2(res, b.shape);
+      return reshape(res, b.shape);
     };
     return { a: derA, b: derB };
   }
@@ -42143,7 +41670,7 @@ var asinGradConfig = {
   inputsToSave: ["x"],
   gradFunc: (dy, saved) => {
     const [x] = saved;
-    return { x: () => div2(dy, sqrt(sub2(scalar(1), square(cast2(x, "float32"))))) };
+    return { x: () => div(dy, sqrt(sub(scalar(1), square(cast(x, "float32"))))) };
   }
 };
 
@@ -42155,7 +41682,7 @@ function add_(a, b) {
   const inputs = { a: $a, b: $b };
   return ENGINE.runKernel(Add, inputs);
 }
-var add3 = /* @__PURE__ */ op({ add_ });
+var add2 = /* @__PURE__ */ op({ add_ });
 
 // node_modules/@tensorflow/tfjs-core/dist/gradients/Asinh_grad.js
 var asinhGradConfig = {
@@ -42165,8 +41692,8 @@ var asinhGradConfig = {
     const [x] = saved;
     return {
       x: () => {
-        const a = sqrt(add3(scalar(1), square(cast2(x, "float32"))));
-        return div2(dy, a);
+        const a = sqrt(add2(scalar(1), square(cast(x, "float32"))));
+        return div(dy, a);
       }
     };
   }
@@ -42180,22 +41707,22 @@ var atan2GradConfig = {
     const [a, b] = saved;
     const outShape = assertAndGetBroadcastShape(a.shape, b.shape);
     const derA = () => {
-      const d = add3(square(a), square(b));
-      let res = mul2(dy, div2(b, d));
+      const d = add2(square(a), square(b));
+      let res = mul(dy, div(b, d));
       const reduceAxes = getReductionAxes(a.shape, outShape);
       if (reduceAxes.length > 0) {
         res = sum(res, reduceAxes);
       }
-      return reshape2(res, a.shape);
+      return reshape(res, a.shape);
     };
     const derB = () => {
-      const d = add3(square(a), square(b));
-      let res = neg(mul2(dy, div2(a, d)));
+      const d = add2(square(a), square(b));
+      let res = neg(mul(dy, div(a, d)));
       const reduceAxes = getReductionAxes(b.shape, outShape);
       if (reduceAxes.length > 0) {
         res = sum(res, reduceAxes);
       }
-      return reshape2(res, b.shape);
+      return reshape(res, b.shape);
     };
     return { a: derA, b: derB };
   }
@@ -42207,7 +41734,7 @@ var atanGradConfig = {
   inputsToSave: ["x"],
   gradFunc: (dy, saved) => {
     const [x] = saved;
-    return { x: () => div2(dy, add3(square(cast2(x, "float32")), 1)) };
+    return { x: () => div(dy, add2(square(cast(x, "float32")), 1)) };
   }
 };
 
@@ -42217,7 +41744,7 @@ var atanhGradConfig = {
   inputsToSave: ["x"],
   gradFunc: (dy, saved) => {
     const [x] = saved;
-    return { x: () => div2(dy, sub2(scalar(1), square(cast2(x, "float32")))) };
+    return { x: () => div(dy, sub(scalar(1), square(cast(x, "float32")))) };
   }
 };
 
@@ -42537,8 +42064,8 @@ function avgPool3dGrad_(dy, input2, filterSize, strides, pad3, dimRoundingMode) 
   let reshapedTo5D = false;
   if ($input.rank === 4) {
     reshapedTo5D = true;
-    dy5D = reshape2($dy, [1, $dy.shape[0], $dy.shape[1], $dy.shape[2], $dy.shape[3]]);
-    input5D = reshape2($input, [
+    dy5D = reshape($dy, [1, $dy.shape[0], $dy.shape[1], $dy.shape[2], $dy.shape[3]]);
+    input5D = reshape($input, [
       1,
       $input.shape[0],
       $input.shape[1],
@@ -42553,7 +42080,7 @@ function avgPool3dGrad_(dy, input2, filterSize, strides, pad3, dimRoundingMode) 
   const attrs = { filterSize, strides, pad: pad3, dimRoundingMode };
   const res = ENGINE.runKernel(AvgPool3DGrad, inputs, attrs);
   if (reshapedTo5D) {
-    return reshape2(res, [res.shape[1], res.shape[2], res.shape[3], res.shape[4]]);
+    return reshape(res, [res.shape[1], res.shape[2], res.shape[3], res.shape[4]]);
   }
   return res;
 }
@@ -42582,8 +42109,8 @@ function avgPoolGrad_(dy, input2, filterSize, strides, pad3) {
   let reshapedTo4D = false;
   if ($input.rank === 3) {
     reshapedTo4D = true;
-    input4D = reshape2($input, [1, $input.shape[0], $input.shape[1], $input.shape[2]]);
-    dy4D = reshape2($dy, [1, $dy.shape[0], $dy.shape[1], $dy.shape[2]]);
+    input4D = reshape($input, [1, $input.shape[0], $input.shape[1], $input.shape[2]]);
+    dy4D = reshape($dy, [1, $dy.shape[0], $dy.shape[1], $dy.shape[2]]);
   }
   assert(dy4D.rank === 4, () => `Error in avgPoolGrad: dy must be rank 4 but got rank ${dy4D.rank}.`);
   assert(input4D.rank === 4, () => `Error in avgPoolGrad: input must be rank 4 but got rank ${input4D.rank}.`);
@@ -42591,7 +42118,7 @@ function avgPoolGrad_(dy, input2, filterSize, strides, pad3) {
   const attrs = { filterSize, strides, pad: pad3 };
   const res = ENGINE.runKernel(AvgPoolGrad, inputs, attrs);
   if (reshapedTo4D) {
-    return reshape2(res, [res.shape[1], res.shape[2], res.shape[3]]);
+    return reshape(res, [res.shape[1], res.shape[2], res.shape[3]]);
   }
   return res;
 }
@@ -42775,7 +42302,7 @@ function broadcastTo_(x, shape) {
     while (newShape.length < shape.length) {
       newShape.unshift(1);
     }
-    input2 = reshape2(input2, newShape);
+    input2 = reshape(input2, newShape);
   }
   const inputShape = input2.shape;
   const reps = Array.from(shape);
@@ -42861,11 +42388,11 @@ var concatGradConfig = {
 function conv2DBackpropFilter_(x, dy, filterShape, strides, pad3, dataFormat = "NHWC", dimRoundingMode) {
   let x4D = x;
   if (x.rank === 3) {
-    x4D = reshape2(x, [1, x.shape[0], x.shape[1], x.shape[2]]);
+    x4D = reshape(x, [1, x.shape[0], x.shape[1], x.shape[2]]);
   }
   let dy4D = dy;
   if (dy4D.rank === 3) {
-    dy4D = reshape2(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2]]);
+    dy4D = reshape(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2]]);
   }
   assert(x4D.rank === 4, () => `Error in conv2dDerFilter: input must be rank 4, but got shape ${x4D.shape}.`);
   assert(dy4D.rank === 4, () => `Error in conv2dDerFilter: dy must be rank 4, but got shape ${dy4D.shape}.`);
@@ -42889,7 +42416,7 @@ function conv2DBackpropInput_(xShape, dy, filter, strides, pad3, dataFormat = "N
   let reshapedTo4D = false;
   if (dy.rank === 3) {
     reshapedTo4D = true;
-    dy4D = reshape2(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2]]);
+    dy4D = reshape(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2]]);
     xShape4D = [1, xShape[0], xShape[1], xShape[2]];
   }
   assert(xShape4D.length === 4, () => `Error in conv2dDerInput: inShape must be length 4, but got length ${xShape4D.length}.`);
@@ -42904,7 +42431,7 @@ function conv2DBackpropInput_(xShape, dy, filter, strides, pad3, dataFormat = "N
   const attrs = { strides, pad: pad3, dataFormat, dimRoundingMode, inputShape: xShape4D };
   const res = ENGINE.runKernel(Conv2DBackpropInput, inputs, attrs);
   if (reshapedTo4D) {
-    return reshape2(res, [res.shape[1], res.shape[2], res.shape[3]]);
+    return reshape(res, [res.shape[1], res.shape[2], res.shape[3]]);
   }
   return res;
 }
@@ -42933,7 +42460,7 @@ function conv2d_(x, filter, strides, pad3, dataFormat = "NHWC", dilations = [1, 
   let reshapedTo4D = false;
   if ($x.rank === 3) {
     reshapedTo4D = true;
-    x4D = reshape2($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
+    x4D = reshape($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
   }
   assert(x4D.rank === 4, () => `Error in conv2d: input must be rank 4, but got rank ${x4D.rank}.`);
   assert($filter.rank === 4, () => `Error in conv2d: filter must be rank 4, but got rank ${$filter.rank}.`);
@@ -42947,7 +42474,7 @@ function conv2d_(x, filter, strides, pad3, dataFormat = "NHWC", dilations = [1, 
   const attrs = { strides, pad: pad3, dataFormat, dilations, dimRoundingMode };
   const res = ENGINE.runKernel(Conv2D, inputs, attrs);
   if (reshapedTo4D) {
-    return reshape2(res, [res.shape[1], res.shape[2], res.shape[3]]);
+    return reshape(res, [res.shape[1], res.shape[2], res.shape[3]]);
   }
   return res;
 }
@@ -42971,11 +42498,11 @@ var conv2DBackpropInputGradConfig = {
 function conv3DBackpropFilter_(x, dy, filterShape, strides, pad3) {
   let x5D = x;
   if (x.rank === 4) {
-    x5D = reshape2(x, [1, x.shape[0], x.shape[1], x.shape[2], x.shape[3]]);
+    x5D = reshape(x, [1, x.shape[0], x.shape[1], x.shape[2], x.shape[3]]);
   }
   let dy5D = dy;
   if (dy5D.rank === 4) {
-    dy5D = reshape2(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2], dy.shape[3]]);
+    dy5D = reshape(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2], dy.shape[3]]);
   }
   assert(x5D.rank === 5, () => `Error in conv3dDerFilter: input must be rank 5, but got shape ${x5D.shape}.`);
   assert(dy5D.rank === 5, () => `Error in conv3dDerFilter: dy must be rank 5, but got shape ${dy5D.shape}.`);
@@ -42996,7 +42523,7 @@ function conv3DBackpropInput_(xShape, dy, filter, strides, pad3) {
   let reshapedTo5D = false;
   if (dy.rank === 4) {
     reshapedTo5D = true;
-    dy5D = reshape2(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2], dy.shape[3]]);
+    dy5D = reshape(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2], dy.shape[3]]);
     xShape5D = [1, xShape[0], xShape[1], xShape[2], xShape[3]];
   }
   const inDepth = xShape5D[4];
@@ -43010,7 +42537,7 @@ function conv3DBackpropInput_(xShape, dy, filter, strides, pad3) {
   const attrs = { pad: pad3, strides, inputShape: xShape5D };
   const res = ENGINE.runKernel(Conv3DBackpropInputV2, inputs, attrs);
   if (reshapedTo5D) {
-    return reshape2(res, [res.shape[1], res.shape[2], res.shape[3], res.shape[4]]);
+    return reshape(res, [res.shape[1], res.shape[2], res.shape[3], res.shape[4]]);
   }
   return res;
 }
@@ -43045,7 +42572,7 @@ var cosGradConfig = {
   inputsToSave: ["x"],
   gradFunc: (dy, saved) => {
     const [x] = saved;
-    return { x: () => mul2(neg(sin(cast2(x, "float32"))), dy) };
+    return { x: () => mul(neg(sin(cast(x, "float32"))), dy) };
   }
 };
 
@@ -43063,7 +42590,7 @@ var coshGradConfig = {
   inputsToSave: ["x"],
   gradFunc: (dy, saved) => {
     const [x] = saved;
-    return { x: () => mul2(sinh(cast2(x, "float32")), dy) };
+    return { x: () => mul(sinh(cast(x, "float32")), dy) };
   }
 };
 
@@ -43148,7 +42675,7 @@ function deprecationWarn(msg) {
   }
 }
 setDeprecationWarningFn(deprecationWarn);
-function tidy2(nameOrFn, fn) {
+function tidy(nameOrFn, fn) {
   return ENGINE.tidy(nameOrFn, fn);
 }
 
@@ -43194,7 +42721,7 @@ function transpose_(x, perm, conjugate) {
   const inputs = { x: $x };
   const attrs = { perm };
   if ($x.dtype === "complex64") {
-    return tidy2(() => {
+    return tidy(() => {
       let $real = real($x);
       let $imag = imag($x);
       $real = ENGINE.runKernel(Transpose, { x: $real }, attrs);
@@ -43233,11 +42760,11 @@ var cumsumGradConfig = {
 function depthwiseConv2dNativeBackpropFilter_(x, dy, filterShape, strides, pad3, dilations = [1, 1], dimRoundingMode) {
   let x4D = x;
   if (x.rank === 3) {
-    x4D = reshape2(x, [1, x.shape[0], x.shape[1], x.shape[2]]);
+    x4D = reshape(x, [1, x.shape[0], x.shape[1], x.shape[2]]);
   }
   let dy4D = dy;
   if (dy4D.rank === 3) {
-    dy4D = reshape2(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2]]);
+    dy4D = reshape(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2]]);
   }
   const inputs = { x: x4D, dy: dy4D };
   const attrs = { strides, pad: pad3, dimRoundingMode, dilations, filterShape };
@@ -43251,7 +42778,7 @@ function depthwiseConv2dNativeBackpropInput_(xShape, dy, filter, strides, pad3, 
   let reshapedTo4D = false;
   if (dy.rank === 3) {
     reshapedTo4D = true;
-    dy4D = reshape2(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2]]);
+    dy4D = reshape(dy, [1, dy.shape[0], dy.shape[1], dy.shape[2]]);
   }
   const inputs = { dy: dy4D, filter };
   const attrs = { strides, pad: pad3, dimRoundingMode, dilations, inputShape: xShape };
@@ -43260,7 +42787,7 @@ function depthwiseConv2dNativeBackpropInput_(xShape, dy, filter, strides, pad3, 
     ENGINE.runKernel(DepthwiseConv2dNativeBackpropInput, inputs, attrs)
   );
   if (reshapedTo4D) {
-    return reshape2(res, [res.shape[1], res.shape[2], res.shape[3]]);
+    return reshape(res, [res.shape[1], res.shape[2], res.shape[3]]);
   }
   return res;
 }
@@ -43327,8 +42854,8 @@ var erfGradConfig = {
   inputsToSave: ["x"],
   gradFunc: (dy, saved) => {
     const [x] = saved;
-    const a = mul2(exp(neg(square(x))), 2 / Math.sqrt(Math.PI));
-    return { x: () => mul2(dy, a) };
+    const a = mul(exp(neg(square(x))), 2 / Math.sqrt(Math.PI));
+    return { x: () => mul(dy, a) };
   }
 };
 
@@ -43338,7 +42865,7 @@ var expGradConfig = {
   outputsToSave: [true],
   gradFunc: (dy, saved) => {
     const [y] = saved;
-    return { x: () => mul2(dy, y) };
+    return { x: () => mul(dy, y) };
   }
 };
 
@@ -43348,7 +42875,7 @@ var expandDimsGradConfig = {
   inputsToSave: ["input"],
   gradFunc: (dy, saved) => {
     const [input2] = saved;
-    return { input: () => reshape2(dy, input2.shape) };
+    return { input: () => reshape(dy, input2.shape) };
   }
 };
 
@@ -43358,7 +42885,7 @@ var expm1GradConfig = {
   inputsToSave: ["x"],
   gradFunc: (dy, saved) => {
     const [x] = saved;
-    return { x: () => mul2(dy, exp(x)) };
+    return { x: () => mul(dy, exp(x)) };
   }
 };
 
@@ -43378,21 +42905,21 @@ var floorDivGradConfig = {
     const [a, b] = saved;
     const outShape = assertAndGetBroadcastShape(a.shape, b.shape);
     const derA = () => {
-      const res = div2(dy, cast2(b, "float32"));
+      const res = div(dy, cast(b, "float32"));
       const reduceAxes = getReductionAxes(a.shape, outShape);
       if (reduceAxes.length > 0) {
-        return reshape2(sum(res, reduceAxes), a.shape);
+        return reshape(sum(res, reduceAxes), a.shape);
       }
       return res;
     };
     const derB = () => {
-      let res = mul2(dy, cast2(a, "float32"));
+      let res = mul(dy, cast(a, "float32"));
       const reduceAxes = getReductionAxes(b.shape, outShape);
       if (reduceAxes.length > 0) {
-        res = reshape2(sum(res, reduceAxes), b.shape);
+        res = reshape(sum(res, reduceAxes), b.shape);
       }
       const tmp = square(b);
-      return neg(div2(res, cast2(tmp, "float32")));
+      return neg(div(res, cast(tmp, "float32")));
     };
     return { a: derA, b: derB };
   }
@@ -43432,45 +42959,45 @@ var fusedBatchNormGradConfig = {
       }
       tileShape.push(1);
     }
-    const xMinusMean = sub2(x, mean7);
-    const dyTimesScaleValue = mul2(dy, scaleValue);
-    const oneOverSqrtVariance = rsqrt(add3(variance, scalar(varianceEpsilon)));
-    const minusHalfRCube = mul2(mul2(mul2(oneOverSqrtVariance, oneOverSqrtVariance), oneOverSqrtVariance), scalar(-0.5));
+    const xMinusMean = sub(x, mean7);
+    const dyTimesScaleValue = mul(dy, scaleValue);
+    const oneOverSqrtVariance = rsqrt(add2(variance, scalar(varianceEpsilon)));
+    const minusHalfRCube = mul(mul(mul(oneOverSqrtVariance, oneOverSqrtVariance), oneOverSqrtVariance), scalar(-0.5));
     const derX = () => {
       if (mean7.rank === 1) {
-        return reshape2(mul2(mul2(dy, tile(reshape2(oneOverSqrtVariance, [1, 1, 1, mean7.shape[0]]), tileShape)), scaleValue), x.shape);
+        return reshape(mul(mul(dy, tile(reshape(oneOverSqrtVariance, [1, 1, 1, mean7.shape[0]]), tileShape)), scaleValue), x.shape);
       } else {
-        return reshape2(mul2(mul2(dy, oneOverSqrtVariance), scaleValue), x.shape);
+        return reshape(mul(mul(dy, oneOverSqrtVariance), scaleValue), x.shape);
       }
     };
     const derMean = () => {
-      let meanDer = mul2(mul2(oneOverSqrtVariance, scalar(-1)), dyTimesScaleValue);
+      let meanDer = mul(mul(oneOverSqrtVariance, scalar(-1)), dyTimesScaleValue);
       if (mean7.rank === 1) {
         meanDer = sum(meanDer, reductionAxes);
       }
-      return reshape2(meanDer, mean7.shape);
+      return reshape(meanDer, mean7.shape);
     };
     const derVariance = () => {
-      let varianceDer = mul2(mul2(minusHalfRCube, xMinusMean), dyTimesScaleValue);
+      let varianceDer = mul(mul(minusHalfRCube, xMinusMean), dyTimesScaleValue);
       if (mean7.rank === 1) {
         varianceDer = sum(varianceDer, reductionAxes);
       }
-      return reshape2(varianceDer, mean7.shape);
+      return reshape(varianceDer, mean7.shape);
     };
     const derScale = () => {
-      const xMinusMean2TimesRsqrt = mul2(xMinusMean, oneOverSqrtVariance);
-      let scaleDer = mul2(dy, xMinusMean2TimesRsqrt);
+      const xMinusMean2TimesRsqrt = mul(xMinusMean, oneOverSqrtVariance);
+      let scaleDer = mul(dy, xMinusMean2TimesRsqrt);
       if (mean7.rank === 1) {
         scaleDer = sum(scaleDer, reductionAxes);
       }
-      return reshape2(scaleDer, mean7.shape);
+      return reshape(scaleDer, mean7.shape);
     };
     const derOffset = () => {
       let offsetDer = dy;
       if (mean7.rank === 1) {
         offsetDer = sum(offsetDer, reductionAxes);
       }
-      return reshape2(offsetDer, mean7.shape);
+      return reshape(offsetDer, mean7.shape);
     };
     return {
       x: derX,
@@ -43529,8 +43056,8 @@ var gatherGradConfig = {
           [indicesSize],
           innerShape
         ]);
-        const values = reshape2(dy2, valuesShape);
-        const reshapedIndices = reshape2(indices2, [indicesSize]);
+        const values = reshape(dy2, valuesShape);
+        const reshapedIndices = reshape(indices2, [indicesSize]);
         const transposeDims = arrayConcat([[outerDims], outerAxesIndices, innerAxesIndices]);
         const valuesTranspose = transpose(values, transposeDims);
         let paramsGrad = unsortedSegmentSum(valuesTranspose, reshapedIndices, x2.shape[parsedAxis]);
@@ -43585,7 +43112,7 @@ var greaterEqualGradConfig = {
 var identityGradConfig = {
   kernelName: Identity,
   gradFunc: (dy) => {
-    return { x: () => cast2(dy, "float32") };
+    return { x: () => cast(dy, "float32") };
   }
 };
 
@@ -43632,7 +43159,7 @@ var leakyReluGradConfig = {
     const [x] = saved;
     const { alpha } = attrs;
     const mask = greater(x, 0);
-    return { x: () => where(mask, dy, mul2(dy, alpha)) };
+    return { x: () => where(mask, dy, mul(dy, alpha)) };
   }
 };
 
@@ -43642,7 +43169,7 @@ var log1pGradConfig = {
   inputsToSave: ["x"],
   gradFunc: (dy, saved) => {
     const [x] = saved;
-    return { x: () => div2(dy, add3(x, 1)) };
+    return { x: () => div(dy, add2(x, 1)) };
   }
 };
 
@@ -43652,7 +43179,7 @@ var logGradConfig = {
   inputsToSave: ["x"],
   gradFunc: (dy, saved) => {
     const [x] = saved;
-    return { x: () => div2(dy, cast2(x, "float32")) };
+    return { x: () => div(dy, cast(x, "float32")) };
   }
 };
 
@@ -43668,7 +43195,7 @@ var logSoftmaxGradConfig = {
       logits: () => {
         const keepDims = true;
         const softmax7 = exp(value);
-        return sub2(dy, mul2(sum(dy, axis, keepDims), softmax7));
+        return sub(dy, mul(sum(dy, axis, keepDims), softmax7));
       }
     };
   }
@@ -43710,14 +43237,14 @@ var equal = /* @__PURE__ */ op({ equal_ });
 // node_modules/@tensorflow/tfjs-core/dist/gradients/min_max_grad_util.js
 function gradForMinAndMax(dy, y, xOrig, origAxes) {
   if (y.rank < xOrig.rank) {
-    y = reshape2(y, expandShapeToKeepDim(y.shape, origAxes));
+    y = reshape(y, expandShapeToKeepDim(y.shape, origAxes));
   }
   if (dy.rank < xOrig.rank) {
-    dy = reshape2(dy, expandShapeToKeepDim(dy.shape, origAxes));
+    dy = reshape(dy, expandShapeToKeepDim(dy.shape, origAxes));
   }
   return {
     x: () => {
-      const dx = mul2(dy, cast2(equal(xOrig, y), dy.dtype));
+      const dx = mul(dy, cast(equal(xOrig, y), dy.dtype));
       return dx;
     }
   };
@@ -43760,8 +43287,8 @@ var maximumGradConfig = {
   inputsToSave: ["a", "b"],
   gradFunc: (dy, saved) => {
     const [a, b] = saved;
-    const derA = () => mul2(dy, cast2(greaterEqual(a, b), "float32"));
-    const derB = () => mul2(dy, cast2(less(a, b), "float32"));
+    const derA = () => mul(dy, cast(greaterEqual(a, b), "float32"));
+    const derB = () => mul(dy, cast(less(a, b), "float32"));
     return { a: derA, b: derB };
   }
 };
@@ -43777,15 +43304,15 @@ function maxPool3dGrad_(dy, input2, output, filterSize, strides, pad3, dimRoundi
   let reshapedTo5D = false;
   if ($input.rank === 4) {
     reshapedTo5D = true;
-    dy5D = reshape2($dy, [1, $dy.shape[0], $dy.shape[1], $dy.shape[2], $dy.shape[3]]);
-    input5D = reshape2($input, [
+    dy5D = reshape($dy, [1, $dy.shape[0], $dy.shape[1], $dy.shape[2], $dy.shape[3]]);
+    input5D = reshape($input, [
       1,
       $input.shape[0],
       $input.shape[1],
       $input.shape[2],
       $input.shape[3]
     ]);
-    output5D = reshape2($output, [
+    output5D = reshape($output, [
       1,
       $output.shape[0],
       $output.shape[1],
@@ -43801,7 +43328,7 @@ function maxPool3dGrad_(dy, input2, output, filterSize, strides, pad3, dimRoundi
   const attrs = { filterSize, strides, pad: pad3, dimRoundingMode };
   const res = ENGINE.runKernel(MaxPool3DGrad, inputs, attrs);
   if (reshapedTo5D) {
-    return reshape2(res, [res.shape[1], res.shape[2], res.shape[3], res.shape[4]]);
+    return reshape(res, [res.shape[1], res.shape[2], res.shape[3], res.shape[4]]);
   }
   return res;
 }
@@ -43890,8 +43417,8 @@ var meanGradConfig = {
       axes.forEach((axis2) => {
         expandedDyShape[axis2] = 1;
       });
-      const expandedDy = reshape2(dy, expandedDyShape);
-      const res = div2(mul2(expandedDy, ones2(x.shape, "float32")), reduceSize);
+      const expandedDy = reshape(dy, expandedDyShape);
+      const res = div(mul(expandedDy, ones2(x.shape, "float32")), reduceSize);
       return res;
     };
     return { x: derX };
@@ -43923,8 +43450,8 @@ var minimumGradConfig = {
   inputsToSave: ["a", "b"],
   gradFunc: (dy, saved) => {
     const [a, b] = saved;
-    const derA = () => mul2(dy, cast2(lessEqual(a, b), "float32"));
-    const derB = () => mul2(dy, cast2(greater(a, b), "float32"));
+    const derA = () => mul(dy, cast(lessEqual(a, b), "float32"));
+    const derB = () => mul(dy, cast(greater(a, b), "float32"));
     return { a: derA, b: derB };
   }
 };
@@ -43939,7 +43466,7 @@ function slice_(x, begin, size) {
   const attrs = { begin, size };
   return ENGINE.runKernel(Slice, inputs, attrs);
 }
-var slice2 = /* @__PURE__ */ op({ slice_ });
+var slice = /* @__PURE__ */ op({ slice_ });
 
 // node_modules/@tensorflow/tfjs-core/dist/gradients/MirrorPad_grad.js
 var mirrorPadGradConfig = {
@@ -43949,7 +43476,7 @@ var mirrorPadGradConfig = {
     const x = saved[0];
     const { paddings } = attrs;
     const begin = paddings.map((p2) => p2[0]);
-    return { x: () => slice2(dy, begin, x.shape) };
+    return { x: () => slice(dy, begin, x.shape) };
   }
 };
 
@@ -43971,15 +43498,15 @@ var modGradConfig = {
     const derA = () => {
       const reduceAxes = getReductionAxes(a.shape, outShape);
       if (reduceAxes.length > 0) {
-        return reshape2(sum(dy, reduceAxes), a.shape);
+        return reshape(sum(dy, reduceAxes), a.shape);
       }
       return dy;
     };
     const derB = () => {
-      const res = mul2(dy, neg(floor(div2(a, b))));
+      const res = mul(dy, neg(floor(div(a, b))));
       const reduceAxes = getReductionAxes(b.shape, outShape);
       if (reduceAxes.length > 0) {
-        return reshape2(sum(res, reduceAxes), b.shape);
+        return reshape(sum(res, reduceAxes), b.shape);
       }
       return res;
     };
@@ -43995,18 +43522,18 @@ var multiplyGradConfig = {
     const [a, b] = saved;
     const outShape = assertAndGetBroadcastShape(a.shape, b.shape);
     const derA = () => {
-      const res = mul2(dy, cast2(b, "float32"));
+      const res = mul(dy, cast(b, "float32"));
       const reduceAxes = getReductionAxes(a.shape, outShape);
       if (reduceAxes.length > 0) {
-        return reshape2(sum(res, reduceAxes), a.shape);
+        return reshape(sum(res, reduceAxes), a.shape);
       }
       return res;
     };
     const derB = () => {
-      const res = mul2(dy, cast2(a, "float32"));
+      const res = mul(dy, cast(a, "float32"));
       const reduceAxes = getReductionAxes(b.shape, outShape);
       if (reduceAxes.length > 0) {
-        return reshape2(sum(res, reduceAxes), b.shape);
+        return reshape(sum(res, reduceAxes), b.shape);
       }
       return res;
     };
@@ -44069,7 +43596,7 @@ var padV2GradConfig = {
     const x = saved[0];
     const { paddings } = attrs;
     const begin = paddings.map((p2) => p2[0]);
-    return { x: () => slice2(dy, begin, x.shape) };
+    return { x: () => slice(dy, begin, x.shape) };
   }
 };
 
@@ -44102,23 +43629,23 @@ var powGradConfig = {
     const exp6 = b;
     const outShape = assertAndGetBroadcastShape(base.shape, exp6.shape);
     const derBase = () => {
-      const expFloat = cast2(exp6, "float32");
-      let res = mul2(dy, mul2(expFloat, pow(base, sub2(expFloat, scalar(1)))));
+      const expFloat = cast(exp6, "float32");
+      let res = mul(dy, mul(expFloat, pow(base, sub(expFloat, scalar(1)))));
       const reduceAxes = getReductionAxes(base.shape, outShape);
       if (reduceAxes.length > 0) {
         res = sum(res, reduceAxes);
       }
-      return reshape2(res, base.shape);
+      return reshape(res, base.shape);
     };
     const derExp = () => {
       const condition = greater(base, 0);
       const logBase = where(condition, log2(base), zerosLike(base));
-      let res = mul2(dy, mul2(y, logBase));
+      let res = mul(dy, mul(y, logBase));
       const reduceAxes = getReductionAxes(exp6.shape, outShape);
       if (reduceAxes.length > 0) {
         res = sum(res, reduceAxes);
       }
-      return reshape2(res, exp6.shape);
+      return reshape(res, exp6.shape);
     };
     return { a: derBase, b: derExp };
   }
@@ -44132,14 +43659,14 @@ var preluGradConfig = {
     const [x, alpha] = saved;
     const mask = greater(x, 0);
     return {
-      x: () => where(mask, dy, mul2(dy, alpha)),
+      x: () => where(mask, dy, mul(dy, alpha)),
       alpha: () => {
-        let res = where(mask, zerosLike(dy), mul2(dy, x));
+        let res = where(mask, zerosLike(dy), mul(dy, x));
         const reduceAxes = getReductionAxes(alpha.shape, dy.shape);
         if (reduceAxes.length > 0) {
           res = sum(res, reduceAxes);
         }
-        return reshape2(res, alpha.shape);
+        return reshape(res, alpha.shape);
       }
     };
   }
@@ -45759,16 +45286,16 @@ function avgPool_(x, filterSize, strides, pad3, dimRoundingMode) {
   let reshapedTo4D = false;
   if ($x.rank === 3) {
     reshapedTo4D = true;
-    x4D = reshape2($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
+    x4D = reshape($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
   }
   assert(x4D.rank === 4, () => `Error in avgPool: x must be rank 4 but got rank ${x4D.rank}.`);
   checkPadOnDimRoundingMode("avgPool", pad3, dimRoundingMode);
   const inputs = { x: x4D };
   const attrs = { filterSize, strides, pad: pad3, dimRoundingMode };
   let res = ENGINE.runKernel(AvgPool, inputs, attrs);
-  res = cast2(res, $x.dtype);
+  res = cast(res, $x.dtype);
   if (reshapedTo4D) {
-    return reshape2(res, [res.shape[1], res.shape[2], res.shape[3]]);
+    return reshape(res, [res.shape[1], res.shape[2], res.shape[3]]);
   }
   return res;
 }
@@ -45793,7 +45320,7 @@ function concat_(tensors, axis = 0) {
   const attr = { axis };
   return ENGINE.runKernel(Concat, inputs, attr);
 }
-var concat2 = /* @__PURE__ */ op({ concat_ });
+var concat = /* @__PURE__ */ op({ concat_ });
 
 // node_modules/@tensorflow/tfjs-core/dist/ops/sigmoid.js
 function sigmoid_(x) {
@@ -45801,7 +45328,7 @@ function sigmoid_(x) {
   const inputs = { x: $x };
   return ENGINE.runKernel(Sigmoid, inputs);
 }
-var sigmoid2 = /* @__PURE__ */ op({ sigmoid_ });
+var sigmoid = /* @__PURE__ */ op({ sigmoid_ });
 
 // node_modules/@tensorflow/tfjs-core/dist/ops/tanh.js
 function tanh_(x) {
@@ -45828,11 +45355,11 @@ var batchToSpaceND = /* @__PURE__ */ op({ batchToSpaceND_ });
 function xAs4D(x) {
   let x4D;
   if (x.rank === 0 || x.rank === 1) {
-    x4D = reshape2(x, [1, 1, 1, x.size]);
+    x4D = reshape(x, [1, 1, 1, x.size]);
   } else if (x.rank === 2) {
-    x4D = reshape2(x, [1, 1, x.shape[0], x.shape[1]]);
+    x4D = reshape(x, [1, 1, x.shape[0], x.shape[1]]);
   } else if (x.rank === 3) {
-    x4D = reshape2(x, [1, x.shape[0], x.shape[1], x.shape[2]]);
+    x4D = reshape(x, [1, x.shape[0], x.shape[1], x.shape[2]]);
   } else {
     x4D = x;
   }
@@ -45868,7 +45395,7 @@ function batchNorm_(x, mean7, variance, offset, scale2, varianceEpsilon) {
   };
   const attrs = { varianceEpsilon };
   const res = ENGINE.runKernel(FusedBatchNorm, inputs, attrs);
-  return reshape2(res, $x.shape);
+  return reshape(res, $x.shape);
 }
 var batchNorm = /* @__PURE__ */ op({ batchNorm_ });
 
@@ -45909,7 +45436,7 @@ function conv1d_(x, filter, stride, pad3, dataFormat = "NWC", dilation = 1, dimR
   let reshapedTo3D = false;
   if ($x.rank === 2) {
     reshapedTo3D = true;
-    x3D = reshape2($x, [1, $x.shape[0], $x.shape[1]]);
+    x3D = reshape($x, [1, $x.shape[0], $x.shape[1]]);
   }
   assert(x3D.rank === 3, () => `Error in conv1d: input must be rank 3, but got rank ${x3D.rank}.`);
   assert($filter.rank === 3, () => `Error in conv1d: filter must be rank 3, but got rank ${$filter.rank}.`);
@@ -45919,16 +45446,16 @@ function conv1d_(x, filter, stride, pad3, dataFormat = "NWC", dilation = 1, dimR
   assert(stridesOrDilationsArePositive(dilation), () => "Error in conv1D: Dilated rates should be larger than 0.");
   assert(stridesOrDilationsArePositive(stride), () => "Error in conv1D: Stride should be larger than 0.");
   assert(dataFormat === "NWC", () => `Error in conv1d: got dataFormat of ${dataFormat} but only NWC is currently supported.`);
-  const filter4D = reshape2($filter, [1, $filter.shape[0], $filter.shape[1], $filter.shape[2]]);
-  const input4D = reshape2(x3D, [x3D.shape[0], 1, x3D.shape[1], x3D.shape[2]]);
+  const filter4D = reshape($filter, [1, $filter.shape[0], $filter.shape[1], $filter.shape[2]]);
+  const input4D = reshape(x3D, [x3D.shape[0], 1, x3D.shape[1], x3D.shape[2]]);
   const strides = [1, stride];
   const dilations = [1, dilation];
   const conv2dDataFormat = "NHWC";
   const res = conv2d(input4D, filter4D, strides, pad3, conv2dDataFormat, dilations, dimRoundingMode);
   if (reshapedTo3D) {
-    return reshape2(res, [res.shape[2], res.shape[3]]);
+    return reshape(res, [res.shape[2], res.shape[3]]);
   }
-  return reshape2(res, [res.shape[0], res.shape[2], res.shape[3]]);
+  return reshape(res, [res.shape[0], res.shape[2], res.shape[3]]);
 }
 var conv1d = /* @__PURE__ */ op({ conv1d_ });
 
@@ -45993,7 +45520,7 @@ function depthwiseConv2d_(x, filter, strides, pad3, dataFormat = "NHWC", dilatio
   let reshapedTo4D = false;
   if ($x.rank === 3) {
     reshapedTo4D = true;
-    x4D = reshape2($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
+    x4D = reshape($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
   }
   assert(x4D.rank === 4, () => `Error in depthwiseConv2d: input must be rank 4, but got rank ${x4D.rank}.`);
   assert($filter.rank === 4, () => `Error in depthwiseConv2d: filter must be rank 4, but got rank ${$filter.rank}.`);
@@ -46004,7 +45531,7 @@ function depthwiseConv2d_(x, filter, strides, pad3, dataFormat = "NHWC", dilatio
   const attrs = { strides, pad: pad3, dataFormat, dilations, dimRoundingMode };
   const res = ENGINE.runKernel(DepthwiseConv2dNative, inputs, attrs);
   if (reshapedTo4D) {
-    return reshape2(res, [res.shape[1], res.shape[2], res.shape[3]]);
+    return reshape(res, [res.shape[1], res.shape[2], res.shape[3]]);
   }
   return res;
 }
@@ -46020,7 +45547,7 @@ function dilation2d_(x, filter, strides, pad3, dilations = [1, 1], dataFormat = 
   let x4D = $x;
   let reshapedTo4D = false;
   if ($x.rank === 3) {
-    x4D = reshape2($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
+    x4D = reshape($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
     reshapedTo4D = true;
   }
   assert(x4D.shape[3] === $filter.shape[2], () => `Error in dilation2d:  input and filter must have the same depth: ${x4D.shape[3]} vs ${$filter.shape[2]}`);
@@ -46028,7 +45555,7 @@ function dilation2d_(x, filter, strides, pad3, dilations = [1, 1], dataFormat = 
   const attrs = { strides, pad: pad3, dilations };
   const res = ENGINE.runKernel(Dilation2D, inputs, attrs);
   if (reshapedTo4D) {
-    return reshape2(res, [res.shape[1], res.shape[2], res.shape[3]]);
+    return reshape(res, [res.shape[1], res.shape[2], res.shape[3]]);
   }
   return res;
 }
@@ -46039,7 +45566,7 @@ function divNoNan_(a, b) {
   let $a = convertToTensor(a, "a", "div");
   let $b = convertToTensor(b, "b", "div");
   [$a, $b] = makeTypesMatch($a, $b);
-  const divResult = div2($a, $b);
+  const divResult = div($a, $b);
   const zeros10 = zerosLike(divResult);
   const bEqualsZero = equal($b, zeros10);
   return where(bEqualsZero, zeros10, divResult);
@@ -46055,21 +45582,21 @@ function dot_(t1, t2) {
   const t2Inner = $t2.rank === 1 ? $t2.size : $t2.shape[0];
   assert(t1Inner === t2Inner, () => `Error in dot: inner dimensions of inputs must match, but got ${t1Inner} and ${t2Inner}.`);
   if ($t1.rank === 1 && $t2.rank === 1) {
-    const t12D = reshape2($t1, [1, -1]);
-    const t22D = reshape2($t2, [-1, 1]);
+    const t12D = reshape($t1, [1, -1]);
+    const t22D = reshape($t2, [-1, 1]);
     const t1t2 = matMul(t12D, t22D);
-    return reshape2(t1t2, []);
+    return reshape(t1t2, []);
   } else if ($t1.rank === 1 && $t2.rank === 2) {
-    const t12D = reshape2($t1, [1, -1]);
-    const t22D = reshape2($t2, [$t2.shape[0], $t2.shape[1]]);
+    const t12D = reshape($t1, [1, -1]);
+    const t22D = reshape($t2, [$t2.shape[0], $t2.shape[1]]);
     const t1t2 = matMul(t12D, t22D);
-    return reshape2(t1t2, [t1t2.size]);
+    return reshape(t1t2, [t1t2.size]);
   } else if ($t1.rank === 2 && $t2.rank === 1) {
-    const t22D = reshape2($t2, [-1, 1]);
+    const t22D = reshape($t2, [-1, 1]);
     const t1t2 = matMul($t1, t22D);
-    return reshape2(t1t2, [t1t2.size]);
+    return reshape(t1t2, [t1t2.size]);
   } else {
-    const t22D = reshape2($t2, [$t2.shape[0], $t2.shape[1]]);
+    const t22D = reshape($t2, [$t2.shape[0], $t2.shape[1]]);
     const t1t2 = matMul($t1, t22D);
     return t1t2;
   }
@@ -46089,7 +45616,7 @@ function erf_(x) {
   let $x = convertToTensor(x, "x", "erf");
   assert($x.dtype === "int32" || $x.dtype === "float32", () => "Input dtype must be `int32` or `float32`.");
   if ($x.dtype === "int32") {
-    $x = cast2($x, "float32");
+    $x = cast($x, "float32");
   }
   const inputs = { x: $x };
   return ENGINE.runKernel(Erf, inputs);
@@ -46123,14 +45650,14 @@ function norm_(x, ord = "euclidean", axis = null, keepDims = false) {
     const axes = parseAxisParam(axis, x.shape);
     keepDimsShape = expandShapeToKeepDim(norm2.shape, axes);
   }
-  return reshape2(norm2, keepDimsShape);
+  return reshape(norm2, keepDimsShape);
 }
 function normImpl(x, p2, axis = null) {
   if (x.rank === 0) {
     return abs(x);
   }
   if (x.rank !== 1 && axis === null) {
-    return normImpl(reshape2(x, [-1]), p2, axis);
+    return normImpl(reshape(x, [-1]), p2, axis);
   }
   if (x.rank === 1 || typeof axis === "number" || Array.isArray(axis) && axis.length === 1) {
     if (p2 === 1) {
@@ -46180,7 +45707,7 @@ function expandDims_(x, axis = 0) {
   const attrs = { dim: axis };
   return ENGINE.runKernel(ExpandDims, inputs, attrs);
 }
-var expandDims2 = /* @__PURE__ */ op({ expandDims_ });
+var expandDims = /* @__PURE__ */ op({ expandDims_ });
 
 // node_modules/@tensorflow/tfjs-core/dist/ops/expm1.js
 function expm1_(x) {
@@ -46243,13 +45770,13 @@ function localResponseNormalization_(x, depthRadius = 5, bias = 1, alpha = 1, be
   let reshapedTo4D = false;
   if ($x.rank === 3) {
     reshapedTo4D = true;
-    x4D = reshape2($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
+    x4D = reshape($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
   }
   const inputs = { x: x4D };
   const attrs = { depthRadius, bias, alpha, beta };
   const res = ENGINE.runKernel(LRN, inputs, attrs);
   if (reshapedTo4D) {
-    return reshape2(res, [res.shape[1], res.shape[2], res.shape[3]]);
+    return reshape(res, [res.shape[1], res.shape[2], res.shape[3]]);
   } else {
     return res;
   }
@@ -46283,7 +45810,7 @@ function logSigmoid_(x) {
   const customOp = customGrad((x2) => {
     const value = neg(softplus(neg(x2)));
     const gradFunc = (dy) => {
-      const derX = mul2(dy, sigmoid2(neg(x2)));
+      const derX = mul(dy, sigmoid(neg(x2)));
       return derX;
     };
     return { value, gradFunc };
@@ -46304,14 +45831,14 @@ function logSoftmax_(logits, axis = -1) {
   const customOp = customGrad((logits2, save) => {
     const keepDims = true;
     const xMax = max(logits2, axis, true);
-    const shifted = sub2(logits2, xMax);
-    const value = sub2(cast2(shifted, "float32"), log2(sum(exp(shifted), axis, keepDims)));
+    const shifted = sub(logits2, xMax);
+    const value = sub(cast(shifted, "float32"), log2(sum(exp(shifted), axis, keepDims)));
     save([value]);
     const gradFunc = (dy, saved) => {
       const [value2] = saved;
       const keepDims2 = true;
       const softmax7 = exp(value2);
-      return sub2(dy, mul2(sum(dy, axis, keepDims2), softmax7));
+      return sub(dy, mul(sum(dy, axis, keepDims2), softmax7));
     };
     return { value, gradFunc };
   });
@@ -46329,14 +45856,14 @@ function logSumExp_(x, axis = null, keepDims = false) {
     true
     /* keepDims */
   );
-  const a = sub2($x, xMax);
+  const a = sub($x, xMax);
   const b = exp(a);
   const c = sum(b, axes);
   const d = log2(c);
-  const res = add3(reshape2(xMax, d.shape), d);
+  const res = add2(reshape(xMax, d.shape), d);
   if (keepDims) {
     const newShape = expandShapeToKeepDim(res.shape, axes);
-    return reshape2(res, newShape);
+    return reshape(res, newShape);
   }
   return res;
 }
@@ -46377,7 +45904,7 @@ function maxPool_(x, filterSize, strides, pad3, dimRoundingMode) {
   let reshapedTo4D = false;
   if ($x.rank === 3) {
     reshapedTo4D = true;
-    x4D = reshape2($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
+    x4D = reshape($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
   }
   assert(x4D.rank === 4, () => `Error in maxPool: input must be rank 4 but got rank ${x4D.rank}.`);
   assert(eitherStridesOrDilationsAreOne(strides, dilations), () => `Error in maxPool: Either strides or dilations must be 1. Got strides ${strides} and dilations '${dilations}'`);
@@ -46386,7 +45913,7 @@ function maxPool_(x, filterSize, strides, pad3, dimRoundingMode) {
   const attrs = { filterSize, strides, pad: pad3, dimRoundingMode };
   const res = ENGINE.runKernel(MaxPool, inputs, attrs);
   if (reshapedTo4D) {
-    return reshape2(res, [res.shape[1], res.shape[2], res.shape[3]]);
+    return reshape(res, [res.shape[1], res.shape[2], res.shape[3]]);
   }
   return res;
 }
@@ -46398,8 +45925,8 @@ function maximum_(a, b) {
   let $b = convertToTensor(b, "b", "maximum");
   [$a, $b] = makeTypesMatch($a, $b);
   if ($a.dtype === "bool") {
-    $a = cast2($a, "int32");
-    $b = cast2($b, "int32");
+    $a = cast($a, "int32");
+    $b = cast($b, "int32");
   }
   assertAndGetBroadcastShape($a.shape, $b.shape);
   const inputs = { a: $a, b: $b };
@@ -46422,8 +45949,8 @@ function minimum_(a, b) {
   let $b = convertToTensor(b, "b", "minimum");
   [$a, $b] = makeTypesMatch($a, $b);
   if ($a.dtype === "bool") {
-    $a = cast2($a, "int32");
-    $b = cast2($b, "int32");
+    $a = cast($a, "int32");
+    $b = cast($b, "int32");
   }
   assertAndGetBroadcastShape($a.shape, $b.shape);
   const inputs = { a: $a, b: $b };
@@ -46507,7 +46034,7 @@ function pool_(input2, windowShape, poolingType, pad3, dilations, strides, dimRo
   let reshapedTo4D = false;
   if ($x.rank === 3) {
     reshapedTo4D = true;
-    x4D = reshape2($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
+    x4D = reshape($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
   }
   assert(eitherStridesOrDilationsAreOne(strides, dilations), () => `Error in pool: Either strides or dilations must be 1. Got strides ${strides} and dilations '${dilations}'`);
   const convInfo = computePool2DInfo(x4D.shape, windowShape, strides, dilations, pad3);
@@ -46526,7 +46053,7 @@ function pool_(input2, windowShape, poolingType, pad3, dilations, strides, dimRo
   const y = forwardOp();
   const res = isDilationOne ? y : batchToSpaceND(y, dilation, adjustedCrops);
   if (reshapedTo4D) {
-    return reshape2(res, [res.shape[1], res.shape[2], res.shape[3]]);
+    return reshape(res, [res.shape[1], res.shape[2], res.shape[3]]);
   }
   return res;
 }
@@ -46566,7 +46093,7 @@ var prelu = /* @__PURE__ */ op({ prelu_ });
 function prod_(x, axis = null, keepDims = false) {
   let $x = convertToTensor(x, "x", "prod");
   if ($x.dtype === "bool") {
-    $x = cast2($x, "int32");
+    $x = cast($x, "int32");
   }
   const inputs = { x: $x };
   const attrs = { axis, keepDims };
@@ -46632,7 +46159,7 @@ function separableConv2d_(x, depthwiseFilter, pointwiseFilter, strides, pad3, di
   let reshapedTo4D = false;
   if ($x.rank === 3) {
     reshapedTo4D = true;
-    x4D = reshape2($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
+    x4D = reshape($x, [1, $x.shape[0], $x.shape[1], $x.shape[2]]);
   }
   if (dataFormat === "NCHW") {
     throw new Error("separableConv2d currently does not support dataFormat NCHW; only NHWC is supported");
@@ -46649,7 +46176,7 @@ function separableConv2d_(x, depthwiseFilter, pointwiseFilter, strides, pad3, di
   const pointwiseStride = 1;
   const res = conv2d(depthwise, $pointwiseFilter, pointwiseStride, "valid", dataFormat);
   if (reshapedTo4D) {
-    return reshape2(res, [res.shape[1], res.shape[2], res.shape[3]]);
+    return reshape(res, [res.shape[1], res.shape[2], res.shape[3]]);
   }
   return res;
 }
@@ -46700,24 +46227,24 @@ function irfft_(input2) {
   const batch = input2.size / innerDimensionSize;
   let ret;
   if (innerDimensionSize <= 2) {
-    const complexInput = reshape2(input2, [batch, innerDimensionSize]);
+    const complexInput = reshape(input2, [batch, innerDimensionSize]);
     ret = ifft(complexInput);
   } else {
     const outputShape = [batch, 2 * (innerDimensionSize - 1)];
-    const realInput = reshape2(real(input2), [batch, innerDimensionSize]);
-    const imagInput = reshape2(imag(input2), [batch, innerDimensionSize]);
-    const realConjugate = reverse(slice2(realInput, [0, 1], [batch, innerDimensionSize - 2]), 1);
-    const imagConjugate = mul2(reverse(slice2(imagInput, [0, 1], [batch, innerDimensionSize - 2]), 1), scalar(-1));
-    const r = concat2([realInput, realConjugate], 1);
-    const i = concat2([imagInput, imagConjugate], 1);
-    const complexInput = reshape2(complex(r, i), [outputShape[0], outputShape[1]]);
+    const realInput = reshape(real(input2), [batch, innerDimensionSize]);
+    const imagInput = reshape(imag(input2), [batch, innerDimensionSize]);
+    const realConjugate = reverse(slice(realInput, [0, 1], [batch, innerDimensionSize - 2]), 1);
+    const imagConjugate = mul(reverse(slice(imagInput, [0, 1], [batch, innerDimensionSize - 2]), 1), scalar(-1));
+    const r = concat([realInput, realConjugate], 1);
+    const i = concat([imagInput, imagConjugate], 1);
+    const complexInput = reshape(complex(r, i), [outputShape[0], outputShape[1]]);
     ret = ifft(complexInput);
   }
   ret = real(ret);
   if (input2.rank === 3 && input2.shape[0] !== 0) {
     const temp = ret;
     const batch2 = input2.shape[0];
-    ret = reshape2(ret, [batch2, ret.shape[0] / batch2, ret.shape[1]]);
+    ret = reshape(ret, [batch2, ret.shape[0] / batch2, ret.shape[1]]);
     temp.dispose();
   }
   return ret;
@@ -46734,18 +46261,18 @@ function rfft_(input2, fftLength) {
     const begin = input2.shape.map((v) => 0);
     const size = input2.shape.map((v) => v);
     size[input2.shape.length - 1] = fftLength;
-    adjustedInput = slice2(input2, begin, size);
+    adjustedInput = slice(input2, begin, size);
     innerDimensionSize = fftLength;
   } else if (fftLength != null && fftLength > innerDimensionSize) {
     const zerosShape = input2.shape.map((v) => v);
     zerosShape[input2.shape.length - 1] = fftLength - innerDimensionSize;
-    adjustedInput = concat2([input2, zeros(zerosShape)], input2.shape.length - 1);
+    adjustedInput = concat([input2, zeros(zerosShape)], input2.shape.length - 1);
     innerDimensionSize = fftLength;
   } else {
     adjustedInput = input2;
   }
   const zerosInput = zerosLike(adjustedInput);
-  const complexInput = reshape2(complex(adjustedInput, zerosInput), [batch, innerDimensionSize]);
+  const complexInput = reshape(complex(adjustedInput, zerosInput), [batch, innerDimensionSize]);
   const ret = fft(complexInput);
   const half = Math.floor(innerDimensionSize / 2) + 1;
   const realValues = real(ret);
@@ -46754,7 +46281,7 @@ function rfft_(input2, fftLength) {
   const imagComplexConjugate = split(imagValues, [half, innerDimensionSize - half], imagValues.shape.length - 1);
   const outputShape = adjustedInput.shape.slice();
   outputShape[adjustedInput.shape.length - 1] = half;
-  return reshape2(complex(realComplexConjugate[0], imagComplexConjugate[0]), outputShape);
+  return reshape(complex(realComplexConjugate[0], imagComplexConjugate[0]), outputShape);
 }
 var rfft = /* @__PURE__ */ op({ rfft_ });
 
@@ -46773,9 +46300,9 @@ var squaredDifference = /* @__PURE__ */ op({ squaredDifference_ });
 // node_modules/@tensorflow/tfjs-core/dist/ops/squeeze.js
 function squeeze_(x, axis) {
   const $x = convertToTensor(x, "x", "squeeze", "string_or_numeric");
-  return reshape2($x, squeezeShape($x.shape, axis).newShape);
+  return reshape($x, squeezeShape($x.shape, axis).newShape);
 }
-var squeeze2 = /* @__PURE__ */ op({ squeeze_ });
+var squeeze = /* @__PURE__ */ op({ squeeze_ });
 
 // node_modules/@tensorflow/tfjs-core/dist/ops/strided_slice.js
 function stridedSlice_(x, begin, end, strides, beginMask = 0, endMask = 0, ellipsisMask = 0, newAxisMask = 0, shrinkAxisMask = 0) {
@@ -46840,7 +46367,7 @@ function getFusedDyActivation(dy, y, activation2) {
     return dy;
   }
   if (activation2 === "relu") {
-    return mul2(dy, step(y));
+    return mul(dy, step(y));
   }
   throw new Error(`Cannot compute gradient for fused activation ${activation2}.`);
 }
@@ -46850,7 +46377,7 @@ function getFusedBiasGradient(bias, dyActivation) {
   if (reduceAxes.length > 0) {
     res = sum(res, reduceAxes);
   }
-  return reshape2(res, bias.shape);
+  return reshape(res, bias.shape);
 }
 function applyActivation(x, activation2, preluActivationWeights, leakyreluAlpha) {
   if (activation2 === "linear") {
@@ -46866,7 +46393,7 @@ function applyActivation(x, activation2, preluActivationWeights, leakyreluAlpha)
   } else if (activation2 === "leakyrelu") {
     return leakyRelu(x, leakyreluAlpha);
   } else if (activation2 === "sigmoid") {
-    return sigmoid2(x);
+    return sigmoid(x);
   }
   throw new Error(`Unknown fused activation ${activation2}.`);
 }
@@ -46885,14 +46412,14 @@ function resizeBilinear_(images, size, alignCorners = false, halfPixelCenters = 
   let reshapedTo4D = false;
   if ($images.rank === 3) {
     reshapedTo4D = true;
-    batchImages = reshape2($images, [1, $images.shape[0], $images.shape[1], $images.shape[2]]);
+    batchImages = reshape($images, [1, $images.shape[0], $images.shape[1], $images.shape[2]]);
   }
   const [] = size;
   const inputs = { images: batchImages };
   const attrs = { alignCorners, halfPixelCenters, size };
   const res = ENGINE.runKernel(ResizeBilinear, inputs, attrs);
   if (reshapedTo4D) {
-    return reshape2(res, [res.shape[1], res.shape[2], res.shape[3]]);
+    return reshape(res, [res.shape[1], res.shape[2], res.shape[3]]);
   }
   return res;
 }
@@ -46909,14 +46436,14 @@ function resizeNearestNeighbor_(images, size, alignCorners = false, halfPixelCen
   let reshapedTo4D = false;
   if ($images.rank === 3) {
     reshapedTo4D = true;
-    batchImages = reshape2($images, [1, $images.shape[0], $images.shape[1], $images.shape[2]]);
+    batchImages = reshape($images, [1, $images.shape[0], $images.shape[1], $images.shape[2]]);
   }
   const [] = size;
   const inputs = { images: batchImages };
   const attrs = { alignCorners, halfPixelCenters, size };
   const res = ENGINE.runKernel(ResizeNearestNeighbor, inputs, attrs);
   if (reshapedTo4D) {
-    return reshape2(res, [res.shape[1], res.shape[2], res.shape[3]]);
+    return reshape(res, [res.shape[1], res.shape[2], res.shape[3]]);
   }
   return res;
 }
@@ -47363,14 +46890,14 @@ function getEinsumPermutation(nDims, idDims) {
   for (let i = 0; i < idDims.length; ++i) {
     permutationIndices[idDims[i]] = i;
   }
-  const expandDims10 = [];
+  const expandDims9 = [];
   for (let i = 0; i < nDims; ++i) {
     if (permutationIndices[i] === -1) {
-      expandDims10.push(i);
+      expandDims9.push(i);
     }
   }
   permutationIndices = permutationIndices.filter((d) => d !== -1);
-  return { permutationIndices, expandDims: expandDims10 };
+  return { permutationIndices, expandDims: expandDims9 };
 }
 function checkEinsumDimSizes(nDims, idDims, tensors) {
   const dimSizes = new Array(nDims);
@@ -47594,11 +47121,11 @@ function fromStringArrayToUint8(strings) {
 function prodGradFn_(x, dy, axis) {
   const expandedYShape = x.shape.slice();
   expandedYShape[axis] = 1;
-  const expandedDy = reshape2(dy, expandedYShape);
+  const expandedDy = reshape(dy, expandedYShape);
   const xCumProd = cumprod(x, axis, true, false);
   const xCumRevProd = cumprod(x, axis, true, true);
-  const dx = mul2(xCumProd, xCumRevProd);
-  return mul2(expandedDy, dx);
+  const dx = mul(xCumProd, xCumRevProd);
+  return mul(expandedDy, dx);
 }
 function prodsGradFn_(x, dy, axis) {
   const xRank = x.shape.length;
@@ -47647,21 +47174,21 @@ var divGradConfig = {
     const [a, b] = saved;
     const outShape = assertAndGetBroadcastShape(a.shape, b.shape);
     const derA = () => {
-      const res = div2(dy, cast2(b, "float32"));
+      const res = div(dy, cast(b, "float32"));
       const reduceAxes = getReductionAxes(a.shape, outShape);
       if (reduceAxes.length > 0) {
-        return reshape2(sum(res, reduceAxes), a.shape);
+        return reshape(sum(res, reduceAxes), a.shape);
       }
       return res;
     };
     const derB = () => {
-      let res = mul2(dy, cast2(a, "float32"));
+      let res = mul(dy, cast(a, "float32"));
       const reduceAxes = getReductionAxes(b.shape, outShape);
       if (reduceAxes.length > 0) {
-        res = reshape2(sum(res, reduceAxes), b.shape);
+        res = reshape(sum(res, reduceAxes), b.shape);
       }
       const tmp = square(b);
-      return neg(div2(res, cast2(tmp, "float32")));
+      return neg(div(res, cast(tmp, "float32")));
     };
     return { a: derA, b: derB };
   }
@@ -47673,7 +47200,7 @@ var reciprocalGradConfig = {
   inputsToSave: ["x"],
   gradFunc: (dy, saved) => {
     const [x] = saved;
-    return { x: () => div2(dy, neg(square(x))) };
+    return { x: () => div(dy, neg(square(x))) };
   }
 };
 
@@ -47683,8 +47210,8 @@ var relu6GradConfig = {
   inputsToSave: ["x"],
   gradFunc: (dy, saved) => {
     const [x] = saved;
-    const mask = mul2(lessEqual(x, 6), step(x));
-    return { x: () => mul2(dy, cast2(mask, "float32")) };
+    const mask = mul(lessEqual(x, 6), step(x));
+    return { x: () => mul(dy, cast(mask, "float32")) };
   }
 };
 
@@ -47694,7 +47221,7 @@ var reluGradConfig = {
   inputsToSave: ["x"],
   gradFunc: (dy, saved) => {
     const [x] = saved;
-    return { x: () => mul2(dy, cast2(step(x), "float32")) };
+    return { x: () => mul(dy, cast(step(x), "float32")) };
   }
 };
 
@@ -47704,7 +47231,7 @@ var reshapeGradConfig = {
   inputsToSave: ["x"],
   gradFunc: (dy, saved) => {
     const [x] = saved;
-    return { x: () => reshape2(dy, x.shape) };
+    return { x: () => reshape(dy, x.shape) };
   }
 };
 
@@ -47762,7 +47289,7 @@ var rsqrtGradConfig = {
   inputsToSave: ["x"],
   gradFunc: (dy, saved) => {
     const [x] = saved;
-    return { x: () => neg(div2(dy, mul2(pow(x, 1.5), 2))) };
+    return { x: () => neg(div(dy, mul(pow(x, 1.5), 2))) };
   }
 };
 
@@ -47775,9 +47302,9 @@ var selectGradConfig = {
     return {
       // TODO(julianoks): Return null for condition gradient
       // when backprop supports it.
-      condition: () => cast2(zerosLike(condition), "float32"),
-      t: () => mul2(dy, cast2(condition, dy.dtype)),
-      e: () => mul2(dy, cast2(logicalNot(condition), dy.dtype))
+      condition: () => cast(zerosLike(condition), "float32"),
+      t: () => mul(dy, cast(condition, dy.dtype)),
+      e: () => mul(dy, cast(logicalNot(condition), dy.dtype))
     };
   }
 };
@@ -47793,8 +47320,8 @@ var seluGradConfig = {
         const mask = greater(x, scalar(0));
         const scaleAlpha2 = scalar(SELU_SCALEALPHA);
         const scale2 = scalar(SELU_SCALE);
-        const greaterThanZeroDer = mul2(dy, scale2);
-        const lessEqualZeroDer = mul2(mul2(dy, scaleAlpha2), exp(cast2(x, "float32")));
+        const greaterThanZeroDer = mul(dy, scale2);
+        const lessEqualZeroDer = mul(mul(dy, scaleAlpha2), exp(cast(x, "float32")));
         return where(mask, greaterThanZeroDer, lessEqualZeroDer);
       }
     };
@@ -47807,7 +47334,7 @@ var sigmoidGradConfig = {
   outputsToSave: [true],
   gradFunc: (dy, saved) => {
     const [y] = saved;
-    return { x: () => mul2(dy, mul2(y, sub2(scalar(1), y))) };
+    return { x: () => mul(dy, mul(y, sub(scalar(1), y))) };
   }
 };
 
@@ -47825,7 +47352,7 @@ var sinGradConfig = {
   inputsToSave: ["x"],
   gradFunc: (dy, saved) => {
     const [x] = saved;
-    return { x: () => mul2(cos(cast2(x, "float32")), dy) };
+    return { x: () => mul(cos(cast(x, "float32")), dy) };
   }
 };
 
@@ -47835,7 +47362,7 @@ var sinhGradConfig = {
   inputsToSave: ["x"],
   gradFunc: (dy, saved) => {
     const [x] = saved;
-    return { x: () => mul2(cosh(cast2(x, "float32")), dy) };
+    return { x: () => mul(cosh(cast(x, "float32")), dy) };
   }
 };
 
@@ -47864,9 +47391,9 @@ var softmaxGradConfig = {
     const [y] = saved;
     const { dim } = attrs;
     const keepDims = true;
-    const dyTimesY = mul2(dy, y);
+    const dyTimesY = mul(dy, y);
     return {
-      logits: () => sub2(dyTimesY, mul2(sum(dyTimesY, [dim], keepDims), y))
+      logits: () => sub(dyTimesY, mul(sum(dyTimesY, [dim], keepDims), y))
     };
   }
 };
@@ -47877,7 +47404,7 @@ var softplusGradConfig = {
   inputsToSave: ["x"],
   gradFunc: (dy, saved) => {
     const [x] = saved;
-    return { x: () => mul2(dy, sigmoid2(x)) };
+    return { x: () => mul(dy, sigmoid(x)) };
   }
 };
 
@@ -47895,7 +47422,7 @@ var splitVGradConfig = {
   kernelName: SplitV,
   gradFunc: (dy, saved, attrs) => {
     const { axis } = attrs;
-    return { x: () => concat2(dy, axis) };
+    return { x: () => concat(dy, axis) };
   }
 };
 
@@ -47905,7 +47432,7 @@ var sqrtGradConfig = {
   inputsToSave: ["x"],
   gradFunc: (dy, saved) => {
     const [x] = saved;
-    return { x: () => div2(dy, mul2(sqrt(cast2(x, "float32")), 2)) };
+    return { x: () => div(dy, mul(sqrt(cast(x, "float32")), 2)) };
   }
 };
 
@@ -47915,7 +47442,7 @@ var squareGradConfig = {
   inputsToSave: ["x"],
   gradFunc: (dy, saved) => {
     const [x] = saved;
-    return { x: () => mul2(dy, mul2(cast2(x, "float32"), 2)) };
+    return { x: () => mul(dy, mul(cast(x, "float32"), 2)) };
   }
 };
 
@@ -47926,8 +47453,8 @@ var squaredDifferenceGradConfig = {
   gradFunc: (dy, saved) => {
     const [a, b] = saved;
     const two = scalar(2);
-    const derA = () => mul2(dy, mul2(two, sub2(a, b)));
-    const derB = () => mul2(dy, mul2(two, sub2(b, a)));
+    const derA = () => mul(dy, mul(two, sub(a, b)));
+    const derB = () => mul(dy, mul(two, sub(b, a)));
     return { a: derA, b: derB };
   }
 };
@@ -47953,7 +47480,7 @@ var subGradConfig = {
       if (reduceAxes.length > 0) {
         res = sum(res, reduceAxes);
       }
-      return reshape2(res, a.shape);
+      return reshape(res, a.shape);
     };
     const derB = () => {
       let res = dy;
@@ -47961,7 +47488,7 @@ var subGradConfig = {
       if (reduceAxes.length > 0) {
         res = sum(res, reduceAxes);
       }
-      return reshape2(neg(res), b.shape);
+      return reshape(neg(res), b.shape);
     };
     return { a: derA, b: derB };
   }
@@ -47979,8 +47506,8 @@ var sumGradConfig = {
     axes.forEach((axis2) => {
       expandedDyShape[axis2] = 1;
     });
-    const expandedDy = reshape2(dy, expandedDyShape);
-    const derX = mul2(expandedDy, ones2(x.shape, "float32"));
+    const expandedDy = reshape(dy, expandedDyShape);
+    const derX = mul(expandedDy, ones2(x.shape, "float32"));
     return { x: () => derX };
   }
 };
@@ -47991,7 +47518,7 @@ var tanGradConfig = {
   inputsToSave: ["x"],
   gradFunc: (dy, saved) => {
     const [x] = saved;
-    return { x: () => div2(dy, square(cos(x))) };
+    return { x: () => div(dy, square(cos(x))) };
   }
 };
 
@@ -48001,7 +47528,7 @@ var tanhGradConfig = {
   outputsToSave: [true],
   gradFunc: (dy, saved) => {
     const [y] = saved;
-    return { x: () => mul2(sub2(scalar(1), square(y)), dy) };
+    return { x: () => mul(sub(scalar(1), square(y)), dy) };
   }
 };
 
@@ -48016,12 +47543,12 @@ var tileGradConfig = {
       let xGrad = zerosLike(x);
       if (x.rank === 1) {
         for (let i = 0; i < reps[0]; ++i) {
-          xGrad = add3(xGrad, slice2(dy, [i * x.shape[0]], [x.shape[0]]));
+          xGrad = add2(xGrad, slice(dy, [i * x.shape[0]], [x.shape[0]]));
         }
       } else if (x.rank === 2) {
         for (let i = 0; i < reps[0]; ++i) {
           for (let j = 0; j < reps[1]; ++j) {
-            xGrad = add3(xGrad, slice2(dy, [i * x.shape[0], j * x.shape[1]], [
+            xGrad = add2(xGrad, slice(dy, [i * x.shape[0], j * x.shape[1]], [
               x.shape[0],
               x.shape[1]
             ]));
@@ -48031,7 +47558,7 @@ var tileGradConfig = {
         for (let i = 0; i < reps[0]; ++i) {
           for (let j = 0; j < reps[1]; ++j) {
             for (let k = 0; k < reps[2]; ++k) {
-              xGrad = add3(xGrad, slice2(dy, [i * x.shape[0], j * x.shape[1], k * x.shape[2]], [x.shape[0], x.shape[1], x.shape[2]]));
+              xGrad = add2(xGrad, slice(dy, [i * x.shape[0], j * x.shape[1], k * x.shape[2]], [x.shape[0], x.shape[1], x.shape[2]]));
             }
           }
         }
@@ -48040,7 +47567,7 @@ var tileGradConfig = {
           for (let j = 0; j < reps[1]; ++j) {
             for (let k = 0; k < reps[2]; ++k) {
               for (let l = 0; l < reps[3]; ++l) {
-                xGrad = add3(xGrad, slice2(dy, [
+                xGrad = add2(xGrad, slice(dy, [
                   i * x.shape[0],
                   j * x.shape[1],
                   k * x.shape[2],
@@ -48098,7 +47625,7 @@ function gatherDropNegatives(x, indices) {
   let isPositive = greaterEqual(indices, scalar(0, "int32"));
   const numIters = gathered.rank - isPositive.rank;
   for (let i = 0; i < numIters; ++i) {
-    isPositive = expandDims2(isPositive, i + 1);
+    isPositive = expandDims(isPositive, i + 1);
   }
   isPositive = logicalAnd(isPositive, ones2(gathered.shape, "bool"));
   const zeroSlice = zerosLike(gathered);
@@ -48246,7 +47773,7 @@ getGlobalTensorClass().prototype.acosh = function() {
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/add.js
 getGlobalTensorClass().prototype.add = function(b) {
   this.throwIfDisposed();
-  return add3(this, b);
+  return add2(this, b);
 };
 
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/all.js
@@ -48277,43 +47804,43 @@ getGlobalTensorClass().prototype.argMin = function(axis) {
 getGlobalTensorClass().prototype.asScalar = function() {
   this.throwIfDisposed();
   assert(this.size === 1, () => "The array must have only 1 element.");
-  return reshape2(this, []);
+  return reshape(this, []);
 };
 
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/as_type.js
 getGlobalTensorClass().prototype.asType = function(dtype) {
   this.throwIfDisposed();
-  return cast2(this, dtype);
+  return cast(this, dtype);
 };
 
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/as1d.js
 getGlobalTensorClass().prototype.as1D = function() {
   this.throwIfDisposed();
-  return reshape2(this, [this.size]);
+  return reshape(this, [this.size]);
 };
 
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/as2d.js
 getGlobalTensorClass().prototype.as2D = function(rows, columns) {
   this.throwIfDisposed();
-  return reshape2(this, [rows, columns]);
+  return reshape(this, [rows, columns]);
 };
 
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/as3d.js
 getGlobalTensorClass().prototype.as3D = function(rows, columns, depth) {
   this.throwIfDisposed();
-  return reshape2(this, [rows, columns, depth]);
+  return reshape(this, [rows, columns, depth]);
 };
 
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/as4d.js
 getGlobalTensorClass().prototype.as4D = function(rows, columns, depth, depth2) {
   this.throwIfDisposed();
-  return reshape2(this, [rows, columns, depth, depth2]);
+  return reshape(this, [rows, columns, depth, depth2]);
 };
 
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/as5d.js
 getGlobalTensorClass().prototype.as5D = function(rows, columns, depth, depth2, depth3) {
   this.throwIfDisposed();
-  return reshape2(this, [rows, columns, depth, depth2, depth3]);
+  return reshape(this, [rows, columns, depth, depth2, depth3]);
 };
 
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/asin.js
@@ -48373,7 +47900,7 @@ getGlobalTensorClass().prototype.broadcastTo = function(shape) {
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/cast.js
 getGlobalTensorClass().prototype.cast = function(dtype) {
   this.throwIfDisposed();
-  return cast2(this, dtype);
+  return cast(this, dtype);
 };
 
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/ceil.js
@@ -48391,10 +47918,10 @@ getGlobalTensorClass().prototype.clipByValue = function(min6, max8) {
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/concat.js
 getGlobalTensorClass().prototype.concat = function(x, axis) {
   this.throwIfDisposed();
-  if (x instanceof Tensor2) {
+  if (x instanceof Tensor) {
     x = [x];
   }
-  return concat2([this, ...x], axis);
+  return concat([this, ...x], axis);
 };
 
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/conv1d.js
@@ -48466,7 +47993,7 @@ getGlobalTensorClass().prototype.divNoNan = function(b) {
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/div.js
 getGlobalTensorClass().prototype.div = function(b) {
   this.throwIfDisposed();
-  return div2(this, b);
+  return div(this, b);
 };
 
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/dot.js
@@ -48508,7 +48035,7 @@ getGlobalTensorClass().prototype.exp = function() {
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/expand_dims.js
 getGlobalTensorClass().prototype.expandDims = function(axis) {
   this.throwIfDisposed();
-  return expandDims2(this, axis);
+  return expandDims(this, axis);
 };
 
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/expm1.js
@@ -48526,7 +48053,7 @@ getGlobalTensorClass().prototype.fft = function() {
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/flatten.js
 getGlobalTensorClass().prototype.flatten = function() {
   this.throwIfDisposed();
-  return reshape2(this, [this.size]);
+  return reshape(this, [this.size]);
 };
 
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/floor.js
@@ -48724,7 +48251,7 @@ getGlobalTensorClass().prototype.mod = function(b) {
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/mul.js
 getGlobalTensorClass().prototype.mul = function(b) {
   this.throwIfDisposed();
-  return mul2(this, b);
+  return mul(this, b);
 };
 
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/neg.js
@@ -48808,13 +48335,13 @@ getGlobalTensorClass().prototype.relu6 = function() {
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/reshape_as.js
 getGlobalTensorClass().prototype.reshapeAs = function(x) {
   this.throwIfDisposed();
-  return reshape2(this, x.shape);
+  return reshape(this, x.shape);
 };
 
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/reshape.js
 getGlobalTensorClass().prototype.reshape = function(shape) {
   this.throwIfDisposed();
-  return reshape2(this, shape);
+  return reshape(this, shape);
 };
 
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/resize_bilinear.js
@@ -48868,7 +48395,7 @@ getGlobalTensorClass().prototype.separableConv2d = function(depthwiseFilter, poi
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/sigmoid.js
 getGlobalTensorClass().prototype.sigmoid = function() {
   this.throwIfDisposed();
-  return sigmoid2(this);
+  return sigmoid(this);
 };
 
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/sign.js
@@ -48892,7 +48419,7 @@ getGlobalTensorClass().prototype.sinh = function() {
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/slice.js
 getGlobalTensorClass().prototype.slice = function(begin, size) {
   this.throwIfDisposed();
-  return slice2(this, begin, size);
+  return slice(this, begin, size);
 };
 
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/softmax.js
@@ -48940,13 +48467,13 @@ getGlobalTensorClass().prototype.squaredDifference = function(b) {
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/squeeze.js
 getGlobalTensorClass().prototype.squeeze = function(axis) {
   this.throwIfDisposed();
-  return squeeze2(this, axis);
+  return squeeze(this, axis);
 };
 
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/stack.js
 getGlobalTensorClass().prototype.stack = function(x, axis) {
   this.throwIfDisposed();
-  const tensorsToBeStacked = x instanceof Tensor2 ? [this, x] : [this, ...x];
+  const tensorsToBeStacked = x instanceof Tensor ? [this, x] : [this, ...x];
   return stack(tensorsToBeStacked, axis);
 };
 
@@ -48965,7 +48492,7 @@ getGlobalTensorClass().prototype.stridedSlice = function(begin, end, strides, be
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/sub.js
 getGlobalTensorClass().prototype.sub = function(b) {
   this.throwIfDisposed();
-  return sub2(this, b);
+  return sub(this, b);
 };
 
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/sum.js
@@ -48995,19 +48522,19 @@ getGlobalTensorClass().prototype.tile = function(reps) {
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/to_bool.js
 getGlobalTensorClass().prototype.toBool = function() {
   this.throwIfDisposed();
-  return cast2(this, "bool");
+  return cast(this, "bool");
 };
 
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/to_float.js
 getGlobalTensorClass().prototype.toFloat = function() {
   this.throwIfDisposed();
-  return cast2(this, "float32");
+  return cast(this, "float32");
 };
 
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/to_int.js
 getGlobalTensorClass().prototype.toInt = function() {
   this.throwIfDisposed();
-  return cast2(this, "int32");
+  return cast(this, "int32");
 };
 
 // node_modules/@tensorflow/tfjs-core/dist/public/chained_ops/topk.js
@@ -49553,10 +49080,10 @@ function imageDataFormat() {
 }
 
 // node_modules/@tensorflow/tfjs-layers/dist/backend/tfjs_backend.js
-function cast4(x, dtype) {
+function cast3(x, dtype) {
   return tfc.cast(x, dtype);
 }
-function expandDims3(x, axis = -1) {
+function expandDims2(x, axis = -1) {
   const outShape = x.shape.slice();
   if (axis < 0) {
     axis = outShape.length + axis + 1;
@@ -49569,7 +49096,7 @@ function repeat(x, n) {
     if (x.shape.length !== 2) {
       throw new ValueError(`repeat() expects a rank-2 tensor, but received a rank-${x.shape.length} tensor.`);
     }
-    const y = expandDims3(x, 1);
+    const y = expandDims2(x, 1);
     return tile3(y, [1, n, 1]);
   });
 }
@@ -52046,7 +51573,7 @@ __export(exports_layers_exports, {
   RNN: () => RNN,
   RNNCell: () => RNNCell,
   activation: () => activation,
-  add: () => add21,
+  add: () => add20,
   alphaDropout: () => alphaDropout,
   average: () => average,
   averagePooling1d: () => averagePooling1d,
@@ -52109,7 +51636,7 @@ __export(exports_layers_exports, {
   reLU: () => reLU,
   repeatVector: () => repeatVector,
   rescaling: () => rescaling,
-  reshape: () => reshape12,
+  reshape: () => reshape11,
   resizing: () => resizing,
   rnn: () => rnn2,
   separableConv2d: () => separableConv2d3,
@@ -52762,12 +52289,12 @@ var import_tfjs_core14 = __toESM(require_tf_core_node());
 function binaryAccuracy(yTrue, yPred) {
   return (0, import_tfjs_core14.tidy)(() => {
     const threshold2 = tfc5.mul(0.5, tfc5.onesLike(yPred));
-    const yPredThresholded = cast4(tfc5.greater(yPred, threshold2), yTrue.dtype);
+    const yPredThresholded = cast3(tfc5.greater(yPred, threshold2), yTrue.dtype);
     return tfc5.mean(tfc5.equal(yTrue, yPredThresholded), -1);
   });
 }
 function categoricalAccuracy(yTrue, yPred) {
-  return (0, import_tfjs_core14.tidy)(() => cast4(tfc5.equal(tfc5.argMax(yTrue, -1), tfc5.argMax(yPred, -1)), "float32"));
+  return (0, import_tfjs_core14.tidy)(() => cast3(tfc5.equal(tfc5.argMax(yTrue, -1), tfc5.argMax(yPred, -1)), "float32"));
 }
 function truePositives(yTrue, yPred) {
   return (0, import_tfjs_core14.tidy)(() => {
@@ -54455,7 +53982,7 @@ function ensureTensorsRank2OrHigher(tensors) {
   for (let i = 0; i < tensors.length; ++i) {
     const tensor4 = tensors[i];
     if (tensor4.rank === 1) {
-      outs.push(expandDims3(tensor4, 1));
+      outs.push(expandDims2(tensor4, 1));
     } else if (tensor4.rank === 0) {
       throw new Error("Expected tensor to be at least 1D, but received a 0D tensor (scalar).");
     } else {
@@ -58456,7 +57983,7 @@ var RNN = class _RNN extends Layer {
     return (0, import_tfjs_core27.tidy)(() => {
       let initialState = tfc13.zeros(inputs.shape);
       initialState = tfc13.sum(initialState, [1, 2]);
-      initialState = expandDims3(initialState);
+      initialState = expandDims2(initialState);
       if (Array.isArray(this.cell.stateSize)) {
         return this.cell.stateSize.map((dim) => dim > 1 ? tile3(initialState, [1, dim]) : initialState);
       } else {
@@ -59928,7 +59455,7 @@ var Embedding = class extends Layer {
       this.invokeCallHook(inputs, kwargs);
       let input2 = getExactlyOneTensor(inputs);
       if (input2.dtype !== "int32") {
-        input2 = cast4(input2, "int32");
+        input2 = cast3(input2, "int32");
       }
       const output = gather3(this.embeddings.read(), (0, import_tfjs_core30.reshape)(input2, [input2.size]));
       return (0, import_tfjs_core30.reshape)(output, getExactlyOneShape(this.computeOutputShape(input2.shape)));
@@ -60046,7 +59573,7 @@ var Merge = class extends Layer {
           for (let x of inputs) {
             const xNDim = x.rank;
             for (let k = 0; k < maxNDim - xNDim; ++k) {
-              x = expandDims3(x, 1);
+              x = expandDims2(x, 1);
             }
             reshapedInputs.push(x);
           }
@@ -60590,7 +60117,7 @@ var AlphaDropout = class extends Layer {
           const scale2 = 1.0507009873554805;
           const alphaP = -alpha * scale2;
           let keptIdx = (0, import_tfjs_core32.greaterEqual)((0, import_tfjs_core32.randomUniform)(noiseShape), this.rate);
-          keptIdx = cast4(keptIdx, "float32");
+          keptIdx = cast3(keptIdx, "float32");
           const a = ((1 - this.rate) * (1 + this.rate * alphaP ** 2)) ** -0.5;
           const b = -a * alphaP * this.rate;
           const x = (0, import_tfjs_core32.add)((0, import_tfjs_core32.mul)(input2, keptIdx), (0, import_tfjs_core32.mul)((0, import_tfjs_core32.add)(keptIdx, -1), alphaP));
@@ -61115,7 +60642,7 @@ var Pooling1D = class extends Layer {
   call(inputs, kwargs) {
     return (0, import_tfjs_core35.tidy)(() => {
       this.invokeCallHook(inputs, kwargs);
-      inputs = expandDims3(getExactlyOneTensor(inputs), 2);
+      inputs = expandDims2(getExactlyOneTensor(inputs), 2);
       const output = this.poolingFunction(getExactlyOneTensor(inputs), [this.poolSize[0], 1], [this.strides[0], 1], this.padding, "channelsLast");
       return tfc18.squeeze(output, [2]);
     });
@@ -61821,7 +61348,7 @@ var Rescaling = class extends Layer {
     return (0, import_tfjs_core37.tidy)(() => {
       inputs = getExactlyOneTensor(inputs);
       if (inputs.dtype !== "float32") {
-        inputs = cast4(inputs, "float32");
+        inputs = cast3(inputs, "float32");
       }
       return (0, import_tfjs_core37.add)((0, import_tfjs_core37.mul)(inputs, this.scale), this.offset);
     });
@@ -61863,15 +61390,15 @@ var CenterCrop = class extends Layer {
       const cropSize = [height, width];
       const cropped = cropAndResize(input2, boxes, boxInd, cropSize, "nearest");
       if (isRank3) {
-        return cast4(getExactlyOneTensor((0, import_tfjs_core38.unstack)(cropped)), dtype);
+        return cast3(getExactlyOneTensor((0, import_tfjs_core38.unstack)(cropped)), dtype);
       }
-      return cast4(cropped, dtype);
+      return cast3(cropped, dtype);
     });
   }
   upsize(inputs, height, width, dtype) {
     return (0, import_tfjs_core38.tidy)(() => {
       const outputs = resizeBilinear2(inputs, [height, width]);
-      return cast4(outputs, dtype);
+      return cast3(outputs, dtype);
     });
   }
   call(inputs, kwargs) {
@@ -61930,7 +61457,7 @@ var import_tfjs_core40 = __toESM(require_tf_core_node());
 function encodeCategoricalInputs(inputs, outputMode, depth, weights) {
   let input2 = getExactlyOneTensor(inputs);
   if (input2.dtype !== "int32") {
-    input2 = cast4(input2, "int32");
+    input2 = cast3(input2, "int32");
   }
   if (outputMode === "int") {
     return input2;
@@ -62001,7 +61528,7 @@ var CategoryEncoding = class extends Layer {
     return (0, import_tfjs_core41.tidy)(() => {
       inputs = getExactlyOneTensor(inputs);
       if (inputs.dtype !== "int32") {
-        inputs = cast4(inputs, "int32");
+        inputs = cast3(inputs, "int32");
       }
       let countWeights;
       if (typeof kwargs["countWeights"] !== "undefined") {
@@ -62251,7 +61778,7 @@ function flatten3(args) {
 function repeatVector(args) {
   return new RepeatVector(args);
 }
-function reshape12(args) {
+function reshape11(args) {
   return new Reshape2(args);
 }
 function permute(args) {
@@ -62260,7 +61787,7 @@ function permute(args) {
 function embedding(args) {
   return new Embedding(args);
 }
-function add21(args) {
+function add20(args) {
   return new Add2(args);
 }
 function average(args) {
@@ -62620,18 +62147,18 @@ __export(dist_exports, {
 });
 
 // node_modules/@tensorflow/tfjs-data/dist/dataset.js
-var tf5 = __toESM(require_tf_core_node());
+var tf4 = __toESM(require_tf_core_node());
 var seedrandom2 = __toESM(require_seedrandom2());
 
 // node_modules/@tensorflow/tfjs-data/dist/iterators/lazy_iterator.js
-var tf4 = __toESM(require_tf_core_node());
+var tf3 = __toESM(require_tf_core_node());
 var seedrandom = __toESM(require_seedrandom2());
 
 // node_modules/@tensorflow/tfjs-data/dist/util/deep_clone.js
-var tf3 = __toESM(require_tf_core_node());
+var tf2 = __toESM(require_tf_core_node());
 
 // node_modules/@tensorflow/tfjs-data/dist/util/deep_map.js
-var tf2 = __toESM(require_tf_core_node());
+var tf = __toESM(require_tf_core_node());
 function deepMap(input2, mapFn) {
   return deepMapInternal(input2, mapFn);
 }
@@ -62715,7 +62242,7 @@ async function deepMapAndAwaitAll(input2, mapFn) {
   deepMapInternal(input2, mapFn, seen);
   for (const key of Array.from(seen.keys())) {
     const value = seen.get(key);
-    if (tf2.util.isPromise(value)) {
+    if (tf.util.isPromise(value)) {
       const mappedValue = await value;
       seen.set(key, mappedValue);
     }
@@ -62725,16 +62252,16 @@ async function deepMapAndAwaitAll(input2, mapFn) {
 }
 function isIterable2(obj) {
   let isTextDecoder = false;
-  if (tf2.env().get("IS_BROWSER")) {
+  if (tf.env().get("IS_BROWSER")) {
     isTextDecoder = obj instanceof TextDecoder;
   } else {
     const { StringDecoder } = require_string_decoder();
     isTextDecoder = obj instanceof StringDecoder;
   }
-  return obj != null && !ArrayBuffer.isView(obj) && (Array.isArray(obj) || typeof obj === "object" && !(obj instanceof tf2.Tensor) && !(obj instanceof Promise) && !isTextDecoder);
+  return obj != null && !ArrayBuffer.isView(obj) && (Array.isArray(obj) || typeof obj === "object" && !(obj instanceof tf.Tensor) && !(obj instanceof Promise) && !isTextDecoder);
 }
 function canTensorify(obj) {
-  return obj == null || isPrimitive(obj) || Array.isArray(obj) || typeof obj === "object" && obj instanceof tf2.Tensor || tf2.util.isTypedArray(obj);
+  return obj == null || isPrimitive(obj) || Array.isArray(obj) || typeof obj === "object" && obj instanceof tf.Tensor || tf.util.isTypedArray(obj);
 }
 function isPrimitive(value) {
   return value === null || typeof value !== "object" && typeof value !== "function";
@@ -62745,7 +62272,7 @@ function deepClone(container) {
   return deepMap(container, cloneIfTensor);
 }
 function cloneIfTensor(item) {
-  if (item instanceof tf3.Tensor) {
+  if (item instanceof tf2.Tensor) {
     return { value: item.clone(), recurse: false };
   } else if (isIterable2(item)) {
     return { value: null, recurse: true };
@@ -63303,7 +62830,7 @@ var SkipIterator = class extends LazyIterator {
       if (skipped.done) {
         return skipped;
       }
-      tf4.dispose(skipped.value);
+      tf3.dispose(skipped.value);
     }
     return this.upstream.next();
   }
@@ -63375,7 +62902,7 @@ var FilterIterator = class extends LazyIterator {
       if (item.done || this.predicate(item.value)) {
         return item;
       }
-      tf4.dispose(item.value);
+      tf3.dispose(item.value);
     }
   }
 };
@@ -63393,11 +62920,11 @@ var MapIterator = class extends LazyIterator {
     if (item.done) {
       return { value: null, done: true };
     }
-    const inputTensors = tf4.tensor_util.getTensorsInContainer(item.value);
+    const inputTensors = tf3.tensor_util.getTensorsInContainer(item.value);
     const mapped = this.transform(item.value);
-    const outputTensors = tf4.tensor_util.getTensorsInContainer(mapped);
+    const outputTensors = tf3.tensor_util.getTensorsInContainer(mapped);
     for (const t of inputTensors) {
-      if (!tf4.tensor_util.isTensorInList(t, outputTensors)) {
+      if (!tf3.tensor_util.isTensorInList(t, outputTensors)) {
         t.dispose();
       }
     }
@@ -63445,11 +62972,11 @@ var AsyncMapIterator = class extends LazyIterator {
     if (item.done) {
       return { value: null, done: true };
     }
-    const inputTensors = tf4.tensor_util.getTensorsInContainer(item.value);
+    const inputTensors = tf3.tensor_util.getTensorsInContainer(item.value);
     const mapped = await this.transform(item.value);
-    const outputTensors = tf4.tensor_util.getTensorsInContainer(mapped);
+    const outputTensors = tf3.tensor_util.getTensorsInContainer(mapped);
     for (const t of inputTensors) {
-      if (!tf4.tensor_util.isTensorInList(t, outputTensors)) {
+      if (!tf3.tensor_util.isTensorInList(t, outputTensors)) {
         t.dispose();
       }
     }
@@ -63489,12 +63016,12 @@ var FlatmapIterator = class extends OneToManyIterator {
     if (item.done) {
       return false;
     }
-    const inputTensors = tf4.tensor_util.getTensorsInContainer(item.value);
+    const inputTensors = tf3.tensor_util.getTensorsInContainer(item.value);
     const mappedArray = this.transform(item.value);
-    const outputTensors = tf4.tensor_util.getTensorsInContainer(mappedArray);
+    const outputTensors = tf3.tensor_util.getTensorsInContainer(mappedArray);
     this.outputQueue.pushAll(mappedArray);
     for (const t of inputTensors) {
-      if (!tf4.tensor_util.isTensorInList(t, outputTensors)) {
+      if (!tf3.tensor_util.isTensorInList(t, outputTensors)) {
         t.dispose();
       }
     }
@@ -63629,7 +63156,7 @@ var ShuffleIterator = class extends PrefetchIterator {
     this.upstream = upstream;
     this.windowSize = windowSize;
     this.upstreamExhausted = false;
-    this.random = seedrandom.alea(seed || tf4.util.now().toString());
+    this.random = seedrandom.alea(seed || tf3.util.now().toString());
     this.lastRead = Promise.resolve({ value: null, done: false });
   }
   async next() {
@@ -63727,7 +63254,7 @@ var Dataset = class {
    */
   batch(batchSize, smallLastBatch = true) {
     const base = this;
-    tf5.util.assert(batchSize > 0, () => `batchSize needs to be positive, but it is
+    tf4.util.assert(batchSize > 0, () => `batchSize needs to be positive, but it is
       ${batchSize}`);
     let size;
     if (this.size === Infinity || this.size == null) {
@@ -63793,7 +63320,7 @@ var Dataset = class {
       size = null;
     }
     return datasetFromIteratorFn(async () => {
-      return (await base.iterator()).filter((x) => tf5.tidy(() => predicate(x)));
+      return (await base.iterator()).filter((x) => tf4.tidy(() => predicate(x)));
     }, size);
   }
   /**
@@ -63833,7 +63360,7 @@ var Dataset = class {
   map(transform3) {
     const base = this;
     return datasetFromIteratorFn(async () => {
-      return (await base.iterator()).map((x) => tf5.tidy(() => transform3(x)));
+      return (await base.iterator()).map((x) => tf4.tidy(() => transform3(x)));
     }, this.size);
   }
   /**
@@ -63975,7 +63502,7 @@ var Dataset = class {
       }
     }
     const base = this;
-    const random = seedrandom2.alea(seed || tf5.util.now().toString());
+    const random = seedrandom2.alea(seed || tf4.util.now().toString());
     return datasetFromIteratorFn(async () => {
       let seed2 = random.int32();
       if (reshuffleEachIteration) {
@@ -64114,10 +63641,10 @@ function batchConcat(arrays) {
   if (arrays.length === 0) {
     throw new Error("Can't make a batch of zero elements.");
   }
-  if (arrays[0] instanceof tf5.Tensor) {
-    return tf5.stack(arrays);
+  if (arrays[0] instanceof tf4.Tensor) {
+    return tf4.stack(arrays);
   } else {
-    return tf5.tensor(arrays);
+    return tf4.tensor(arrays);
   }
 }
 
@@ -64917,8 +64444,8 @@ var FileChunkIterator = class extends ByteChunkIterator {
         fileReader.onerror = (event) => {
           return reject(new Error(event.type));
         };
-        const slice6 = this.file.slice(this.offset, end);
-        fileReader.readAsArrayBuffer(slice6);
+        const slice5 = this.file.slice(this.offset, end);
+        fileReader.readAsArrayBuffer(slice5);
       }
       this.offset = end;
     });
@@ -65407,7 +64934,7 @@ function castImpl(values, shape, inputType, dtype) {
   }
   throw new Error(`Error in Cast: failed to cast ${inputType} to ${dtype}`);
 }
-function cast14(args) {
+function cast13(args) {
   const { inputs, backend: backend2, attrs } = args;
   const { x } = inputs;
   const { dtype } = attrs;
@@ -65416,7 +64943,7 @@ function cast14(args) {
       return identity2({ inputs: { x }, backend: backend2 });
     }
     const zerosTensorInfo = zeros8(backend2, x.shape, x.dtype);
-    const floatX = cast14({ inputs: { x }, backend: backend2, attrs: { dtype: "float32" } });
+    const floatX = cast13({ inputs: { x }, backend: backend2, attrs: { dtype: "float32" } });
     const result = complex2({ inputs: { real: floatX, imag: zerosTensorInfo }, backend: backend2 });
     backend2.disposeIntermediateTensorInfo(zerosTensorInfo);
     backend2.disposeIntermediateTensorInfo(floatX);
@@ -65424,7 +64951,7 @@ function cast14(args) {
   }
   if (x.dtype === "complex64") {
     const realPart = real2({ inputs: { input: x }, backend: backend2 });
-    const result = cast14({ inputs: { x: realPart }, backend: backend2, attrs: { dtype } });
+    const result = cast13({ inputs: { x: realPart }, backend: backend2, attrs: { dtype } });
     backend2.disposeIntermediateTensorInfo(realPart);
     return result;
   }
@@ -65439,7 +64966,7 @@ function cast14(args) {
 var castConfig = {
   kernelName: import_tfjs_core61.Cast,
   backendName: "cpu",
-  kernelFunc: cast14
+  kernelFunc: cast13
 };
 
 // node_modules/@tensorflow/tfjs-backend-cpu/dist/utils/binary_utils.js
@@ -65468,13 +64995,13 @@ function binaryKernelFunc(name, simpleImpl, complexImpl, dtype) {
     const { a, b } = inputs;
     const cpuBackend = backend2;
     if (a.dtype === "complex64" || b.dtype === "complex64") {
-      const $aComplex = cast14({ inputs: { x: a }, backend: cpuBackend, attrs: { dtype: "complex64" } });
+      const $aComplex = cast13({ inputs: { x: a }, backend: cpuBackend, attrs: { dtype: "complex64" } });
       const $aComplexVals = cpuBackend.data.get($aComplex.dataId);
       const aReal = $aComplexVals.complexTensorInfos.real;
       const aImag = $aComplexVals.complexTensorInfos.imag;
       const aRealVals = cpuBackend.data.get(aReal.dataId).values;
       const aImagVals = cpuBackend.data.get(aImag.dataId).values;
-      const $bComplex = cast14({ inputs: { x: b }, backend: cpuBackend, attrs: { dtype: "complex64" } });
+      const $bComplex = cast13({ inputs: { x: b }, backend: cpuBackend, attrs: { dtype: "complex64" } });
       const $bComplexVals = cpuBackend.data.get($bComplex.dataId);
       const bReal = $bComplexVals.complexTensorInfos.real;
       const bImag = $bComplexVals.complexTensorInfos.imag;
@@ -65545,11 +65072,11 @@ var addImpl = createSimpleBinaryKernelImpl((a, b) => a + b);
 var addComplexImpl = createComplexBinaryKernelImpl((aReal, aImag, bReal, bImag) => {
   return { real: aReal + bReal, imag: aImag + bImag };
 });
-var add22 = binaryKernelFunc(import_tfjs_core63.Add, addImpl, addComplexImpl);
+var add21 = binaryKernelFunc(import_tfjs_core63.Add, addImpl, addComplexImpl);
 var addConfig = {
   kernelName: import_tfjs_core63.Add,
   backendName: "cpu",
-  kernelFunc: add22
+  kernelFunc: add21
 };
 
 // node_modules/@tensorflow/tfjs-backend-cpu/dist/kernels/Bincount_impl.js
@@ -66112,8 +65639,8 @@ function writeValueSlices(paramsDenseValues, paramsDenseValuesShape, valueSlices
   const denseM = computeFlatOuterDims(paramsDenseValuesShape, 2)[1];
   const valuesM = computeFlatOuterDims(valuesShape, 2)[1];
   let outPos = 0;
-  for (const slice6 of valueSlices) {
-    for (let i = slice6[0]; i < slice6[1]; ++i) {
+  for (const slice5 of valueSlices) {
+    for (let i = slice5[0]; i < slice5[1]; ++i) {
       for (let j = 0; j < valueSize; ++j) {
         values[outPos * valuesM + j] = paramsDenseValues[i * denseM + j];
       }
@@ -66639,11 +66166,11 @@ function scatterImpl(indices, updates, shape, outputSize, sliceSize, numUpdates,
 // node_modules/@tensorflow/tfjs-backend-cpu/dist/kernels/Sigmoid.js
 var import_tfjs_core98 = __toESM(require_tf_core_node());
 var sigmoidImpl = createSimpleUnaryImpl((xi) => 1 / (1 + Math.exp(-xi)));
-var sigmoid4 = unaryKernelFunc(import_tfjs_core98.Sigmoid, (xi) => 1 / (1 + Math.exp(-xi)));
+var sigmoid3 = unaryKernelFunc(import_tfjs_core98.Sigmoid, (xi) => 1 / (1 + Math.exp(-xi)));
 var sigmoidConfig = {
   kernelName: import_tfjs_core98.Sigmoid,
   backendName: "cpu",
-  kernelFunc: sigmoid4
+  kernelFunc: sigmoid3
 };
 
 // node_modules/@tensorflow/tfjs-backend-cpu/dist/kernels/Slice.js
@@ -66672,7 +66199,7 @@ function sliceImpl(vals, begin, size, shape, dtype) {
   }
   return outBuf.values;
 }
-function slice4(args) {
+function slice3(args) {
   const { inputs, backend: backend2, attrs } = args;
   const { x } = inputs;
   const { begin, size } = attrs;
@@ -66686,7 +66213,7 @@ function slice4(args) {
 var sliceConfig = {
   kernelName: import_tfjs_core99.Slice,
   backendName: "cpu",
-  kernelFunc: slice4
+  kernelFunc: slice3
 };
 
 // node_modules/@tensorflow/tfjs-backend-cpu/dist/kernels/SparseFillEmptyRows_impl.js
@@ -67193,11 +66720,11 @@ var subImpl = createSimpleBinaryKernelImpl((aValue, bValue) => aValue - bValue);
 var subComplexImpl = createComplexBinaryKernelImpl((aReal, aImag, bReal, bImag) => {
   return { real: aReal - bReal, imag: aImag - bImag };
 });
-var sub8 = binaryKernelFunc(import_tfjs_core110.Sub, subImpl, subComplexImpl);
+var sub7 = binaryKernelFunc(import_tfjs_core110.Sub, subImpl, subComplexImpl);
 var subConfig = {
   kernelName: import_tfjs_core110.Sub,
   backendName: "cpu",
-  kernelFunc: sub8
+  kernelFunc: sub7
 };
 
 // node_modules/@tensorflow/tfjs-backend-cpu/dist/kernels/Tile_impl.js
@@ -67460,7 +66987,7 @@ function applyActivation2(backend2, x, activation2, preluActivationWeights, leak
   } else if (activation2 === "leakyrelu") {
     return leakyRelu3({ inputs: { x }, backend: backend2, attrs: { alpha: leakyreluAlpha } });
   } else if (activation2 === "sigmoid") {
-    return sigmoid4({ inputs: { x }, backend: backend2 });
+    return sigmoid3({ inputs: { x }, backend: backend2 });
   }
   throw new Error(`Activation ${activation2} has not been implemented for the CPU backend.`);
 }
@@ -67470,7 +66997,7 @@ var import_tfjs_core121 = __toESM(require_tf_core_node());
 
 // node_modules/@tensorflow/tfjs-backend-cpu/dist/kernels/Reshape.js
 var import_tfjs_core120 = __toESM(require_tf_core_node());
-function reshape15(args) {
+function reshape14(args) {
   const { inputs, backend: backend2, attrs } = args;
   const { x } = inputs;
   const { shape } = attrs;
@@ -67491,7 +67018,7 @@ function reshape15(args) {
 var reshapeConfig = {
   kernelName: import_tfjs_core120.Reshape,
   backendName: "cpu",
-  kernelFunc: reshape15
+  kernelFunc: reshape14
 };
 
 // node_modules/@tensorflow/tfjs-backend-cpu/dist/kernels/BatchMatMul.js
@@ -67515,8 +67042,8 @@ function batchMatMul(args) {
   import_tfjs_core121.util.assert(innerShapeA === innerShapeB, () => `Error in matMul: inner shapes (${innerShapeA}) and (${innerShapeB}) of Tensors with shapes ${a.shape} and ${b.shape} and transposeA=${transposeA} and transposeB=${transposeB} must match.`);
   const a3dShape = transposeA ? [batchDimA, innerShapeA, outerShapeA] : [batchDimA, outerShapeA, innerShapeA];
   const b3dShape = transposeB ? [batchDimB, outerShapeB, innerShapeB] : [batchDimB, innerShapeB, outerShapeB];
-  const a3d = reshape15({ inputs: { x: a }, backend: backend2, attrs: { shape: a3dShape } });
-  const b3d = reshape15({ inputs: { x: b }, backend: backend2, attrs: { shape: b3dShape } });
+  const a3d = reshape14({ inputs: { x: a }, backend: backend2, attrs: { shape: a3dShape } });
+  const b3d = reshape14({ inputs: { x: b }, backend: backend2, attrs: { shape: b3dShape } });
   const sharedDim = transposeA ? a3d.shape[1] : a3d.shape[2];
   const leftDim = transposeA ? a3d.shape[2] : a3d.shape[1];
   const rightDim = transposeB ? b3d.shape[1] : b3d.shape[2];
@@ -67583,7 +67110,7 @@ function _fusedMatMul(args) {
   const matMulRes = batchMatMul({ inputs: { a, b }, attrs: { transposeA, transposeB }, backend: backend2 });
   current = matMulRes;
   if (bias) {
-    addRes = add22({ inputs: { a: current, b: bias }, backend: backend2 });
+    addRes = add21({ inputs: { a: current, b: bias }, backend: backend2 });
     intermediates.push(current);
     current = addRes;
   }
@@ -67679,7 +67206,7 @@ function all3(args) {
   const result = backend2.makeTensorInfo(outShape, $x.dtype, vals);
   if (keepDims) {
     const expandedShape = import_tfjs_core126.backend_util.expandShapeToKeepDim(outShape, origAxes);
-    const reshapedResult = reshape15({ inputs: { x: result }, backend: backend2, attrs: { shape: expandedShape } });
+    const reshapedResult = reshape14({ inputs: { x: result }, backend: backend2, attrs: { shape: expandedShape } });
     backend2.disposeIntermediateTensorInfo(result);
     return reshapedResult;
   }
@@ -67726,7 +67253,7 @@ function any3(args) {
   const result = backend2.makeTensorInfo(outShape, $x.dtype, vals);
   if (keepDims) {
     const expandedShape = import_tfjs_core127.backend_util.expandShapeToKeepDim(outShape, origAxes);
-    const reshapedResult = reshape15({ inputs: { x: result }, backend: backend2, attrs: { shape: expandedShape } });
+    const reshapedResult = reshape14({ inputs: { x: result }, backend: backend2, attrs: { shape: expandedShape } });
     backend2.disposeIntermediateTensorInfo(result);
     return reshapedResult;
   }
@@ -68365,10 +67892,10 @@ function batchToSpaceND2(args) {
   const reshapedPermuted = import_tfjs_core141.backend_util.getReshapedPermuted(x.shape, blockShape, prod4);
   const sliceBeginCoords = import_tfjs_core141.backend_util.getSliceBeginCoords(crops, blockShape.length);
   const sliceSize = import_tfjs_core141.backend_util.getSliceSize(reshapedPermuted, crops, blockShape.length);
-  const xReshaped = reshape15({ inputs: { x }, backend: backend2, attrs: { shape: reshaped } });
+  const xReshaped = reshape14({ inputs: { x }, backend: backend2, attrs: { shape: reshaped } });
   const xTransposed = transpose9({ inputs: { x: xReshaped }, backend: backend2, attrs: { perm: permuted } });
-  const xTransposedReshaped = reshape15({ inputs: { x: xTransposed }, backend: backend2, attrs: { shape: reshapedPermuted } });
-  const result = slice4({
+  const xTransposedReshaped = reshape14({ inputs: { x: xTransposed }, backend: backend2, attrs: { shape: reshapedPermuted } });
+  const result = slice3({
     inputs: { x: xTransposedReshaped },
     backend: backend2,
     attrs: { begin: sliceBeginCoords, size: sliceSize }
@@ -68475,7 +68002,7 @@ var imagConfig = {
 };
 
 // node_modules/@tensorflow/tfjs-backend-cpu/dist/kernels/Concat.js
-function concat6(args) {
+function concat5(args) {
   const { inputs, backend: backend2, attrs } = args;
   const { axis } = attrs;
   const $axis = import_tfjs_core147.util.parseAxisParam(axis, inputs[0].shape)[0];
@@ -68492,8 +68019,8 @@ function concat6(args) {
   if ($inputs[0].dtype === "complex64") {
     const reals = $inputs.map((t) => real2({ inputs: { input: t }, backend: backend2 }));
     const imags = $inputs.map((t) => imag2({ inputs: { input: t }, backend: backend2 }));
-    const realConcated = concat6({ inputs: reals, backend: backend2, attrs: { axis: $axis } });
-    const imagConcated = concat6({ inputs: imags, backend: backend2, attrs: { axis: $axis } });
+    const realConcated = concat5({ inputs: reals, backend: backend2, attrs: { axis: $axis } });
+    const imagConcated = concat5({ inputs: imags, backend: backend2, attrs: { axis: $axis } });
     const result = complex2({ inputs: { real: realConcated, imag: imagConcated }, backend: backend2 });
     reals.forEach((r) => backend2.disposeIntermediateTensorInfo(r));
     imags.forEach((i) => backend2.disposeIntermediateTensorInfo(i));
@@ -68504,7 +68031,7 @@ function concat6(args) {
   const inputs2D = $inputs.map((t) => {
     const innerSize = import_tfjs_core147.util.sizeFromShape(t.shape.slice($axis));
     const shape = [-1, innerSize];
-    return reshape15({ inputs: { x: t }, backend: backend2, attrs: { shape } });
+    return reshape14({ inputs: { x: t }, backend: backend2, attrs: { shape } });
   });
   const inputsValShapes = inputs2D.map((t) => {
     return { vals: backend2.data.get(t.dataId).values, shape: t.shape };
@@ -68524,7 +68051,7 @@ function concat6(args) {
 var concatConfig = {
   kernelName: import_tfjs_core147.Concat,
   backendName: "cpu",
-  kernelFunc: concat6
+  kernelFunc: concat5
 };
 
 // node_modules/@tensorflow/tfjs-backend-cpu/dist/kernels/Conv2D.js
@@ -68959,16 +68486,16 @@ var coshConfig = {
 var import_tfjs_core156 = __toESM(require_tf_core_node());
 function cropAndResize2(args) {
   const { inputs, backend: backend2, attrs } = args;
-  const { image: image7, boxes, boxInd } = inputs;
+  const { image: image6, boxes, boxInd } = inputs;
   const { cropSize, method, extrapolationValue } = attrs;
-  const [batch, imageHeight, imageWidth, numChannels] = image7.shape;
+  const [batch, imageHeight, imageWidth, numChannels] = image6.shape;
   const numBoxes = boxes.shape[0];
   const [cropHeight, cropWidth] = cropSize;
   const output = (0, import_tfjs_core156.buffer)([numBoxes, cropHeight, cropWidth, numChannels], "float32");
   const boxVals = backend2.data.get(boxes.dataId).values;
   const boxIndVals = backend2.data.get(boxInd.dataId).values;
-  const imageVals = backend2.data.get(image7.dataId).values;
-  const inStride = import_tfjs_core156.util.computeStrides(image7.shape);
+  const imageVals = backend2.data.get(image6.dataId).values;
+  const inStride = import_tfjs_core156.util.computeStrides(image6.shape);
   const outStride = import_tfjs_core156.util.computeStrides(output.shape);
   for (let b = 0; b < numBoxes; b++) {
     const startInd = b * 4;
@@ -69594,7 +69121,7 @@ var dilation2DBackpropInputConfig = {
 var import_tfjs_core168 = __toESM(require_tf_core_node());
 function draw(args) {
   const { inputs, backend: backend2, attrs } = args;
-  const { image: image7 } = inputs;
+  const { image: image6 } = inputs;
   const { canvas, options } = attrs;
   const { contextOptions, imageOptions } = options || {};
   const alpha = (imageOptions === null || imageOptions === void 0 ? void 0 : imageOptions.alpha) || 1;
@@ -69606,20 +69133,20 @@ function draw(args) {
   if (ctx == null) {
     throw new Error(`Could not get the context with ${contextType} type.`);
   }
-  const [height, width] = image7.shape.slice(0, 2);
-  const depth = image7.shape.length === 2 ? 1 : image7.shape[2];
-  const data = backend2.data.get(image7.dataId).values;
-  const multiplier = image7.dtype === "float32" ? 255 : 1;
+  const [height, width] = image6.shape.slice(0, 2);
+  const depth = image6.shape.length === 2 ? 1 : image6.shape[2];
+  const data = backend2.data.get(image6.dataId).values;
+  const multiplier = image6.dtype === "float32" ? 255 : 1;
   const bytes = new Uint8ClampedArray(width * height * 4);
   for (let i = 0; i < height * width; ++i) {
     const rgba = [0, 0, 0, 255 * alpha];
     for (let d = 0; d < depth; d++) {
       const value = data[i * depth + d];
-      if (image7.dtype === "float32") {
+      if (image6.dtype === "float32") {
         if (value < 0 || value > 1) {
           throw new Error(`Tensor values for a float32 Tensor must be in the range [0 - 1] but encountered ${value}.`);
         }
-      } else if (image7.dtype === "int32") {
+      } else if (image6.dtype === "int32") {
         if (value < 0 || value > 255) {
           throw new Error(`Tensor values for a int32 Tensor must be in the range [0 - 255] but encountered ${value}.`);
         }
@@ -69642,7 +69169,7 @@ function draw(args) {
   canvas.height = height;
   const imageData = new ImageData(bytes, width, height);
   ctx.putImageData(imageData, 0, 0);
-  return image7;
+  return image6;
 }
 var drawConfig = {
   kernelName: import_tfjs_core168.Draw,
@@ -69662,7 +69189,7 @@ function sum8(args) {
   assertNotComplex(x, "sum");
   let $x;
   if (x.dtype === "bool") {
-    $x = cast14({ inputs: { x }, backend: backend2, attrs: { dtype: "int32" } });
+    $x = cast13({ inputs: { x }, backend: backend2, attrs: { dtype: "int32" } });
   } else {
     $x = identity2({ inputs: { x }, backend: backend2 });
   }
@@ -69693,7 +69220,7 @@ function sum8(args) {
   if (keepDims) {
     const newShape = import_tfjs_core169.backend_util.expandShapeToKeepDim(result.shape, axes);
     const oldResult = result;
-    result = reshape15({ inputs: { x: result }, backend: backend2, attrs: { shape: newShape } });
+    result = reshape14({ inputs: { x: result }, backend: backend2, attrs: { shape: newShape } });
     backend2.disposeIntermediateTensorInfo(oldResult);
   }
   backend2.disposeIntermediateTensorInfo($x);
@@ -69735,7 +69262,7 @@ function einsum(args) {
         targetShape.splice(dimsToExpand[k], 0, 1);
       }
       if (!import_tfjs_core170.util.arraysEqual(x.shape, targetShape)) {
-        x = reshape15({ inputs: { x }, backend: backend2, attrs: { shape: targetShape } });
+        x = reshape14({ inputs: { x }, backend: backend2, attrs: { shape: targetShape } });
         tensorsToDispose.push(x);
       }
       if (out === null) {
@@ -69821,7 +69348,7 @@ var erfConfig = {
 
 // node_modules/@tensorflow/tfjs-backend-cpu/dist/kernels/ExpandDims.js
 var import_tfjs_core173 = __toESM(require_tf_core_node());
-function expandDims8(args) {
+function expandDims7(args) {
   const { inputs, backend: backend2, attrs } = args;
   const { input: input2 } = inputs;
   const { dim } = attrs;
@@ -69833,12 +69360,12 @@ function expandDims8(args) {
     $dim = inputRank + dim + 1;
   }
   newShape.splice($dim, 0, 1);
-  return reshape15({ inputs: { x: input2 }, backend: backend2, attrs: { shape: newShape } });
+  return reshape14({ inputs: { x: input2 }, backend: backend2, attrs: { shape: newShape } });
 }
 var expandDimsConfig = {
   kernelName: import_tfjs_core173.ExpandDims,
   backendName: "cpu",
-  kernelFunc: expandDims8
+  kernelFunc: expandDims7
 };
 
 // node_modules/@tensorflow/tfjs-backend-cpu/dist/kernels/FFT.js
@@ -69850,11 +69377,11 @@ var import_tfjs_core175 = __toESM(require_tf_core_node());
 // node_modules/@tensorflow/tfjs-backend-cpu/dist/kernels/RealDiv.js
 var import_tfjs_core174 = __toESM(require_tf_core_node());
 var realDivImpl = createSimpleBinaryKernelImpl((a, b) => a / b);
-var div11 = binaryKernelFunc(import_tfjs_core174.RealDiv, realDivImpl);
+var div10 = binaryKernelFunc(import_tfjs_core174.RealDiv, realDivImpl);
 var realDivConfig = {
   kernelName: import_tfjs_core174.RealDiv,
   backendName: "cpu",
-  kernelFunc: div11
+  kernelFunc: div10
 };
 
 // node_modules/@tensorflow/tfjs-backend-cpu/dist/utils/fft_utils.js
@@ -69870,12 +69397,12 @@ function fftBatch(input2, inverse, cpuBackend) {
   const resultReal = import_tfjs_core175.util.getTypedArrayFromDType("float32", resultSize);
   const resultImag = import_tfjs_core175.util.getTypedArrayFromDType("float32", resultSize);
   for (let b = 0; b < batch; b++) {
-    const r = slice4({
+    const r = slice3({
       inputs: { x: real2D },
       backend: cpuBackend,
       attrs: { begin: [b, 0], size: [1, innerDim] }
     });
-    const i = slice4({
+    const i = slice3({
       inputs: { x: imag2D },
       backend: cpuBackend,
       attrs: { begin: [b, 0], size: [1, innerDim] }
@@ -69977,11 +69504,11 @@ function fftRadix2(realVals, imagVals, size, inverse, cpuBackend) {
   const eImagInfo = cpuBackend.makeTensorInfo(eShape, "float32", e.imag);
   const complexInfo = complex2({ inputs: { real: eRealInfo, imag: eImagInfo }, backend: cpuBackend });
   const exponentInfo = multiply2({ inputs: { a: complexInfo, b: $oddTensorInfo }, backend: cpuBackend });
-  const addPart = add22({
+  const addPart = add21({
     inputs: { a: $evenTensorInfo, b: exponentInfo },
     backend: cpuBackend
   });
-  const subPart = sub8({
+  const subPart = sub7({
     inputs: { a: $evenTensorInfo, b: exponentInfo },
     backend: cpuBackend
   });
@@ -69989,12 +69516,12 @@ function fftRadix2(realVals, imagVals, size, inverse, cpuBackend) {
   const subPartReal = real2({ inputs: { input: subPart }, backend: cpuBackend });
   const addPartImag = imag2({ inputs: { input: addPart }, backend: cpuBackend });
   const subPartImag = imag2({ inputs: { input: subPart }, backend: cpuBackend });
-  const $real = concat6({
+  const $real = concat5({
     inputs: [addPartReal, subPartReal],
     backend: cpuBackend,
     attrs: { axis: 0 }
   });
-  const $imag = concat6({
+  const $imag = concat5({
     inputs: [addPartImag, subPartImag],
     backend: cpuBackend,
     attrs: { axis: 0 }
@@ -70054,13 +69581,13 @@ function fft2(args) {
   const inputSize = import_tfjs_core176.util.sizeFromShape(input2.shape);
   const innerDimensionSize = input2.shape[input2.shape.length - 1];
   const batch = inputSize / innerDimensionSize;
-  const input2D = reshape15({
+  const input2D = reshape14({
     inputs: { x: input2 },
     backend: backend2,
     attrs: { shape: [batch, innerDimensionSize] }
   });
   const result = fftBatch(input2D, false, backend2);
-  const resultReshaped = reshape15({ inputs: { x: result }, backend: backend2, attrs: { shape: input2.shape } });
+  const resultReshaped = reshape14({ inputs: { x: result }, backend: backend2, attrs: { shape: input2.shape } });
   backend2.disposeIntermediateTensorInfo(input2D);
   backend2.disposeIntermediateTensorInfo(result);
   return resultReshaped;
@@ -70100,11 +69627,11 @@ var flipLeftRightConfig = {
   kernelName: import_tfjs_core178.FlipLeftRight,
   backendName: "cpu",
   kernelFunc: ({ inputs, attrs, backend: backend2 }) => {
-    const { image: image7 } = inputs;
+    const { image: image6 } = inputs;
     const cpuBackend = backend2;
-    const output = import_tfjs_core178.util.getTypedArrayFromDType(image7.dtype, import_tfjs_core178.util.sizeFromShape(image7.shape));
-    const [batch, imageHeight, imageWidth, numChannels] = image7.shape;
-    const imageVals = cpuBackend.data.get(image7.dataId).values;
+    const output = import_tfjs_core178.util.getTypedArrayFromDType(image6.dtype, import_tfjs_core178.util.sizeFromShape(image6.shape));
+    const [batch, imageHeight, imageWidth, numChannels] = image6.shape;
+    const imageVals = cpuBackend.data.get(image6.dataId).values;
     for (let batchIdx = 0; batchIdx < batch; batchIdx++) {
       const batchOffset = batchIdx * imageWidth * imageHeight * numChannels;
       for (let row = 0; row < imageHeight; row++) {
@@ -70125,8 +69652,8 @@ var flipLeftRightConfig = {
         }
       }
     }
-    const dataId = cpuBackend.write(output, image7.shape, image7.dtype);
-    return { dataId, shape: image7.shape, dtype: image7.dtype };
+    const dataId = cpuBackend.write(output, image6.shape, image6.dtype);
+    return { dataId, shape: image6.shape, dtype: image6.dtype };
   }
 };
 
@@ -70144,18 +69671,18 @@ function fusedConv2D(args) {
   if (bias) {
     const resultOld = result;
     if (dataFormat === "NCHW" && bias.shape.length === 1 && bias.shape[0] !== 1) {
-      const reshapedBias = reshape15({ inputs: { x: bias }, backend: backend2, attrs: { shape: [bias.shape[0], 1, 1] } });
-      result = add22({ inputs: { a: result, b: reshapedBias }, backend: backend2 });
+      const reshapedBias = reshape14({ inputs: { x: bias }, backend: backend2, attrs: { shape: [bias.shape[0], 1, 1] } });
+      result = add21({ inputs: { a: result, b: reshapedBias }, backend: backend2 });
       backend2.disposeIntermediateTensorInfo(reshapedBias);
     } else {
-      result = add22({ inputs: { a: result, b: bias }, backend: backend2 });
+      result = add21({ inputs: { a: result, b: bias }, backend: backend2 });
     }
     backend2.disposeIntermediateTensorInfo(resultOld);
   }
   if (activation2) {
     const resultOld = result;
     if (dataFormat === "NCHW" && activation2 === "prelu" && preluActivationWeights.shape.length === 1 && preluActivationWeights.shape[0] !== 1) {
-      const reshapedAlpha = reshape15({
+      const reshapedAlpha = reshape14({
         inputs: { x: preluActivationWeights },
         backend: backend2,
         attrs: { shape: [preluActivationWeights.shape[0], 1, 1] }
@@ -70188,7 +69715,7 @@ function fusedDepthwiseConv2D(args) {
   });
   if (bias) {
     const oldResult = result;
-    result = add22({ inputs: { a: result, b: bias }, backend: backend2 });
+    result = add21({ inputs: { a: result, b: bias }, backend: backend2 });
     backend2.disposeIntermediateTensorInfo(oldResult);
   }
   if (activation2) {
@@ -70247,7 +69774,7 @@ function gatherV2(args) {
   }
   const indicesSize = import_tfjs_core182.util.sizeFromShape(indices.shape);
   const shapeInfo = import_tfjs_core182.backend_util.segment_util.collectGatherOpShapeInfo(x, indices, parsedAxis, $batchDims);
-  const flattenX = reshape15({
+  const flattenX = reshape14({
     inputs: { x },
     backend: backend2,
     attrs: {
@@ -70259,7 +69786,7 @@ function gatherV2(args) {
       ]
     }
   });
-  const flattenIndex = reshape15({
+  const flattenIndex = reshape14({
     inputs: { x: indices },
     backend: backend2,
     attrs: { shape: [shapeInfo.batchSize, indicesSize / shapeInfo.batchSize] }
@@ -70291,13 +69818,13 @@ function ifft2(args) {
   const inputSize = import_tfjs_core183.util.sizeFromShape(input2.shape);
   const innerDimensionSize = input2.shape[input2.shape.length - 1];
   const batch = inputSize / innerDimensionSize;
-  const input2D = reshape15({
+  const input2D = reshape14({
     inputs: { x: input2 },
     backend: backend2,
     attrs: { shape: [batch, innerDimensionSize] }
   });
   const result = fftBatch(input2D, true, backend2);
-  const resultReshaped = reshape15({ inputs: { x: result }, backend: backend2, attrs: { shape: input2.shape } });
+  const resultReshaped = reshape14({ inputs: { x: result }, backend: backend2, attrs: { shape: input2.shape } });
   backend2.disposeIntermediateTensorInfo(input2D);
   backend2.disposeIntermediateTensorInfo(result);
   return resultReshaped;
@@ -70733,9 +70260,9 @@ function mean6(args) {
   const toDispose = [];
   const reduceSizeScalar = backend2.makeTensorInfo([], "float32", new Float32Array([reduceSize]));
   toDispose.push(reduceSizeScalar);
-  const $x = cast14({ inputs: { x }, backend: backend2, attrs: { dtype: "float32" } });
+  const $x = cast13({ inputs: { x }, backend: backend2, attrs: { dtype: "float32" } });
   toDispose.push($x);
-  const res = div11({ inputs: { a: $x, b: reduceSizeScalar }, backend: backend2 });
+  const res = div10({ inputs: { a: $x, b: reduceSizeScalar }, backend: backend2 });
   toDispose.push(res);
   const result = sum8({ inputs: { x: res }, backend: backend2, attrs: { axis, keepDims } });
   toDispose.forEach((t) => backend2.disposeIntermediateTensorInfo(t));
@@ -70784,7 +70311,7 @@ function min4(args) {
   const result = backend2.makeTensorInfo(outShape, $x.dtype, vals);
   if (keepDims) {
     const expandedShape = import_tfjs_core205.backend_util.expandShapeToKeepDim(outShape, origAxes);
-    const reshapedResult = reshape15({ inputs: { x: result }, backend: backend2, attrs: { shape: expandedShape } });
+    const reshapedResult = reshape14({ inputs: { x: result }, backend: backend2, attrs: { shape: expandedShape } });
     backend2.disposeIntermediateTensorInfo(result);
     return reshapedResult;
   }
@@ -70881,12 +70408,12 @@ function softmax5(args) {
     attrs: { reductionIndices: axes, keepDims: false }
   });
   const expandedShape = import_tfjs_core208.backend_util.expandShapeToKeepDim(maxLogit.shape, axes);
-  const maxLogitReshaped = reshape15({ inputs: { x: maxLogit }, backend: backend2, attrs: { shape: expandedShape } });
-  const a = sub8({ inputs: { a: logits, b: maxLogitReshaped }, backend: backend2 });
+  const maxLogitReshaped = reshape14({ inputs: { x: maxLogit }, backend: backend2, attrs: { shape: expandedShape } });
+  const a = sub7({ inputs: { a: logits, b: maxLogitReshaped }, backend: backend2 });
   const b = exp4({ inputs: { x: a }, backend: backend2 });
   const sumExp = sum8({ inputs: { x: b }, backend: backend2, attrs: { axis: axes, keepDims: false } });
-  const sumReshaped = reshape15({ inputs: { x: sumExp }, backend: backend2, attrs: { shape: expandedShape } });
-  const result = div11({ inputs: { a: b, b: sumReshaped }, backend: backend2 });
+  const sumReshaped = reshape14({ inputs: { x: sumExp }, backend: backend2, attrs: { shape: expandedShape } });
+  const result = div10({ inputs: { a: b, b: sumReshaped }, backend: backend2 });
   backend2.disposeIntermediateTensorInfo(maxLogit);
   backend2.disposeIntermediateTensorInfo(maxLogitReshaped);
   backend2.disposeIntermediateTensorInfo(a);
@@ -71099,7 +70626,7 @@ function pack(args) {
   const { inputs, backend: backend2, attrs } = args;
   const { axis } = attrs;
   if (inputs.length === 1) {
-    return expandDims8({ inputs: { input: inputs[0] }, backend: backend2, attrs: { dim: axis } });
+    return expandDims7({ inputs: { input: inputs[0] }, backend: backend2, attrs: { dim: axis } });
   }
   const shape = inputs[0].shape;
   const dtype = inputs[0].dtype;
@@ -71109,11 +70636,11 @@ function pack(args) {
   });
   const intermediateTensorInfos = [];
   const expandedTensors = inputs.map((t) => {
-    const expandedT = expandDims8({ inputs: { input: t }, backend: backend2, attrs: { dim: axis } });
+    const expandedT = expandDims7({ inputs: { input: t }, backend: backend2, attrs: { dim: axis } });
     intermediateTensorInfos.push(expandedT);
     return expandedT;
   });
-  const result = concat6({ inputs: expandedTensors, backend: backend2, attrs: { axis } });
+  const result = concat5({ inputs: expandedTensors, backend: backend2, attrs: { axis } });
   intermediateTensorInfos.forEach((t) => backend2.disposeIntermediateTensorInfo(t));
   return result;
 }
@@ -71554,16 +71081,16 @@ var rotateWithOffsetConfig = {
   kernelName: import_tfjs_core229.RotateWithOffset,
   backendName: "cpu",
   kernelFunc: ({ inputs, attrs, backend: backend2 }) => {
-    const { image: image7 } = inputs;
+    const { image: image6 } = inputs;
     const { radians, fillValue, center } = attrs;
     const cpuBackend = backend2;
-    const output = import_tfjs_core229.util.getTypedArrayFromDType(image7.dtype, import_tfjs_core229.util.sizeFromShape(image7.shape));
-    const [batch, imageHeight, imageWidth, numChannels] = image7.shape;
+    const output = import_tfjs_core229.util.getTypedArrayFromDType(image6.dtype, import_tfjs_core229.util.sizeFromShape(image6.shape));
+    const [batch, imageHeight, imageWidth, numChannels] = image6.shape;
     const [centerX, centerY] = import_tfjs_core229.backend_util.getImageCenter(center, imageHeight, imageWidth);
     const fullOpacityValue = 255;
     const sinFactor = Math.sin(radians);
     const cosFactor = Math.cos(radians);
-    const imageVals = cpuBackend.data.get(image7.dataId).values;
+    const imageVals = cpuBackend.data.get(image6.dataId).values;
     for (let batchIdx = 0; batchIdx < batch; batchIdx++) {
       const batchOffset = batchIdx * imageWidth * imageHeight * numChannels;
       for (let row = 0; row < imageHeight; row++) {
@@ -71598,8 +71125,8 @@ var rotateWithOffsetConfig = {
         }
       }
     }
-    const dataId = cpuBackend.write(output, image7.shape, image7.dtype);
-    return { dataId, shape: image7.shape, dtype: image7.dtype };
+    const dataId = cpuBackend.write(output, image6.shape, image6.dtype);
+    return { dataId, shape: image6.shape, dtype: image6.dtype };
   }
 };
 
@@ -71835,13 +71362,13 @@ function spaceToBatchND2(args) {
   const flattenShape = import_tfjs_core240.backend_util.getReshapedPermuted(paddedX.shape, blockShape, prod4, false);
   const reshapeInputs = { x: paddedX };
   const reshapeAttrs = { shape: reshapedPaddedShape };
-  const paddedXReshaped = reshape15({ inputs: reshapeInputs, backend: backend2, attrs: reshapeAttrs });
+  const paddedXReshaped = reshape14({ inputs: reshapeInputs, backend: backend2, attrs: reshapeAttrs });
   const transposeInputs = { x: paddedXReshaped };
   const transposeAttrs = { perm: permutedReshapedPaddedPermutation };
   const paddedXT = transpose9({ inputs: transposeInputs, backend: backend2, attrs: transposeAttrs });
   const resultReshapeInputs = { x: paddedXT };
   const resultReshapeAttrs = { shape: flattenShape };
-  const result = reshape15({ inputs: resultReshapeInputs, backend: backend2, attrs: resultReshapeAttrs });
+  const result = reshape14({ inputs: resultReshapeInputs, backend: backend2, attrs: resultReshapeAttrs });
   backend2.disposeIntermediateTensorInfo(paddedX);
   backend2.disposeIntermediateTensorInfo(paddedXReshaped);
   backend2.disposeIntermediateTensorInfo(paddedXT);
@@ -72045,7 +71572,7 @@ function splitV(args) {
   return splitSizes.map((s) => {
     const sliceSize = [...size];
     sliceSize[$axis] = s;
-    const sliceT = slice4({ inputs: { x }, backend: backend2, attrs: { begin, size: sliceSize } });
+    const sliceT = slice3({ inputs: { x }, backend: backend2, attrs: { begin, size: sliceSize } });
     begin[$axis] += s;
     return sliceT;
   });
@@ -72102,12 +71629,12 @@ function stridedSlice2(args) {
   const { finalShapeSparse, finalShape, isIdentity, sliceDim0, isSimpleSlice, begin: $begin, end: $end, strides: $strides } = import_tfjs_core250.slice_util.sliceInfo(x.shape, begin, end, strides, beginMask, endMask, ellipsisMask, newAxisMask, shrinkAxisMask);
   let result;
   if (isIdentity) {
-    result = reshape15({ inputs: { x }, backend: backend2, attrs: { shape: finalShape } });
+    result = reshape14({ inputs: { x }, backend: backend2, attrs: { shape: finalShape } });
   } else if (sliceDim0 || isSimpleSlice) {
     import_tfjs_core250.util.assert(x.shape.length >= 1, () => `Input must have rank at least 1, got: ${x.shape.length}`);
     const size = import_tfjs_core250.slice_util.computeOutShape($begin, $end, $strides);
-    const sliced = slice4({ inputs: { x }, backend: backend2, attrs: { begin: $begin, size } });
-    result = reshape15({ inputs: { x: sliced }, backend: backend2, attrs: { shape: finalShape } });
+    const sliced = slice3({ inputs: { x }, backend: backend2, attrs: { begin: $begin, size } });
+    result = reshape14({ inputs: { x: sliced }, backend: backend2, attrs: { shape: finalShape } });
     backend2.disposeIntermediateTensorInfo(sliced);
   } else {
     const xBuf = backend2.bufferSync(x);
@@ -72272,12 +71799,12 @@ var topKConfig = {
 var import_tfjs_core259 = __toESM(require_tf_core_node());
 function transform(args) {
   const { inputs, attrs, backend: backend2 } = args;
-  const { image: image7, transforms } = inputs;
+  const { image: image6, transforms } = inputs;
   const { interpolation, fillMode, fillValue, outputShape } = attrs;
-  const [batch, imageHeight, imageWidth, numChannels] = image7.shape;
+  const [batch, imageHeight, imageWidth, numChannels] = image6.shape;
   const [outHeight, outWidth] = outputShape != null ? outputShape : [imageHeight, imageWidth];
   const outShape = [batch, outHeight, outWidth, numChannels];
-  const inStrides = import_tfjs_core259.util.computeStrides(image7.shape);
+  const inStrides = import_tfjs_core259.util.computeStrides(image6.shape);
   const batchInStride = inStrides[0];
   const rowInStride = inStrides[1];
   const colInStride = inStrides[2];
@@ -72285,9 +71812,9 @@ function transform(args) {
   const batchOutStride = outStrides[0];
   const rowOutStride = outStrides[1];
   const colOutStride = outStrides[2];
-  const outVals = import_tfjs_core259.util.getTypedArrayFromDType(image7.dtype, import_tfjs_core259.util.sizeFromShape(outShape));
+  const outVals = import_tfjs_core259.util.getTypedArrayFromDType(image6.dtype, import_tfjs_core259.util.sizeFromShape(outShape));
   outVals.fill(fillValue);
-  const imageVals = backend2.data.get(image7.dataId).values;
+  const imageVals = backend2.data.get(image6.dataId).values;
   const transformVals = backend2.data.get(transforms.dataId).values;
   for (let b = 0; b < batch; ++b) {
     const transform3 = transforms.shape[0] === 1 ? transformVals : transformVals.subarray(b * 8, b * 8 + 8);
@@ -72318,10 +71845,10 @@ function transform(args) {
         }
       }
     }
-    return backend2.makeTensorInfo(outShape, image7.dtype, outVals);
+    return backend2.makeTensorInfo(outShape, image6.dtype, outVals);
   }
-  const dataId = backend2.write(outVals, outShape, image7.dtype);
-  return { dataId, shape: image7.shape, dtype: image7.dtype };
+  const dataId = backend2.write(outVals, outShape, image6.dtype);
+  return { dataId, shape: image6.shape, dtype: image6.dtype };
 }
 var transformConfig = {
   kernelName: import_tfjs_core259.Transform,
@@ -72458,8 +71985,8 @@ function unpack(args) {
   const res = new Array(num);
   for (let i = 0; i < res.length; i++) {
     begin[axis] = i;
-    const tempRes = slice4({ inputs: { x: value }, backend: backend2, attrs: { begin, size } });
-    res[i] = reshape15({ inputs: { x: tempRes }, backend: backend2, attrs: { shape: outShape } });
+    const tempRes = slice3({ inputs: { x: value }, backend: backend2, attrs: { begin, size } });
+    res[i] = reshape14({ inputs: { x: tempRes }, backend: backend2, attrs: { shape: outShape } });
     backend2.disposeIntermediateTensorInfo(tempRes);
   }
   return res;
@@ -72484,7 +72011,7 @@ function unsortedSegmentSum2(args) {
   const numIters = xRank - segmentIdsRank;
   let $segmentIds = segmentIds;
   for (let i = 0; i < numIters; ++i) {
-    const expanded = expandDims8({ inputs: { input: $segmentIds }, backend: backend2, attrs: { dim: i + 1 } });
+    const expanded = expandDims7({ inputs: { input: $segmentIds }, backend: backend2, attrs: { dim: i + 1 } });
     $segmentIds = expanded;
     intermediates.push(expanded);
   }
@@ -72492,14 +72019,14 @@ function unsortedSegmentSum2(args) {
     const scalarValue = import_tfjs_core262.util.createScalarValue(i, "int32");
     const segmentId = backend2.makeTensorInfo([], "int32", scalarValue);
     const mask = equal4({ inputs: { a: segmentId, b: $segmentIds }, backend: backend2 });
-    const maskCasted = cast14({ inputs: { x: mask }, backend: backend2, attrs: { dtype: "float32" } });
-    const mul24 = multiply2({ inputs: { a: maskCasted, b: x }, backend: backend2 });
-    const sumTensorInfo = sum8({ inputs: { x: mul24 }, backend: backend2, attrs: { axis: 0, keepDims: false } });
+    const maskCasted = cast13({ inputs: { x: mask }, backend: backend2, attrs: { dtype: "float32" } });
+    const mul23 = multiply2({ inputs: { a: maskCasted, b: x }, backend: backend2 });
+    const sumTensorInfo = sum8({ inputs: { x: mul23 }, backend: backend2, attrs: { axis: 0, keepDims: false } });
     res.push(sumTensorInfo);
     intermediates.push(segmentId);
     intermediates.push(mask);
     intermediates.push(maskCasted);
-    intermediates.push(mul24);
+    intermediates.push(mul23);
     intermediates.push(sumTensorInfo);
   }
   const result = pack({ inputs: res, backend: backend2, attrs: { axis: 0 } });
@@ -77010,8 +76537,8 @@ var MathBackendWebGL = class _MathBackendWebGL extends import_tfjs_core275.Kerne
   }
   readSync(dataId) {
     const texData = this.texData.get(dataId);
-    const { values, dtype, complexTensorInfos, slice: slice6, shape, isPacked } = texData;
-    if (slice6 != null) {
+    const { values, dtype, complexTensorInfos, slice: slice5, shape, isPacked } = texData;
+    if (slice5 != null) {
       let program;
       if (isPacked) {
         program = new UnaryOpPackedProgram(shape, CLONE);
@@ -77053,8 +76580,8 @@ var MathBackendWebGL = class _MathBackendWebGL extends import_tfjs_core275.Kerne
       return new Promise((resolve) => subscribers2.push(resolve));
     }
     const texData = this.texData.get(dataId);
-    const { values, shape, slice: slice6, dtype, complexTensorInfos, isPacked } = texData;
-    if (slice6 != null) {
+    const { values, shape, slice: slice5, dtype, complexTensorInfos, isPacked } = texData;
+    if (slice5 != null) {
       let program;
       if (isPacked) {
         program = new UnaryOpPackedProgram(shape, CLONE);
@@ -77129,11 +76656,11 @@ var MathBackendWebGL = class _MathBackendWebGL extends import_tfjs_core275.Kerne
    */
   readToGPU(dataId, options = {}) {
     const texData = this.texData.get(dataId);
-    const { values, shape, slice: slice6, dtype, isPacked, texture } = texData;
+    const { values, shape, slice: slice5, dtype, isPacked, texture } = texData;
     if (dtype === "complex64") {
       throw new Error("Does not support reading texture for complex64 dtype.");
     }
-    if (slice6 != null) {
+    if (slice5 != null) {
       let program;
       if (isPacked) {
         program = new UnaryOpPackedProgram(shape, CLONE);
@@ -77314,8 +76841,8 @@ var MathBackendWebGL = class _MathBackendWebGL extends import_tfjs_core275.Kerne
     return true;
   }
   releaseGPUData(dataId) {
-    const { texture, dtype, texShape, usage, isPacked, slice: slice6 } = this.texData.get(dataId);
-    const key = slice6 && slice6.origDataId || dataId;
+    const { texture, dtype, texShape, usage, isPacked, slice: slice5 } = this.texData.get(dataId);
+    const key = slice5 && slice5.origDataId || dataId;
     const refCount = this.dataRefCount.get(key);
     if (refCount > 1) {
       this.dataRefCount.set(key, refCount - 1);
@@ -78305,7 +77832,7 @@ function packedReshape(input2, afterShape, backend2) {
 }
 
 // node_modules/@tensorflow/tfjs-backend-webgl/dist/kernels/Reshape.js
-function reshape16(args) {
+function reshape15(args) {
   const { inputs, backend: backend2, attrs } = args;
   const { x } = inputs;
   const { shape } = attrs;
@@ -78324,7 +77851,7 @@ function reshape16(args) {
 var reshapeConfig2 = {
   kernelName: import_tfjs_core287.Reshape,
   backendName: "webgl",
-  kernelFunc: reshape16
+  kernelFunc: reshape15
 };
 
 // node_modules/@tensorflow/tfjs-backend-webgl/dist/kernels/Sum.js
@@ -78695,10 +78222,10 @@ function sumImpl(x, axis, keepDims, backend2) {
   const inSize = import_tfjs_core291.util.sizeFromShape(reduceShape);
   const xSize = import_tfjs_core291.util.sizeFromShape(x.shape);
   const batchSize = xSize / inSize;
-  const reshapedInput = reshape16({ inputs: { x: sumInput }, attrs: { shape: [batchSize, inSize] }, backend: backend2 });
+  const reshapedInput = reshape15({ inputs: { x: sumInput }, attrs: { shape: [batchSize, inSize] }, backend: backend2 });
   const outType = (0, import_tfjs_core291.sumOutType)(x.dtype);
   const reduced = reduce(reshapedInput, outType, "sum", backend2);
-  const out = reshape16({ inputs: { x: reduced }, attrs: { shape: outShape }, backend: backend2 });
+  const out = reshape15({ inputs: { x: reduced }, attrs: { shape: outShape }, backend: backend2 });
   backend2.disposeIntermediateTensorInfo(reshapedInput);
   backend2.disposeIntermediateTensorInfo(reduced);
   if (sumInputIsTransposed) {
@@ -78769,8 +78296,8 @@ function batchMatMulImpl({ a, b, transposeA, transposeB, backend: backend2, bias
   import_tfjs_core294.util.assert(innerShapeA === innerShapeB, () => `Error in matMul: inner shapes (${innerShapeA}) and (${innerShapeB}) of Tensors with shapes ${a.shape} and ${b.shape} and transposeA=${transposeA} and transposeB=${transposeB} must match.`);
   const a3dShape = transposeA ? [batchDimA, innerShapeA, outerShapeA] : [batchDimA, outerShapeA, innerShapeA];
   const b3dShape = transposeB ? [batchDimB, outerShapeB, innerShapeB] : [batchDimB, innerShapeB, outerShapeB];
-  const a3d = reshape16({ inputs: { x: a }, backend: backend2, attrs: { shape: a3dShape } });
-  const b3d = reshape16({ inputs: { x: b }, backend: backend2, attrs: { shape: b3dShape } });
+  const a3d = reshape15({ inputs: { x: a }, backend: backend2, attrs: { shape: a3dShape } });
+  const b3d = reshape15({ inputs: { x: b }, backend: backend2, attrs: { shape: b3dShape } });
   const intermediates = [a3d, b3d];
   const batchDim = Math.max(batchDimA, batchDimB);
   const sharedDim = transposeA ? a3d.shape[1] : a3d.shape[2];
@@ -78795,7 +78322,7 @@ function batchMatMulImpl({ a, b, transposeA, transposeB, backend: backend2, bias
     const shouldReshapeB = outerShapeB === 1;
     let aVec3d = aVec;
     if (shouldReshapeA) {
-      aVec3d = reshape16({
+      aVec3d = reshape15({
         inputs: { x: aVec },
         backend: backend2,
         attrs: { shape: [batchDim, sharedDim, 1] }
@@ -78805,7 +78332,7 @@ function batchMatMulImpl({ a, b, transposeA, transposeB, backend: backend2, bias
     const axis = outerShapeB === 1 ? 2 : 1;
     let bVec3d = bVec;
     if (shouldReshapeB) {
-      bVec3d = reshape16({
+      bVec3d = reshape15({
         inputs: { x: bVec },
         backend: backend2,
         attrs: { shape: [batchDim, 1, sharedDim] }
@@ -78832,7 +78359,7 @@ function batchMatMulImpl({ a, b, transposeA, transposeB, backend: backend2, bias
     }
     out = backend2.runWebGLProgram(program, inputs, dtype);
   }
-  const outReshaped = reshape16({ inputs: { x: out }, backend: backend2, attrs: { shape: outShape } });
+  const outReshaped = reshape15({ inputs: { x: out }, backend: backend2, attrs: { shape: outShape } });
   intermediates.push(out);
   for (const i of intermediates) {
     backend2.disposeIntermediateTensorInfo(i);
@@ -79026,14 +78553,14 @@ function all4(args) {
   import_tfjs_core301.backend_util.assertAxesAreInnerMostDims("all", axes, xRank);
   const [outShape, reduceShape] = import_tfjs_core301.backend_util.computeOutAndReduceShapes(permutedX.shape, axes);
   const inSize = import_tfjs_core301.util.sizeFromShape(reduceShape);
-  const a2D = reshape16({ inputs: { x: permutedX }, backend: backend2, attrs: { shape: [-1, inSize] } });
+  const a2D = reshape15({ inputs: { x: permutedX }, backend: backend2, attrs: { shape: [-1, inSize] } });
   const reduced = reduce(a2D, a2D.dtype, "all", backend2);
   let res;
   if (keepDims) {
     const newShape = import_tfjs_core301.backend_util.expandShapeToKeepDim(outShape, origAxes);
-    res = reshape16({ inputs: { x: reduced }, backend: backend2, attrs: { shape: newShape } });
+    res = reshape15({ inputs: { x: reduced }, backend: backend2, attrs: { shape: newShape } });
   } else {
-    res = reshape16({ inputs: { x: reduced }, backend: backend2, attrs: { shape: outShape } });
+    res = reshape15({ inputs: { x: reduced }, backend: backend2, attrs: { shape: outShape } });
   }
   backend2.disposeIntermediateTensorInfo(a2D);
   backend2.disposeIntermediateTensorInfo(reduced);
@@ -79066,14 +78593,14 @@ function any4(args) {
   import_tfjs_core302.backend_util.assertAxesAreInnerMostDims("any", axes, xRank);
   const [outShape, reduceShape] = import_tfjs_core302.backend_util.computeOutAndReduceShapes(permutedX.shape, axes);
   const inSize = import_tfjs_core302.util.sizeFromShape(reduceShape);
-  const a2D = reshape16({ inputs: { x: permutedX }, backend: backend2, attrs: { shape: [-1, inSize] } });
+  const a2D = reshape15({ inputs: { x: permutedX }, backend: backend2, attrs: { shape: [-1, inSize] } });
   const reduced = reduce(a2D, a2D.dtype, "any", backend2);
   let res;
   if (keepDims) {
     const newShape = import_tfjs_core302.backend_util.expandShapeToKeepDim(outShape, origAxes);
-    res = reshape16({ inputs: { x: reduced }, backend: backend2, attrs: { shape: newShape } });
+    res = reshape15({ inputs: { x: reduced }, backend: backend2, attrs: { shape: newShape } });
   } else {
-    res = reshape16({ inputs: { x: reduced }, backend: backend2, attrs: { shape: outShape } });
+    res = reshape15({ inputs: { x: reduced }, backend: backend2, attrs: { shape: outShape } });
   }
   backend2.disposeIntermediateTensorInfo(a2D);
   backend2.disposeIntermediateTensorInfo(reduced);
@@ -79288,11 +78815,11 @@ function argMinMaxReduce(backend2, x, axis, reduceType) {
     }
     const [outShape, reduceShape] = import_tfjs_core304.backend_util.computeOutAndReduceShapes(xUnPacked.shape, axes);
     const inSize = import_tfjs_core304.util.sizeFromShape(reduceShape);
-    const a2D = reshape16({ inputs: { x: xUnPacked }, backend: backend2, attrs: { shape: [-1, inSize] } });
+    const a2D = reshape15({ inputs: { x: xUnPacked }, backend: backend2, attrs: { shape: [-1, inSize] } });
     intermediateTensorInfos.push(a2D);
     const reduced = argReduce(backend2, a2D, reduceType);
     intermediateTensorInfos.push(reduced);
-    const reshaped = reshape16({ inputs: { x: reduced }, backend: backend2, attrs: { shape: outShape } });
+    const reshaped = reshape15({ inputs: { x: reduced }, backend: backend2, attrs: { shape: outShape } });
     intermediateTensorInfos.forEach((t) => backend2.disposeIntermediateTensorInfo(t));
     return reshaped;
   }
@@ -80261,7 +79788,7 @@ function shallowSlice(x, begin, size, backend2) {
   backend2.dataRefCount.set(newTexData.slice.origDataId, refCount + 1);
   return t;
 }
-function slice5(args) {
+function slice4(args) {
   const { inputs, backend: backend2, attrs } = args;
   const { x } = inputs;
   const { begin, size } = attrs;
@@ -80288,7 +79815,7 @@ function slice5(args) {
 var sliceConfig2 = {
   kernelName: import_tfjs_core320.Slice,
   backendName: "webgl",
-  kernelFunc: slice5
+  kernelFunc: slice4
 };
 
 // node_modules/@tensorflow/tfjs-backend-webgl/dist/kernels/BatchToSpaceND.js
@@ -80304,14 +79831,14 @@ var batchToSpaceND3 = (args) => {
   const sliceBeginCoords = import_tfjs_core321.backend_util.getSliceBeginCoords(crops, blockShape.length);
   const sliceSize = import_tfjs_core321.backend_util.getSliceSize(reshapedPermuted, crops, blockShape.length);
   const toDispose = [];
-  const reshapedIntermediate = reshape16({ inputs: { x }, backend: backend2, attrs: { shape: reshaped } });
+  const reshapedIntermediate = reshape15({ inputs: { x }, backend: backend2, attrs: { shape: reshaped } });
   const transposedIntermediate = transpose10({ inputs: { x: reshapedIntermediate }, backend: backend2, attrs: { perm: permuted } });
-  const reshapedIntermediate2 = reshape16({
+  const reshapedIntermediate2 = reshape15({
     inputs: { x: transposedIntermediate },
     backend: backend2,
     attrs: { shape: reshapedPermuted }
   });
-  const sliced = slice5({
+  const sliced = slice4({
     inputs: { x: reshapedIntermediate2 },
     backend: backend2,
     attrs: { begin: sliceBeginCoords, size: sliceSize }
@@ -80402,7 +79929,7 @@ var broadcastArgsConfig2 = {
 };
 
 // node_modules/@tensorflow/tfjs-backend-webgl/dist/kernels/Cast.js
-var tf6 = __toESM(require_tf_core_node());
+var tf5 = __toESM(require_tf_core_node());
 var import_tfjs_core327 = __toESM(require_tf_core_node());
 
 // node_modules/@tensorflow/tfjs-backend-webgl/dist/kernels/NotEqual.js
@@ -80438,7 +79965,7 @@ function int(input2, backend2) {
 }
 
 // node_modules/@tensorflow/tfjs-backend-webgl/dist/kernels/Cast.js
-function cast15(args) {
+function cast14(args) {
   const { inputs, backend: backend2, attrs } = args;
   const { x } = inputs;
   const { dtype } = attrs;
@@ -80446,8 +79973,8 @@ function cast15(args) {
     if (x.dtype === "complex64") {
       return identity3({ inputs: { x }, backend: backend2 });
     }
-    const zerosTensor = tf6.zeros(x.shape);
-    const floatX = cast15({ inputs: { x }, backend: backend2, attrs: { dtype: "float32" } });
+    const zerosTensor = tf5.zeros(x.shape);
+    const floatX = cast14({ inputs: { x }, backend: backend2, attrs: { dtype: "float32" } });
     const result = complex3({ inputs: { real: floatX, imag: zerosTensor }, backend: backend2 });
     zerosTensor.dispose();
     backend2.disposeIntermediateTensorInfo(floatX);
@@ -80455,7 +79982,7 @@ function cast15(args) {
   }
   if (x.dtype === "complex64") {
     const realPart = real3({ inputs: { input: x }, backend: backend2 });
-    const result = cast15({ inputs: { x: realPart }, backend: backend2, attrs: { dtype } });
+    const result = cast14({ inputs: { x: realPart }, backend: backend2, attrs: { dtype } });
     backend2.disposeIntermediateTensorInfo(realPart);
     return result;
   }
@@ -80483,7 +80010,7 @@ function cast15(args) {
 var castConfig2 = {
   kernelName: import_tfjs_core327.Cast,
   backendName: "webgl",
-  kernelFunc: cast15
+  kernelFunc: cast14
 };
 
 // node_modules/@tensorflow/tfjs-backend-webgl/dist/kernels/Ceil.js
@@ -80781,7 +80308,7 @@ function concatImpl2(inputs, axis, backend2) {
     const tensors2D2 = inputs.map((t) => {
       const innerSize = import_tfjs_core334.util.sizeFromShape(t.shape.slice(axis));
       const shape = [-1, innerSize];
-      return reshape16({ inputs: { x: t }, backend: backend2, attrs: { shape } });
+      return reshape15({ inputs: { x: t }, backend: backend2, attrs: { shape } });
     });
     const inputsValShapes = tensors2D2.map((t) => {
       return { vals: backend2.readSync(t.dataId), shape: t.shape };
@@ -80825,13 +80352,13 @@ function concatImpl2(inputs, axis, backend2) {
   const program = new ConcatProgram(tensors2D.map((t) => t.shape));
   const result = backend2.runWebGLProgram(program, tensors2D, dtype);
   tensors2D.forEach((r) => backend2.disposeIntermediateTensorInfo(r));
-  const reshapedResult = reshape16({ inputs: { x: result }, attrs: { shape: outShape }, backend: backend2 });
+  const reshapedResult = reshape15({ inputs: { x: result }, attrs: { shape: outShape }, backend: backend2 });
   backend2.disposeIntermediateTensorInfo(result);
   return reshapedResult;
 }
 function computeTensors2D(inputs, axis, backend2) {
   const outShape = import_tfjs_core334.backend_util.computeOutShape(inputs.map((t) => t.shape), axis);
-  const tensors2D = inputs.map((x) => reshape16({
+  const tensors2D = inputs.map((x) => reshape15({
     inputs: { x },
     attrs: { shape: [-1, import_tfjs_core334.util.sizeFromShape(x.shape.slice(axis))] },
     backend: backend2
@@ -80840,7 +80367,7 @@ function computeTensors2D(inputs, axis, backend2) {
 }
 
 // node_modules/@tensorflow/tfjs-backend-webgl/dist/kernels/Concat.js
-function concat7(args) {
+function concat6(args) {
   const { inputs, backend: backend2, attrs } = args;
   const { axis } = attrs;
   const $axis = import_tfjs_core335.util.parseAxisParam(axis, inputs[0].shape)[0];
@@ -80859,7 +80386,7 @@ function concat7(args) {
 var concatConfig2 = {
   kernelName: import_tfjs_core335.Concat,
   backendName: "webgl",
-  kernelFunc: concat7
+  kernelFunc: concat6
 };
 
 // node_modules/@tensorflow/tfjs-backend-webgl/dist/kernels/Conv2D.js
@@ -81579,7 +81106,7 @@ function conv2dByMatMul({ x, filter, convInfo, backend: backend2, bias = null, p
   if (preluActivationWeights != null) {
     const targetShape = getShapeForBatchMatMul(preluActivationWeights.shape, isChannelsLast);
     if (targetShape != null) {
-      preluActivationWeights = reshape16({
+      preluActivationWeights = reshape15({
         inputs: { x: preluActivationWeights },
         backend: backend2,
         attrs: { shape: targetShape }
@@ -81590,7 +81117,7 @@ function conv2dByMatMul({ x, filter, convInfo, backend: backend2, bias = null, p
   if (bias != null) {
     const targetShape = getShapeForBatchMatMul(bias.shape, isChannelsLast);
     if (targetShape != null) {
-      bias = reshape16({ inputs: { x: bias }, backend: backend2, attrs: { shape: targetShape } });
+      bias = reshape15({ inputs: { x: bias }, backend: backend2, attrs: { shape: targetShape } });
       intermediates.push(bias);
     }
   }
@@ -81607,7 +81134,7 @@ function conv2dByMatMul({ x, filter, convInfo, backend: backend2, bias = null, p
     xTexData.shape = xTexData.shape.slice();
     xTexData.shape[xTexData.shape.length - 2]++;
     import_tfjs_core337.util.assert(isReshapeFree(xTexData.shape, xReshaped.shape), () => `packed reshape ${xTexData.shape} to ${xReshaped.shape} isn't free`);
-    const filterReshaped = reshape16({
+    const filterReshaped = reshape15({
       inputs: { x: filter },
       backend: backend2,
       attrs: { shape: [1, convInfo.inChannels, convInfo.outChannels] }
@@ -81633,14 +81160,14 @@ function conv2dByMatMul({ x, filter, convInfo, backend: backend2, bias = null, p
     intermediates.push(pointwiseConv);
   } else {
     const numCols = convInfo.outHeight * convInfo.outWidth;
-    const xReshaped = reshape16({
+    const xReshaped = reshape15({
       inputs: { x },
       backend: backend2,
       attrs: {
         shape: isChannelsLast ? [convInfo.batchSize, numCols, convInfo.inChannels] : [convInfo.batchSize, convInfo.inChannels, numCols]
       }
     });
-    const filterReshaped = reshape16({
+    const filterReshaped = reshape15({
       inputs: { x: filter },
       backend: backend2,
       attrs: { shape: [1, convInfo.inChannels, convInfo.outChannels] }
@@ -81656,7 +81183,7 @@ function conv2dByMatMul({ x, filter, convInfo, backend: backend2, bias = null, p
       preluActivationWeights,
       leakyreluAlpha
     });
-    out = reshape16({ inputs: { x: result }, backend: backend2, attrs: { shape: convInfo.outShape } });
+    out = reshape15({ inputs: { x: result }, backend: backend2, attrs: { shape: convInfo.outShape } });
     intermediates.push(xReshaped);
     intermediates.push(filterReshaped);
     intermediates.push(result);
@@ -81678,7 +81205,7 @@ function conv2dWithIm2Row({ x, filter, convInfo, backend: backend2, bias = null,
   if (preluActivationWeights != null) {
     const targetShape = getShapeForBatchMatMul(preluActivationWeights.shape, isChannelsLast);
     if (targetShape != null) {
-      preluActivationWeights = reshape16({
+      preluActivationWeights = reshape15({
         inputs: { x: preluActivationWeights },
         backend: backend2,
         attrs: { shape: targetShape }
@@ -81689,11 +81216,11 @@ function conv2dWithIm2Row({ x, filter, convInfo, backend: backend2, bias = null,
   if (bias != null) {
     const targetShape = getShapeForBatchMatMul(bias.shape, isChannelsLast);
     if (targetShape != null) {
-      bias = reshape16({ inputs: { x: bias }, backend: backend2, attrs: { shape: targetShape } });
+      bias = reshape15({ inputs: { x: bias }, backend: backend2, attrs: { shape: targetShape } });
       intermediates.push(bias);
     }
   }
-  const w2Row = reshape16({
+  const w2Row = reshape15({
     inputs: { x: filter },
     backend: backend2,
     attrs: { shape: [1, sharedDim, import_tfjs_core337.util.sizeFromShape(filter.shape) / sharedDim] }
@@ -81710,7 +81237,7 @@ function conv2dWithIm2Row({ x, filter, convInfo, backend: backend2, bias = null,
     [convInfo.outWidth]
   ];
   const im2Col = backend2.runWebGLProgram(im2ColProgram, [x], "float32", customValues);
-  const im2ColReshaped = reshape16({ inputs: { x: im2Col }, backend: backend2, attrs: { shape: x2ColShape } });
+  const im2ColReshaped = reshape15({ inputs: { x: im2Col }, backend: backend2, attrs: { shape: x2ColShape } });
   intermediates.push(im2Col);
   intermediates.push(im2ColReshaped);
   const hasBias = bias != null;
@@ -81731,7 +81258,7 @@ function conv2dWithIm2Row({ x, filter, convInfo, backend: backend2, bias = null,
     intermediates.push($leakyreluAlpha);
   }
   const product = backend2.runWebGLProgram(matmulProgram, inputs, "float32");
-  const out = reshape16({ inputs: { x: product }, backend: backend2, attrs: { shape: convInfo.outShape } });
+  const out = reshape15({ inputs: { x: product }, backend: backend2, attrs: { shape: convInfo.outShape } });
   intermediates.push(product);
   for (const i of intermediates) {
     backend2.disposeIntermediateTensorInfo(i);
@@ -81764,7 +81291,7 @@ function conv2d4(args) {
     const program = new Conv2DProgram(convInfo);
     out = backend2.runWebGLProgram(program, [x, filter], "float32");
   }
-  const outReshaped = reshape16({ inputs: { x: out }, backend: backend2, attrs: { shape: convInfo.outShape } });
+  const outReshaped = reshape15({ inputs: { x: out }, backend: backend2, attrs: { shape: convInfo.outShape } });
   backend2.disposeIntermediateTensorInfo(out);
   return outReshaped;
 }
@@ -82341,10 +81868,10 @@ var CropAndResizeProgram = class {
 // node_modules/@tensorflow/tfjs-backend-webgl/dist/kernels/CropAndResize.js
 var cropAndResize3 = (args) => {
   const { inputs, backend: backend2, attrs } = args;
-  const { image: image7, boxes, boxInd } = inputs;
+  const { image: image6, boxes, boxInd } = inputs;
   const { cropSize, method, extrapolationValue } = attrs;
-  const program = new CropAndResizeProgram(image7.shape, boxes.shape, cropSize, method, extrapolationValue);
-  return backend2.runWebGLProgram(program, [image7, boxes, boxInd], "float32");
+  const program = new CropAndResizeProgram(image6.shape, boxes.shape, cropSize, method, extrapolationValue);
+  return backend2.runWebGLProgram(program, [image6, boxes, boxInd], "float32");
 };
 var cropAndResizeConfig2 = {
   kernelName: import_tfjs_core346.CropAndResize,
@@ -83226,10 +82753,10 @@ function diag2(args) {
   const { x } = inputs;
   const outShape = [...x.shape, ...x.shape];
   const xSize = import_tfjs_core356.util.sizeFromShape(x.shape);
-  const flat = reshape16({ inputs: { x }, backend: backend2, attrs: { shape: [xSize] } });
+  const flat = reshape15({ inputs: { x }, backend: backend2, attrs: { shape: [xSize] } });
   const program = new DiagProgram(xSize);
   const res = backend2.runWebGLProgram(program, [flat], flat.dtype);
-  const out = reshape16({ inputs: { x: res }, backend: backend2, attrs: { shape: outShape } });
+  const out = reshape15({ inputs: { x: res }, backend: backend2, attrs: { shape: outShape } });
   backend2.disposeIntermediateTensorInfo(flat);
   backend2.disposeIntermediateTensorInfo(res);
   return out;
@@ -83301,7 +82828,7 @@ function dilation2D(args) {
   let out;
   const program = new Dilation2DProgram(convInfo);
   out = backend2.runWebGLProgram(program, [x, filter], "float32");
-  const outReshaped = reshape16({ inputs: { x: out }, backend: backend2, attrs: { shape: convInfo.outShape } });
+  const outReshaped = reshape15({ inputs: { x: out }, backend: backend2, attrs: { shape: convInfo.outShape } });
   backend2.disposeIntermediateTensorInfo(out);
   return outReshaped;
 }
@@ -83339,7 +82866,7 @@ function einsum2(args) {
         targetShape.splice(dimsToExpand[k], 0, 1);
       }
       if (!import_tfjs_core358.util.arraysEqual(x.shape, targetShape)) {
-        x = reshape16({ inputs: { x }, backend: backend2, attrs: { shape: targetShape } });
+        x = reshape15({ inputs: { x }, backend: backend2, attrs: { shape: targetShape } });
         tensorsToDispose.push(x);
       }
       if (out === null) {
@@ -83489,7 +83016,7 @@ var expConfig2 = {
 
 // node_modules/@tensorflow/tfjs-backend-webgl/dist/kernels/ExpandDims.js
 var import_tfjs_core364 = __toESM(require_tf_core_node());
-function expandDims9(args) {
+function expandDims8(args) {
   const { inputs, attrs, backend: backend2 } = args;
   const { dim } = attrs;
   const { input: input2 } = inputs;
@@ -83501,12 +83028,12 @@ function expandDims9(args) {
     $dim = inputRank + dim + 1;
   }
   newShape.splice($dim, 0, 1);
-  return reshape16({ inputs: { x: input2 }, backend: backend2, attrs: { shape: newShape } });
+  return reshape15({ inputs: { x: input2 }, backend: backend2, attrs: { shape: newShape } });
 }
 var expandDimsConfig2 = {
   kernelName: import_tfjs_core364.ExpandDims,
   backendName: "webgl",
-  kernelFunc: expandDims9
+  kernelFunc: expandDims8
 };
 
 // node_modules/@tensorflow/tfjs-backend-webgl/dist/kernels/Expm1.js
@@ -83584,7 +83111,7 @@ function fftImpl2(x, inverse, backend2) {
   const inputSize = import_tfjs_core366.util.sizeFromShape(x.shape);
   const innerDimensionSize = x.shape[x.shape.length - 1];
   const batch = inputSize / innerDimensionSize;
-  const input2D = reshape16({ inputs: { x }, backend: backend2, attrs: { shape: [batch, innerDimensionSize] } });
+  const input2D = reshape15({ inputs: { x }, backend: backend2, attrs: { shape: [batch, innerDimensionSize] } });
   const xShape = input2D.shape;
   const realProgram = new FFTProgram("real", xShape, inverse);
   const imagProgram = new FFTProgram("imag", xShape, inverse);
@@ -83605,7 +83132,7 @@ function fftImpl2(x, inverse, backend2) {
   const complexOutput = complex3({ inputs: { real: realPart, imag: imagPart }, backend: backend2 });
   backend2.disposeIntermediateTensorInfo(realPart);
   backend2.disposeIntermediateTensorInfo(imagPart);
-  const complexOutputReshaped = reshape16({ inputs: { x: complexOutput }, backend: backend2, attrs: { shape: x.shape } });
+  const complexOutputReshaped = reshape15({ inputs: { x: complexOutput }, backend: backend2, attrs: { shape: x.shape } });
   backend2.disposeIntermediateTensorInfo(input2D);
   backend2.disposeIntermediateTensorInfo(complexOutput);
   return complexOutputReshaped;
@@ -83697,10 +83224,10 @@ var flipLeftRightConfig2 = {
   kernelName: import_tfjs_core369.FlipLeftRight,
   backendName: "webgl",
   kernelFunc: ({ inputs, backend: backend2 }) => {
-    const { image: image7 } = inputs;
+    const { image: image6 } = inputs;
     const webglBackend = backend2;
-    const program = new FlipLeftRightProgram(image7.shape);
-    const output = webglBackend.runWebGLProgram(program, [image7], image7.dtype);
+    const program = new FlipLeftRightProgram(image6.shape);
+    const output = webglBackend.runWebGLProgram(program, [image6], image6.dtype);
     return output;
   }
 };
@@ -83898,7 +83425,7 @@ function fusedConv2d(args) {
     const inputs2 = [x, filter];
     const alignInputWithDataFormat = (input2, dataFormat2) => {
       if (dataFormat2 === "NCHW" && input2.shape.length === 1 && input2.shape[0] !== 1) {
-        const alignedInput = reshape16({
+        const alignedInput = reshape15({
           inputs: { x: input2 },
           backend: backend2,
           attrs: { shape: [input2.shape[0], 1, 1] }
@@ -83960,7 +83487,7 @@ function fusedConv2d(args) {
     const inputs2 = prepareInputs();
     out = backend2.runWebGLProgram(program, inputs2, "float32");
   }
-  const outReshaped = reshape16({ inputs: { x: out }, backend: backend2, attrs: { shape: convInfo.outShape } });
+  const outReshaped = reshape15({ inputs: { x: out }, backend: backend2, attrs: { shape: convInfo.outShape } });
   intermediates.push(out);
   intermediates.forEach((t) => backend2.disposeIntermediateTensorInfo(t));
   return outReshaped;
@@ -84075,8 +83602,8 @@ function gatherNd2(args) {
   const sliceRank = indicesShape[indicesShape.length - 1];
   const paramsSize = import_tfjs_core376.util.sizeFromShape(params2.shape);
   const [resultShape, numSlices, sliceSize, strides] = import_tfjs_core376.backend_util.prepareAndValidate(params2, indices);
-  const flattenIndices = reshape16({ inputs: { x: indices }, backend: backend2, attrs: { shape: [numSlices, sliceRank] } });
-  const flattenX = reshape16({
+  const flattenIndices = reshape15({ inputs: { x: indices }, backend: backend2, attrs: { shape: [numSlices, sliceRank] } });
+  const flattenX = reshape15({
     inputs: { x: params2 },
     backend: backend2,
     attrs: { shape: [import_tfjs_core376.util.sizeFromShape(params2.shape) / sliceSize, sliceSize] }
@@ -84089,7 +83616,7 @@ function gatherNd2(args) {
   }
   const program = new GatherNDProgram(sliceRank, strides, [numSlices, sliceSize], params2.shape);
   const res = backend2.runWebGLProgram(program, [flattenX, flattenIndices], flattenX.dtype);
-  const reshaped = reshape16({ inputs: { x: res }, backend: backend2, attrs: { shape: resultShape } });
+  const reshaped = reshape15({ inputs: { x: res }, backend: backend2, attrs: { shape: resultShape } });
   backend2.disposeIntermediateTensorInfo(flattenIndices);
   backend2.disposeIntermediateTensorInfo(flattenX);
   backend2.disposeIntermediateTensorInfo(res);
@@ -84152,7 +83679,7 @@ function gatherV22(args) {
   const shapeInfo = import_tfjs_core377.backend_util.segment_util.collectGatherOpShapeInfo(x, indices, parsedAxis, batchDims);
   const indicesSize = import_tfjs_core377.util.sizeFromShape(indices.shape);
   const toDispose = [];
-  const flattenX = reshape16({
+  const flattenX = reshape15({
     inputs: { x },
     backend: backend2,
     attrs: {
@@ -84164,7 +83691,7 @@ function gatherV22(args) {
       ]
     }
   });
-  const flattenIndex = reshape16({
+  const flattenIndex = reshape15({
     inputs: { x: indices },
     backend: backend2,
     attrs: { shape: [shapeInfo.batchSize, indicesSize / shapeInfo.batchSize] }
@@ -84187,7 +83714,7 @@ function gatherV22(args) {
   const program = new GatherProgram(flattenX.shape, flattenOutputShape);
   const res = backend2.runWebGLProgram(program, [flattenX, flattenIndex], flattenX.dtype);
   toDispose.push(res);
-  const reshaped = reshape16({ inputs: { x: res }, backend: backend2, attrs: { shape: shapeInfo.outputShape } });
+  const reshaped = reshape15({ inputs: { x: res }, backend: backend2, attrs: { shape: shapeInfo.outputShape } });
   toDispose.forEach((t) => backend2.disposeIntermediateTensorInfo(t));
   return reshaped;
 }
@@ -84643,9 +84170,9 @@ function maxImpl2(x, reduceShape, outShape, backend2) {
   const inSize = import_tfjs_core394.util.sizeFromShape(reduceShape);
   const xSize = import_tfjs_core394.util.sizeFromShape(x.shape);
   const batchSize = xSize / inSize;
-  const reshapedInput = reshape16({ inputs: { x }, attrs: { shape: [batchSize, inSize] }, backend: backend2 });
+  const reshapedInput = reshape15({ inputs: { x }, attrs: { shape: [batchSize, inSize] }, backend: backend2 });
   const reduced = reduce(reshapedInput, x.dtype, "max", backend2);
-  const reshapedOutput = reshape16({ inputs: { x: reduced }, attrs: { shape: outShape }, backend: backend2 });
+  const reshapedOutput = reshape15({ inputs: { x: reduced }, attrs: { shape: outShape }, backend: backend2 });
   backend2.disposeIntermediateTensorInfo(reshapedInput);
   backend2.disposeIntermediateTensorInfo(reduced);
   return reshapedOutput;
@@ -85009,9 +84536,9 @@ function meanImpl(x, reduceShape, outShape, backend2) {
   const inSize = import_tfjs_core404.util.sizeFromShape(reduceShape);
   const xSize = import_tfjs_core404.util.sizeFromShape(x.shape);
   const batchSize = xSize / inSize;
-  const reshapedInput = reshape16({ inputs: { x }, attrs: { shape: [batchSize, inSize] }, backend: backend2 });
+  const reshapedInput = reshape15({ inputs: { x }, attrs: { shape: [batchSize, inSize] }, backend: backend2 });
   const reduced = reduce(reshapedInput, "float32", "mean", backend2);
-  const reshapedOutput = reshape16({ inputs: { x: reduced }, attrs: { shape: outShape }, backend: backend2 });
+  const reshapedOutput = reshape15({ inputs: { x: reduced }, attrs: { shape: outShape }, backend: backend2 });
   backend2.disposeIntermediateTensorInfo(reshapedInput);
   backend2.disposeIntermediateTensorInfo(reduced);
   return reshapedOutput;
@@ -85083,14 +84610,14 @@ function min5(args) {
   import_tfjs_core406.backend_util.assertAxesAreInnerMostDims("min", axes, xRank);
   const [outShape, reduceShape] = import_tfjs_core406.backend_util.computeOutAndReduceShapes(permutedX.shape, axes);
   const inSize = import_tfjs_core406.util.sizeFromShape(reduceShape);
-  const a2D = reshape16({ inputs: { x: permutedX }, backend: backend2, attrs: { shape: [-1, inSize] } });
+  const a2D = reshape15({ inputs: { x: permutedX }, backend: backend2, attrs: { shape: [-1, inSize] } });
   const reduced = reduce(a2D, a2D.dtype, "min", backend2);
   let res;
   if (keepDims) {
     const newShape = import_tfjs_core406.backend_util.expandShapeToKeepDim(outShape, origAxes);
-    res = reshape16({ inputs: { x: reduced }, backend: backend2, attrs: { shape: newShape } });
+    res = reshape15({ inputs: { x: reduced }, backend: backend2, attrs: { shape: newShape } });
   } else {
-    res = reshape16({ inputs: { x: reduced }, backend: backend2, attrs: { shape: outShape } });
+    res = reshape15({ inputs: { x: reduced }, backend: backend2, attrs: { shape: outShape } });
   }
   backend2.disposeIntermediateTensorInfo(a2D);
   backend2.disposeIntermediateTensorInfo(reduced);
@@ -85376,7 +84903,7 @@ var realDivConfig2 = {
 // node_modules/@tensorflow/tfjs-backend-webgl/dist/kernels/Sub.js
 var import_tfjs_core411 = __toESM(require_tf_core_node());
 var SUB = "return a - b;";
-var sub9 = binaryKernelFunc2({
+var sub8 = binaryKernelFunc2({
   opSnippet: SUB,
   packedOpSnippet: SUB,
   supportsComplex: true,
@@ -85385,7 +84912,7 @@ var sub9 = binaryKernelFunc2({
 var subConfig2 = {
   kernelName: import_tfjs_core411.Sub,
   backendName: "webgl",
-  kernelFunc: sub9
+  kernelFunc: sub8
 };
 
 // node_modules/@tensorflow/tfjs-backend-webgl/dist/kernels/Softmax.js
@@ -85400,11 +84927,11 @@ function softmax6(args) {
     attrs: { reductionIndices: axes, keepDims: false }
   });
   const expandedShape = import_tfjs_core412.backend_util.expandShapeToKeepDim(maxLogit.shape, axes);
-  const maxLogitsReshaped = reshape16({ inputs: { x: maxLogit }, backend: backend2, attrs: { shape: expandedShape } });
-  const a = sub9({ inputs: { a: logits, b: maxLogitsReshaped }, backend: backend2 });
+  const maxLogitsReshaped = reshape15({ inputs: { x: maxLogit }, backend: backend2, attrs: { shape: expandedShape } });
+  const a = sub8({ inputs: { a: logits, b: maxLogitsReshaped }, backend: backend2 });
   const b = exp5({ inputs: { x: a }, backend: backend2 });
   const sumExp = sum9({ inputs: { x: b }, backend: backend2, attrs: { axis: axes, keepDims: false } });
-  const sumExpReshaped = reshape16({ inputs: { x: sumExp }, backend: backend2, attrs: { shape: expandedShape } });
+  const sumExpReshaped = reshape15({ inputs: { x: sumExp }, backend: backend2, attrs: { shape: expandedShape } });
   const res = realDiv({ inputs: { a: b, b: sumExpReshaped }, backend: backend2 });
   backend2.disposeIntermediateTensorInfo(maxLogit);
   backend2.disposeIntermediateTensorInfo(maxLogitsReshaped);
@@ -85573,11 +85100,11 @@ var oneHot5 = (args) => {
   const { dtype, depth, onValue, offValue } = attrs;
   const indicesSize = import_tfjs_core418.util.sizeFromShape(indices.shape);
   const program = new OneHotProgram(indicesSize, depth, onValue, offValue);
-  const reshaped = reshape16({ inputs: { x: indices }, backend: backend2, attrs: { shape: [indicesSize] } });
+  const reshaped = reshape15({ inputs: { x: indices }, backend: backend2, attrs: { shape: [indicesSize] } });
   const result = backend2.runWebGLProgram(program, [reshaped], dtype);
   backend2.disposeIntermediateTensorInfo(reshaped);
   const outShape = [...indices.shape, depth];
-  const out = reshape16({ inputs: { x: result }, backend: backend2, attrs: { shape: outShape } });
+  const out = reshape15({ inputs: { x: result }, backend: backend2, attrs: { shape: outShape } });
   backend2.disposeIntermediateTensorInfo(result);
   return out;
 };
@@ -85656,7 +85183,7 @@ function pack2(args) {
   const { inputs, backend: backend2, attrs } = args;
   const { axis } = attrs;
   if (inputs.length === 1) {
-    return expandDims9({ inputs: { input: inputs[0] }, backend: backend2, attrs: { dim: axis } });
+    return expandDims8({ inputs: { input: inputs[0] }, backend: backend2, attrs: { dim: axis } });
   }
   const shape = inputs[0].shape;
   const dtype = inputs[0].dtype;
@@ -85666,11 +85193,11 @@ function pack2(args) {
   });
   const intermediateTensorInfos = [];
   const expandedTensors = inputs.map((t) => {
-    const expandedT = expandDims9({ inputs: { input: t }, backend: backend2, attrs: { dim: axis } });
+    const expandedT = expandDims8({ inputs: { input: t }, backend: backend2, attrs: { dim: axis } });
     intermediateTensorInfos.push(expandedT);
     return expandedT;
   });
-  const result = concat7({ inputs: expandedTensors, backend: backend2, attrs: { axis } });
+  const result = concat6({ inputs: expandedTensors, backend: backend2, attrs: { axis } });
   intermediateTensorInfos.forEach((t) => backend2.disposeIntermediateTensorInfo(t));
   return result;
 }
@@ -85878,17 +85405,17 @@ function prod3(args) {
   } else {
     const [outShape, reduceShape] = import_tfjs_core424.backend_util.computeOutAndReduceShapes(permutedX.shape, axes);
     const inSize = import_tfjs_core424.util.sizeFromShape(reduceShape);
-    const a2D = reshape16({ inputs: { x: permutedX }, backend: backend2, attrs: { shape: [-1, inSize] } });
+    const a2D = reshape15({ inputs: { x: permutedX }, backend: backend2, attrs: { shape: [-1, inSize] } });
     const outputDType = (0, import_tfjs_core424.sumOutType)(x.dtype);
     const reduced = reduce(a2D, outputDType, "prod", backend2);
-    res = reshape16({ inputs: { x: reduced }, backend: backend2, attrs: { shape: outShape } });
+    res = reshape15({ inputs: { x: reduced }, backend: backend2, attrs: { shape: outShape } });
     toDispose.push(a2D);
     toDispose.push(reduced);
   }
   if (keepDims) {
     toDispose.push(res);
     const newShape = import_tfjs_core424.backend_util.expandShapeToKeepDim(res.shape, origAxes);
-    res = reshape16({ inputs: { x: res }, backend: backend2, attrs: { shape: newShape } });
+    res = reshape15({ inputs: { x: res }, backend: backend2, attrs: { shape: newShape } });
   }
   toDispose.forEach((t) => backend2.disposeIntermediateTensorInfo(t));
   return res;
@@ -86765,13 +86292,13 @@ var rotateWithOffsetConfig2 = {
   kernelName: import_tfjs_core438.RotateWithOffset,
   backendName: "webgl",
   kernelFunc: ({ inputs, attrs, backend: backend2 }) => {
-    const { image: image7 } = inputs;
+    const { image: image6 } = inputs;
     const { radians, fillValue, center } = attrs;
     const webglBackend = backend2;
-    const program = new RotateProgram(image7.shape, fillValue);
-    const [centerX, centerY] = import_tfjs_core437.backend_util.getImageCenter(center, image7.shape[1], image7.shape[2]);
+    const program = new RotateProgram(image6.shape, fillValue);
+    const [centerX, centerY] = import_tfjs_core437.backend_util.getImageCenter(center, image6.shape[1], image6.shape[2]);
     const customValues = [[centerX, centerY, Math.sin(radians), Math.cos(radians)]];
-    const output = webglBackend.runWebGLProgram(program, [image7], image7.dtype, customValues);
+    const output = webglBackend.runWebGLProgram(program, [image6], image6.dtype, customValues);
     return output;
   }
 };
@@ -86946,8 +86473,8 @@ function scatterNd2(args) {
   if (outputSize === 0) {
     return backend2.makeTensorInfo(shape, indices.dtype);
   }
-  const flattenIndices = reshape16({ inputs: { x: indices }, backend: backend2, attrs: { shape: [numUpdates, sliceRank] } });
-  const flattenX = reshape16({ inputs: { x: updates }, backend: backend2, attrs: { shape: [numUpdates, sliceSize] } });
+  const flattenIndices = reshape15({ inputs: { x: indices }, backend: backend2, attrs: { shape: [numUpdates, sliceRank] } });
+  const flattenX = reshape15({ inputs: { x: updates }, backend: backend2, attrs: { shape: [numUpdates, sliceSize] } });
   const defaultValue = backend2.makeTensorInfo([], "float32", new Float32Array([0]));
   let program;
   if ((0, import_tfjs_core441.env)().getBool("WEBGL_PACK")) {
@@ -86956,7 +86483,7 @@ function scatterNd2(args) {
     program = new ScatterProgram(numUpdates, sliceRank, flattenIndices.shape.length, flattenX.shape.length, strides, flattenShape);
   }
   const res = backend2.runWebGLProgram(program, [flattenX, flattenIndices, defaultValue], flattenX.dtype);
-  const reshaped = reshape16({ inputs: { x: res }, backend: backend2, attrs: { shape } });
+  const reshaped = reshape15({ inputs: { x: res }, backend: backend2, attrs: { shape } });
   backend2.disposeIntermediateTensorInfo(flattenIndices);
   backend2.disposeIntermediateTensorInfo(flattenX);
   backend2.disposeIntermediateTensorInfo(res);
@@ -87116,7 +86643,7 @@ var SIGMOID_PACKED = `
 
   return result;
 `;
-var sigmoid5 = unaryKernelFunc2({
+var sigmoid4 = unaryKernelFunc2({
   opSnippet: SIGMOID3,
   packedOpSnippet: SIGMOID_PACKED,
   cpuKernelImpl: sigmoidImplCPU
@@ -87124,7 +86651,7 @@ var sigmoid5 = unaryKernelFunc2({
 var sigmoidConfig2 = {
   kernelName: import_tfjs_core446.Sigmoid,
   backendName: "webgl",
-  kernelFunc: sigmoid5
+  kernelFunc: sigmoid4
 };
 
 // node_modules/@tensorflow/tfjs-backend-webgl/dist/kernels/Sign.js
@@ -87223,13 +86750,13 @@ var spaceToBatchND3 = (args) => {
   const reshapedPaddedShape = import_tfjs_core451.backend_util.getReshaped(paddedX.shape, blockShape, prod4, false);
   const permutedReshapedPaddedPermutation = import_tfjs_core451.backend_util.getPermuted(reshapedPaddedShape.length, blockShape.length, false);
   const flattenShape = import_tfjs_core451.backend_util.getReshapedPermuted(paddedX.shape, blockShape, prod4, false);
-  const reshapedPaddedX = reshape16({ inputs: { x: paddedX }, backend: backend2, attrs: { shape: reshapedPaddedShape } });
+  const reshapedPaddedX = reshape15({ inputs: { x: paddedX }, backend: backend2, attrs: { shape: reshapedPaddedShape } });
   const paddedXT = transpose10({
     inputs: { x: reshapedPaddedX },
     backend: backend2,
     attrs: { perm: permutedReshapedPaddedPermutation }
   });
-  const result = reshape16({ inputs: { x: paddedXT }, backend: backend2, attrs: { shape: flattenShape } });
+  const result = reshape15({ inputs: { x: paddedXT }, backend: backend2, attrs: { shape: flattenShape } });
   toDispose.push(paddedX);
   toDispose.push(reshapedPaddedX);
   toDispose.push(paddedXT);
@@ -87383,7 +86910,7 @@ function sparseToDense2(args) {
   }
   const program = new ScatterProgram(numUpdates, sliceRank, sparseIndices.shape.length, sparseValues.shape.length, strides, [outputSize, 1], sumDupeIndices);
   const res = backend2.runWebGLProgram(program, [sparseValues, sparseIndices, defaultValue], sparseValues.dtype);
-  const reshaped = reshape16({ inputs: { x: res }, backend: backend2, attrs: { shape: outputShape } });
+  const reshaped = reshape15({ inputs: { x: res }, backend: backend2, attrs: { shape: outputShape } });
   backend2.disposeIntermediateTensorInfo(res);
   return reshaped;
 }
@@ -87407,7 +86934,7 @@ function splitV2(args) {
   return splitSizes.map((s) => {
     const sliceSize = [...size];
     sliceSize[$axis] = s;
-    const sliceT = slice5({ inputs: { x }, backend: backend2, attrs: { begin, size: sliceSize } });
+    const sliceT = slice4({ inputs: { x }, backend: backend2, attrs: { begin, size: sliceSize } });
     begin[$axis] += s;
     return sliceT;
   });
@@ -87524,12 +87051,12 @@ function stridedSlice3(args) {
   const { finalShapeSparse, finalShape, isIdentity, sliceDim0, isSimpleSlice, begin: $begin, end: $end, strides: $strides } = import_tfjs_core463.slice_util.sliceInfo(x.shape, begin, end, strides, beginMask, endMask, ellipsisMask, newAxisMask, shrinkAxisMask);
   let result;
   if (isIdentity) {
-    result = reshape16({ inputs: { x }, backend: backend2, attrs: { shape: finalShape } });
+    result = reshape15({ inputs: { x }, backend: backend2, attrs: { shape: finalShape } });
   } else if (sliceDim0 || isSimpleSlice) {
     import_tfjs_core463.util.assert(x.shape.length >= 1, () => `Input must have rank at least 1, got: ${x.shape.length}`);
     const size = import_tfjs_core463.slice_util.computeOutShape($begin, $end, $strides);
-    const sliced = slice5({ inputs: { x }, backend: backend2, attrs: { begin: $begin, size } });
-    result = reshape16({ inputs: { x: sliced }, backend: backend2, attrs: { shape: finalShape } });
+    const sliced = slice4({ inputs: { x }, backend: backend2, attrs: { begin: $begin, size } });
+    result = reshape15({ inputs: { x: sliced }, backend: backend2, attrs: { shape: finalShape } });
     backend2.disposeIntermediateTensorInfo(sliced);
   } else {
     const shouldExecuteOnCPU = backend2.shouldExecuteOnCPU([x]);
@@ -87543,7 +87070,7 @@ function stridedSlice3(args) {
       result = backend2.runWebGLProgram(program, [x], x.dtype);
     }
   }
-  const resultReshaped = reshape16({ inputs: { x: result }, backend: backend2, attrs: { shape: finalShape } });
+  const resultReshaped = reshape15({ inputs: { x: result }, backend: backend2, attrs: { shape: finalShape } });
   backend2.disposeIntermediateTensorInfo(result);
   return resultReshaped;
 }
@@ -87660,12 +87187,12 @@ function tensorScatterUpdate2(args) {
   if (outputSize === 0) {
     return backend2.makeTensorInfo(tensor4.shape, indices.dtype);
   }
-  const flattenIndices = reshape16({ inputs: { x: indices }, backend: backend2, attrs: { shape: [numUpdates, sliceRank] } });
-  const flattenX = reshape16({ inputs: { x: updates }, backend: backend2, attrs: { shape: [numUpdates, sliceSize] } });
-  const flattenTensor = reshape16({ inputs: { x: tensor4 }, backend: backend2, attrs: { shape: flattenShape } });
+  const flattenIndices = reshape15({ inputs: { x: indices }, backend: backend2, attrs: { shape: [numUpdates, sliceRank] } });
+  const flattenX = reshape15({ inputs: { x: updates }, backend: backend2, attrs: { shape: [numUpdates, sliceSize] } });
+  const flattenTensor = reshape15({ inputs: { x: tensor4 }, backend: backend2, attrs: { shape: flattenShape } });
   const program = new ScatterProgram(numUpdates, sliceRank, flattenIndices.shape.length, flattenX.shape.length, strides, flattenShape, false, true);
   const res = backend2.runWebGLProgram(program, [flattenX, flattenIndices, flattenTensor], flattenTensor.dtype);
-  const reshaped = reshape16({ inputs: { x: res }, backend: backend2, attrs: { shape: tensor4.shape } });
+  const reshaped = reshape15({ inputs: { x: res }, backend: backend2, attrs: { shape: tensor4.shape } });
   backend2.disposeIntermediateTensorInfo(flattenIndices);
   backend2.disposeIntermediateTensorInfo(flattenX);
   backend2.disposeIntermediateTensorInfo(flattenTensor);
@@ -87898,7 +87425,7 @@ function topK2(args) {
   const xUnPacked = xIsPacked ? backend2.unpackTensor(x) : x;
   const xSize = import_tfjs_core471.util.sizeFromShape(xShape);
   const batch = xSize / lastDim;
-  const x2D = reshape16({ inputs: { x: xUnPacked }, attrs: { shape: [batch, lastDim] }, backend: backend2 });
+  const x2D = reshape15({ inputs: { x: xUnPacked }, attrs: { shape: [batch, lastDim] }, backend: backend2 });
   if (xIsPacked) {
     disposeIntermediateTensorInfoOrNull(backend2, xUnPacked);
   }
@@ -87936,17 +87463,17 @@ function topK2(args) {
     }
   }
   let prevIndices = indices;
-  indices = slice5({ inputs: { x: indices }, backend: backend2, attrs: { begin: 0, size: [batch, k] } });
+  indices = slice4({ inputs: { x: indices }, backend: backend2, attrs: { begin: 0, size: [batch, k] } });
   disposeIntermediateTensorInfoOrNull(backend2, prevIndices);
   let values = gatherV22({ inputs: { x: x2D, indices }, backend: backend2, attrs: { axis: 1, batchDims: 1 } });
   disposeIntermediateTensorInfoOrNull(backend2, x2D);
   const newShape = xShape.slice(0, -1);
   newShape.push(k);
   prevIndices = indices;
-  indices = reshape16({ inputs: { x: indices }, attrs: { shape: newShape }, backend: backend2 });
+  indices = reshape15({ inputs: { x: indices }, attrs: { shape: newShape }, backend: backend2 });
   disposeIntermediateTensorInfoOrNull(backend2, prevIndices);
   const prevValues = values;
-  values = reshape16({ inputs: { x: values }, attrs: { shape: newShape }, backend: backend2 });
+  values = reshape15({ inputs: { x: values }, attrs: { shape: newShape }, backend: backend2 });
   disposeIntermediateTensorInfoOrNull(backend2, prevValues);
   return [values, indices];
 }
@@ -88102,9 +87629,9 @@ var TransformProgram = class {
 // node_modules/@tensorflow/tfjs-backend-webgl/dist/kernels/Transform.js
 function transform2(args) {
   const { inputs, backend: backend2, attrs } = args;
-  const { image: image7, transforms } = inputs;
+  const { image: image6, transforms } = inputs;
   const { interpolation, fillMode, fillValue, outputShape } = attrs;
-  const [batch, imageHeight, imageWidth, numChannels] = image7.shape;
+  const [batch, imageHeight, imageWidth, numChannels] = image6.shape;
   const [outHeight, outWidth] = outputShape != null ? outputShape : [imageHeight, imageWidth];
   const outShape = [
     batch,
@@ -88113,7 +87640,7 @@ function transform2(args) {
     numChannels
   ];
   const program = new TransformProgram(imageHeight, imageWidth, interpolation, fillMode, fillValue, outShape);
-  return backend2.runWebGLProgram(program, [image7, transforms], "float32");
+  return backend2.runWebGLProgram(program, [image6, transforms], "float32");
 }
 var transformConfig2 = {
   kernelName: import_tfjs_core472.Transform,
@@ -88168,8 +87695,8 @@ function unpack2(args) {
   const res = new Array(num);
   for (let i = 0; i < res.length; i++) {
     begin[axis] = i;
-    const sliced = slice5({ inputs: { x }, backend: backend2, attrs: { begin, size } });
-    const reshaped = reshape16({ inputs: { x: sliced }, backend: backend2, attrs: { shape: outShape } });
+    const sliced = slice4({ inputs: { x }, backend: backend2, attrs: { begin, size } });
+    const reshaped = reshape15({ inputs: { x: sliced }, backend: backend2, attrs: { shape: outShape } });
     res[i] = reshaped;
     toDispose.push(sliced);
   }
@@ -88335,7 +87862,7 @@ function unsortedSegmentSum3(args) {
   }
   const outShape = import_tfjs_core475.backend_util.segment_util.computeOutShape(permutedX.shape, axis, numSegments);
   const inSize = import_tfjs_core475.util.sizeFromShape([permutedX.shape[axis]]);
-  const a2D = reshape16({ inputs: { x: permutedX }, backend: backend2, attrs: { shape: [-1, inSize] } });
+  const a2D = reshape15({ inputs: { x: permutedX }, backend: backend2, attrs: { shape: [-1, inSize] } });
   toDispose.push(a2D);
   const outputDType = (0, import_tfjs_core475.sumOutType)(x.dtype);
   const segOpCompute = (x2, segOpType, segmentIds2, dtype, numSegments2) => {
@@ -88364,7 +87891,7 @@ function unsortedSegmentSum3(args) {
     return result2;
   };
   const segOpResult = segOpCompute(a2D, "unsortedSegmentSum", segmentIds, outputDType, numSegments);
-  const reshaped = reshape16({ inputs: { x: segOpResult }, backend: backend2, attrs: { shape: outShape } });
+  const reshaped = reshape15({ inputs: { x: segOpResult }, backend: backend2, attrs: { shape: outShape } });
   let result = reshaped;
   if (permutation != null) {
     toDispose.push(reshaped);
@@ -88586,10 +88113,10 @@ function createDetectionState() {
     phoneActive: false
   };
 }
-function observeProctorFrame(state, { faceCount, phoneDetected }) {
+function observeProctorFrame(state, { personCount, phoneDetected }) {
   const next = { ...state };
   const alerts = [];
-  if (faceCount === 0) {
+  if (personCount === 0) {
     next.missingPersonFrames += 1;
     if (next.missingPersonFrames >= 6 && !next.missingPersonActive) {
       next.missingPersonActive = true;
@@ -88599,7 +88126,7 @@ function observeProctorFrame(state, { faceCount, phoneDetected }) {
     next.missingPersonFrames = 0;
     next.missingPersonActive = false;
   }
-  if (faceCount > 1) {
+  if (personCount > 1) {
     next.multiplePersonFrames += 1;
     if (next.multiplePersonFrames >= 3 && !next.multiplePersonActive) {
       next.multiplePersonActive = true;
@@ -88628,11 +88155,8 @@ async function loadModels() {
   if (!modelsPromise) {
     modelsPromise = (async () => {
       await dist_exports2.ready();
-      const [faceModel, objectModel] = await Promise.all([
-        load({ maxFaces: 5 }),
-        cocoSsd.load({ base: "mobilenet_v2" })
-      ]);
-      return { faceModel, objectModel };
+      const objectModel = await cocoSsd.load({ base: "mobilenet_v2" });
+      return { objectModel };
     })().catch((error) => {
       modelsPromise = null;
       throw new Error(`The on-device proctoring models could not load: ${error.message}`);
@@ -88667,13 +88191,11 @@ async function startProctoring({ cameraStream: cameraStream2, screenStream: scre
     if (stopped || analyzing || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
     analyzing = true;
     try {
-      const [faces, objects] = await Promise.all([
-        faceModel.estimateFaces(video, false),
-        objectModel.detect(video)
-      ]);
+      const objects = await objectModel.detect(video);
+      const personCount = objects.filter((object) => object.class === "person" && object.score >= 0.5).length;
       const phoneDetected = objects.some((object) => object.class === "cell phone" && object.score >= 0.7);
       const result = observeProctorFrame(state, {
-        faceCount: faces.length,
+        personCount,
         phoneDetected
       });
       state = result.state;
@@ -89773,54 +89295,6 @@ init();
    * You may obtain a copy of the License at
    *
    * http://www.apache.org/licenses/LICENSE-2.0
-   *
-   * Unless required by applicable law or agreed to in writing, software
-   * distributed under the License is distributed on an "AS IS" BASIS,
-   * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-   * See the License for the specific language governing permissions and
-   * limitations under the License.
-   * =============================================================================
-   *)
-
-@tensorflow-models/blazeface/dist/blazeface.esm.js:
-  (**
-   * @license
-   * Copyright 2023 Google LLC.
-   * Licensed under the Apache License, Version 2.0 (the "License");
-   * you may not use this file except in compliance with the License.
-   * You may obtain a copy of the License at
-   *
-   * http://www.apache.org/licenses/LICENSE-2.0
-   *
-   * Unless required by applicable law or agreed to in writing, software
-   * distributed under the License is distributed on an "AS IS" BASIS,
-   * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-   * See the License for the specific language governing permissions and
-   * limitations under the License.
-   * =============================================================================
-   *)
-  (*! *****************************************************************************
-  Copyright (c) Microsoft Corporation.
-  
-  Permission to use, copy, modify, and/or distribute this software for any
-  purpose with or without fee is hereby granted.
-  
-  THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
-  REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
-  AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
-  INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
-  LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
-  OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
-  PERFORMANCE OF THIS SOFTWARE.
-  ***************************************************************************** *)
-  (**
-   * @license
-   * Copyright 2019 Google LLC. All Rights Reserved.
-   * Licensed under the Apache License, Version 2.0 (the "License");
-   * you may not use this file except in compliance with the License.
-   * You may obtain a copy of the License at
-   *
-   * https://www.apache.org/licenses/LICENSE-2.0
    *
    * Unless required by applicable law or agreed to in writing, software
    * distributed under the License is distributed on an "AS IS" BASIS,

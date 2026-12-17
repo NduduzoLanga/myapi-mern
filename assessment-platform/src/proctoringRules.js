@@ -11,11 +11,11 @@ export function createDetectionState() {
   };
 }
 
-export function observeProctorFrame(state, { faceCount, phoneDetected }) {
+export function observeProctorFrame(state, { personCount, phoneDetected }) {
   const next = { ...state };
   const alerts = [];
 
-  if (faceCount === 0) {
+  if (personCount === 0) {
     next.missingPersonFrames += 1;
     if (next.missingPersonFrames >= 6 && !next.missingPersonActive) {
       next.missingPersonActive = true;
@@ -26,7 +26,7 @@ export function observeProctorFrame(state, { faceCount, phoneDetected }) {
     next.missingPersonActive = false;
   }
 
-  if (faceCount > 1) {
+  if (personCount > 1) {
     next.multiplePersonFrames += 1;
     if (next.multiplePersonFrames >= 3 && !next.multiplePersonActive) {
       next.multiplePersonActive = true;
