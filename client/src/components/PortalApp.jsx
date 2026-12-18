@@ -2505,6 +2505,7 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
     || application?.id
     || navigationTarget?.applicationId
     || "";
+  const sessionApplicationId = selected?.applicationId || resolvedApplicationId;
   const selectedProgram = programs.find((item) => item.id === application?.programId)
     || programs.find((item) => String(item.name || "").trim().toLowerCase() === String(application?.programName || "").trim().toLowerCase());
   const applicationChoiceGroup = application
@@ -2657,7 +2658,7 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
     try {
       const result = await requestAssessmentAction("admin-ai-proposal", {
         sessionId: selected.id,
-        applicationId: resolvedApplicationId,
+        applicationId: sessionApplicationId,
       }, user);
       setAiScores(result.proposal.scores.map((item) => ({ ...item })));
       setSessionDetail((current) => current?.id === selected.id
@@ -2677,7 +2678,7 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
     try {
       const result = await requestAssessmentAction("admin-proctoring-report", {
         sessionId: selected.id,
-        applicationId: resolvedApplicationId,
+        applicationId: sessionApplicationId,
       }, user);
       setSessionDetail((current) => current?.id === selected.id
         ? { ...current, proctoringReport: result.report }
@@ -2696,7 +2697,7 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
     try {
       const result = await requestAssessmentAction("admin-completion-email", {
         sessionId: selected.id,
-        applicationId: resolvedApplicationId,
+        applicationId: sessionApplicationId,
       }, user);
       setSessionDetail((current) => current?.id === selected.id
         ? { ...current, completionEmailStatus: "sent", completionEmailSentAt: result.sentAt }
@@ -2719,7 +2720,7 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
     return runAction(async () => {
       const result = await requestAssessmentAction("admin-ai-approve", {
         sessionId: selected.id,
-        applicationId: resolvedApplicationId,
+        applicationId: sessionApplicationId,
         scores: aiScores,
         reviewNote: aiReviewNote.trim(),
       }, user);
@@ -2745,7 +2746,7 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
     try {
       const result = await requestAssessmentAction("admin-reschedule-unstarted", {
         sessionId: selected.id,
-        applicationId: selected?.applicationId || resolvedApplicationId,
+        applicationId: sessionApplicationId,
         date: rescheduleForm.date,
         time: rescheduleForm.time,
         venue: rescheduleForm.venue,
