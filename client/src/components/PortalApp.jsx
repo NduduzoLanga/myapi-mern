@@ -3664,7 +3664,9 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
   const [decisionDraft, setDecisionDraft] = useState({ applicationId: "", stageId: "", internalNote: "", applicantFeedback: "" });
   const [fundingBusy, setFundingBusy] = useState(false);
   const [stageReviewBusy, setStageReviewBusy] = useState(false);
+  const [programmeLinkBusy, setProgrammeLinkBusy] = useState(false);
   const [awardDraft, setAwardDraft] = useState({ applicationId: "", values: {} });
+  const [programmeLinkDraft, setProgrammeLinkDraft] = useState({ applicationId: "", programId: "" });
   const stageReviewHistoryState = useLiveStageReviewHistory(stageFilter);
   const stageReviewHistory = stageReviewHistoryState.items;
   const programmeOptions = useMemo(
@@ -3746,6 +3748,9 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
     ? assessmentBandDraft.value
     : selectedApplication?.assessmentDefinitionId || "";
   const program = getProgrammeForApplication(selectedApplication, programs);
+  const programmeLinkId = programmeLinkDraft.applicationId === selectedApplication?.id
+    ? programmeLinkDraft.programId
+    : "";
   const criteria = program?.criteria?.length === 5 ? program.criteria : DEFAULT_SCREENING_CRITERIA;
   const assessmentReview = useLiveDoc("applications", selectedApplication?.id, "assessmentReview", "grade");
   const stageReviewRecords = useLiveCollection("applications", selectedApplication?.id, "stageReviews");
@@ -3837,6 +3842,56 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
     && offer?.accepted !== true
     && offer?.declined !== true;
 
+  const linkApplicationProgramme = (event) => {
+    event.preventDefault();
+    const linkedProgram = programs.find((item) => item.id === programmeLinkId);
+    if (!selectedApplication || !linkedProgram) {
+      window.alert("Select a configured programme before linking this application.");
+      return;
+    }
+
+    setProgrammeLinkBusy(true);
+    return runAction(async () => {
+      const applicationRef = doc(db, "applications", selectedApplication.id);
+      const programRef = doc(db, "programs", linkedProgram.id);
+      const timelineRef = doc(collection(db, "applications", selectedApplication.id, "timeline"));
+      await runTransaction(db, async (transaction) => {
+        const [applicationSnapshot, programSnapshot] = await Promise.all([
+          transaction.get(applicationRef),
+          transaction.get(programRef),
+        ]);
+        if (!applicationSnapshot.exists() || applicationSnapshot.data().workflowStage !== "affordability") {
+          throw new Error("This case has moved from affordability. Refresh it before linking a programme.");
+        }
+        if (!programSnapshot.exists()) {
+          throw new Error("The selected programme configuration is no longer available. Refresh and try again.");
+        }
+        const currentApplication = applicationSnapshot.data();
+        const currentProgram = programSnapshot.data();
+        if (getProgrammeForApplication(currentApplication, programs)) {
+          throw new Error("This application is already linked to a configured programme. Refresh the case before continuing.");
+        }
+
+        transaction.update(applicationRef, {
+          programId: linkedProgram.id,
+          programName: currentProgram.name,
+          faculty: currentProgram.faculty,
+          cohort: currentProgram.cohort || "",
+          updatedAt: serverTimestamp(),
+        });
+        transaction.set(timelineRef, {
+          actorUid: user.uid,
+          actorName: String(user.displayName || user.email || "Admissions administrator").slice(0, 120),
+          action: "programme-linked",
+          summary: `Linked this application to the configured ${currentProgram.name} programme record`,
+          createdAt: serverTimestamp(),
+        });
+      });
+      setProgrammeLinkDraft({ applicationId: "", programId: "" });
+    }, "Application linked to the configured programme and pricing record.")
+      .finally(() => setProgrammeLinkBusy(false));
+  };
+
   const saveStageReview = (decision, draft, notes) => {
     if (!selectedApplication || !STAGE_REVIEW_METRICS[activeStage]) return;
     const note = String(notes?.internalNote || "").trim();
@@ -3856,7 +3911,7 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
     }
     const programId = typeof program?.id === "string" ? program.id.trim() : "";
     if (activeStage === "affordability" && !programId) {
-      window.alert("This application does not match a configured programme record. Configure its programme and pricing, then sync the application before reviewing affordability.");
+      window.alert("This application has no priced programme link. Use Programme reconciliation to link its exact configured record, or add the programme and its pricing in Programs & criteria first.");
       return;
     }
     if (activeStage === "affordability" && finance?.status !== "submitted") {
@@ -4935,6 +4990,45 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
             )}
             <ProgrammeChoicesNotice application={selectedApplication} choices={linkedProgrammeChoices} primaryChoice={primaryChoice} />
           </section>
+          {activeStage === "affordability" && !program && (
+            <section className="panel">
+              <PanelHeading eyebrow="PROGRAMME RECONCILIATION" title="Link this case to configured pricing" />
+              <div className="case-reconciliation-note" role="status">
+                <strong>No configured programme matches this application.</strong>
+                <span>Website programme: {selectedApplication.programName || "not recorded"}{selectedApplication.faculty ? ` · ${selectedApplication.faculty}` : ""}.</span>
+                <span>{programs.length
+                  ? "If its programme and pricing record already exists, select that exact record below. Linking does not change its configured fees."
+                  : "Add the programme and its pricing in Programs & criteria first, then return here to link it."}</span>
+              </div>
+              {programs.length > 0 && (
+                <form className="form-grid top-space" onSubmit={linkApplicationProgramme}>
+                  <label className="full-span">Configured programme and fees
+                    <select
+                      value={programmeLinkId}
+                      onChange={(event) => setProgrammeLinkDraft({
+                        applicationId: selectedApplication.id,
+                        programId: event.target.value,
+                      })}
+                      required
+                    >
+                      <option value="">Select the matching configured programme</option>
+                      {programmeOptions.map((item) => (
+                        <option value={item.id} key={item.id}>
+                          {item.name} · {item.faculty} · tuition {formatMoney(item.programCost)} · registration {formatMoney(item.registrationFee)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="full-span">
+                    <button className="button button-primary" type="submit" disabled={!programmeLinkId || programmeLinkBusy || stageReviewBusy}>
+                      Link programme and pricing <Check size={16} />
+                    </button>
+                    <p className="field-note">For linked programme choices, reconcile each application case against its own configured programme record.</p>
+                  </div>
+                </form>
+              )}
+            </section>
+          )}
           {activeStage === "screening" && (
             <section className="panel case-review-card">
               <PanelHeading eyebrow="INITIAL SCREENING" title="Five-aspect eligibility check" />
