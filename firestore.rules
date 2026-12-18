@@ -253,6 +253,42 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function validPrimaryChoice(applicationId, data) {
+      let application = applicationData(applicationId);
+      let selectedApplicationPath = applicationPath(data.primaryApplicationId);
+      let assessmentPath = /databases/$(database)/documents/applications/$(applicationId)/participant/assessment;
+      let reviewPath = /databases/$(database)/documents/applications/$(applicationId)/assessmentReview/grade;
+      return ownsApplication(applicationId)
+        && application.workflowStage == 'assessment'
+        && data.keys().hasAll([
+          'primaryApplicationId', 'primaryProgramId', 'primaryProgramName', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'primaryApplicationId', 'primaryProgramId', 'primaryProgramName', 'updatedAt'
+        ])
+        && data.primaryApplicationId is string
+        && data.primaryApplicationId.matches('^[A-Za-z0-9_-]{1,128}$')
+        && data.primaryProgramId is string
+        && data.primaryProgramId.size() > 0
+        && data.primaryProgramId.size() <= 128
+        && data.primaryProgramName is string
+        && data.primaryProgramName.size() > 0
+        && data.primaryProgramName.size() <= 160
+        && data.updatedAt == request.time
+        && exists(assessmentPath)
+        && get(assessmentPath).data.status == 'submitted'
+        && (!exists(reviewPath) || get(reviewPath).data.reviewStatus != 'final')
+        && application.applicationGroupId is string
+        && application.relatedApplicationIds is list
+        && application.relatedApplicationIds.hasAll([applicationId, data.primaryApplicationId])
+        && exists(selectedApplicationPath)
+        && get(selectedApplicationPath).data.applicationGroupId == application.applicationGroupId
+        && get(selectedApplicationPath).data.applicantEmail == application.applicantEmail
+        && get(selectedApplicationPath).data.relatedApplicationIds.hasAll([applicationId])
+        && get(selectedApplicationPath).data.programId == data.primaryProgramId
+        && get(selectedApplicationPath).data.programName == data.primaryProgramName;
+    }
+
     function validApplication(data) {
       return data.keys().hasAll([
           'applicantUid', 'applicantName', 'applicantEmail', 'studentId',
@@ -262,7 +298,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'applicantUid', 'applicantName', 'applicantEmail', 'studentId',
           'programId', 'programName', 'faculty', 'status', 'workflowStage',
-          'cohort', 'applicationGroupId', 'financialAidRequested',
+          'cohort', 'applicationGroupId', 'programChoices', 'financialAidRequested',
           'fundingReferral', 'acceptedOfferApplicationId', 'relatedApplicationIds',
           'screeningScores', 'screeningScore', 'source', 'reference',
           'financialProofRequired', 'claimedAt', 'invitationId', 'invitationStatus',
@@ -286,6 +322,17 @@ service cloud.firestore {
         && (!('applicationGroupId' in data)
           || (data.applicationGroupId is string
             && data.applicationGroupId.matches('^group_[a-f0-9]{40}$')))
+        && (!('programChoices' in data)
+          || (data.programChoices is list
+            && data.programChoices.size() > 0
+            && data.programChoices.size() <= 2
+            && data.programChoices[0] is string
+            && data.programChoices[0].size() > 0
+            && data.programChoices[0].size() <= 160
+            && (data.programChoices.size() == 1
+              || (data.programChoices[1] is string
+                && data.programChoices[1].size() > 0
+                && data.programChoices[1].size() <= 160))))
         && (!('relatedApplicationIds' in data)
           || (data.relatedApplicationIds is list
             && data.relatedApplicationIds.size() > 0
@@ -303,7 +350,7 @@ service cloud.firestore {
               'status', 'sheetName', 'forwardedAt', 'forwardedBy'
             ])
             && data.fundingReferral.status == 'forwarded'
-            && data.fundingReferral.sheetName == 'financial-aid-apply'
+            && data.fundingReferral.sheetName in ['financial-aid-apply', 'Financial Aid']
             && data.fundingReferral.forwardedAt is timestamp
             && data.fundingReferral.forwardedBy is string
             && data.fundingReferral.forwardedBy.size() <= 128))
@@ -431,11 +478,11 @@ service cloud.firestore {
       return data.keys().hasAll(['status', 'updatedAt'])
         && data.keys().hasOnly([
           'mode', 'date', 'time', 'venue', 'status', 'requestedAt',
-          'gradeAggregate', 'result', 'updatedBy', 'updatedAt', 'completedAt',
+          'gradeAggregate', 'result', 'updatedBy', 'updatedAt', 'completedAt', 'submittedAt',
           'resultPublished', 'retakeRequested', 'retakeRequestedAt',
           'sharedAssessmentApplicationId'
         ])
-        && data.status in ['requested', 'scheduled', 'completed', 'retake-available']
+        && data.status in ['requested', 'scheduled', 'submitted', 'completed', 'retake-available']
         && (!('mode' in data) || data.mode in ['in-person', 'online'])
         && (!('date' in data) || (data.date is string && data.date.size() <= 30))
         && (!('time' in data) || (data.time is string && data.time.size() <= 20))
@@ -449,6 +496,7 @@ service cloud.firestore {
         && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128))
         && (!('requestedAt' in data) || data.requestedAt is timestamp)
         && (!('completedAt' in data) || data.completedAt is timestamp)
+        && (!('submittedAt' in data) || data.submittedAt is timestamp)
         && (!('retakeRequested' in data) || data.retakeRequested is bool)
         && (!('retakeRequestedAt' in data) || data.retakeRequestedAt is timestamp)
         && (!('sharedAssessmentApplicationId' in data)
@@ -767,6 +815,8 @@ service cloud.firestore {
               && data.summary == 'Entrance assessment booking requested')
             || (data.action == 'assessment-retake-requested'
               && data.summary == 'Assessment retake requested')
+            || (data.action == 'primary-program-selected'
+              && data.summary.matches('^Primary programme preference recorded: .{1,160}$'))
             || (data.action == 'payment-submitted'
               && data.summary == 'Payment submitted for verification'));
     }
@@ -1021,7 +1071,9 @@ service cloud.firestore {
               && request.resource.data.declined == true
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
                 'accepted', 'declined', 'declinedAt', 'updatedAt'
-              ])))
+              ]))
+            || (section == 'primaryChoice'
+              && validPrimaryChoice(applicationId, request.resource.data)))
         || (section == 'offer' && validUnclaimedSiblingOfferClosure(applicationId));
         allow create: if section == 'assessment'
           && ownsApplication(applicationId)

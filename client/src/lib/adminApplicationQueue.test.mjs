@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   countApplicationQueueStages,
   filterApplicationQueue,
+  getProgrammeForApplication,
   getProgrammeAvailability,
   getApplicantNameParts,
   getWebsiteProgrammeRecord,
@@ -57,6 +58,30 @@ test("detects unassigned applications and uses the catalogue's boolean availabil
   assert.equal(isUnassignedApplication(applications[3], programs), false);
   assert.equal(isProgrammeAcceptingApplications(programs[0]), true);
   assert.equal(isProgrammeAcceptingApplications({ acceptingApplications: "true" }), false);
+});
+
+test("resolves legacy programme links by normalized name and faculty", () => {
+  const configuredPrograms = [
+    { id: "tech-group-a", name: "Group A - Foundations", faculty: "Tech Integrated Labs", programCost: 12500 },
+    { id: "other-group-a", name: "Group A: Foundations", faculty: "API Core" },
+  ];
+  const application = {
+    programName: "Group A · Foundations",
+    faculty: "Integrated Technology Labs",
+  };
+
+  assert.equal(getProgrammeForApplication(application, configuredPrograms)?.id, "tech-group-a");
+  assert.equal(isUnassignedApplication(application, configuredPrograms), false);
+  assert.deepEqual(filterApplicationQueue(
+    [{ ...application, id: "legacy", workflowStage: "affordability" }],
+    configuredPrograms,
+    "tech-group-a",
+    "affordability",
+  ).map((item) => item.id), ["legacy"]);
+  assert.equal(getProgrammeForApplication(
+    { programName: "Group A · Foundations" },
+    configuredPrograms,
+  ), null);
 });
 
 test("sorts the queue by application ID and derives names from source fields or full name", () => {

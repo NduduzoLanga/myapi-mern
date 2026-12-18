@@ -6,18 +6,6 @@ function isClosedOutcome(application, stage) {
     || (stage === "offer" && String(application.status || "").toLowerCase().includes("declined"));
 }
 
-function normalizedName(value) {
-  return String(value || "").trim().toLocaleLowerCase();
-}
-
-function applicationMatchesProgram(application, program, programs) {
-  if (application.programId === program.id) return true;
-  const applicationProgramIsConfigured = programs.some((item) => item.id === application.programId);
-  return !applicationProgramIsConfigured
-    && !application.programId
-    && normalizedName(application.programName) === normalizedName(program.name);
-}
-
 function normalizeCatalogueValue(value) {
   return String(value || "")
     .normalize("NFKD")
@@ -28,19 +16,46 @@ function normalizeCatalogueValue(value) {
     .trim();
 }
 
+const FACULTY_ALIASES = {
+  "integrated technology labs": "tech labs",
+  "tech integrated": "tech labs",
+  "tech integrated labs": "tech labs",
+  "technology labs": "tech labs",
+};
+
+function normalizeFaculty(value) {
+  const normalized = normalizeCatalogueValue(value);
+  return FACULTY_ALIASES[normalized] || normalized;
+}
+
+export function getProgrammeForApplication(application, programs) {
+  if (!application) return null;
+  const programById = programs.find((program) => program.id === application.programId);
+  if (programById) return programById;
+
+  const applicationName = normalizeCatalogueValue(application.programName);
+  if (!applicationName) return null;
+  let matches = programs.filter((program) => normalizeCatalogueValue(program.name) === applicationName);
+  if (application.faculty) {
+    const applicantFaculty = normalizeFaculty(application.faculty);
+    const facultyMatches = matches.filter((program) => (
+      !program.faculty || normalizeFaculty(program.faculty) === applicantFaculty
+    ));
+    if (facultyMatches.length) matches = facultyMatches;
+    else if (matches.some((program) => program.faculty)) return null;
+  }
+  return matches.length === 1 ? matches[0] : null;
+}
+
+function applicationMatchesProgram(application, program, programs) {
+  return getProgrammeForApplication(application, programs)?.id === program.id;
+}
+
 function websiteFacultyMatches(program, faculty) {
-  const facultyAliases = {
-    "integrated technology labs": "tech labs",
-    "tech integrated": "tech labs",
-    "tech integrated labs": "tech labs",
-    "technology labs": "tech labs",
-  };
-  const portalFaculty = facultyAliases[normalizeCatalogueValue(program.faculty)]
-    || normalizeCatalogueValue(program.faculty);
+  const portalFaculty = normalizeFaculty(program.faculty);
   return [faculty.id, faculty.label, faculty.shortLabel]
     .some((value) => {
-      const normalized = normalizeCatalogueValue(value);
-      return (facultyAliases[normalized] || normalized) === portalFaculty;
+      return normalizeFaculty(value) === portalFaculty;
     });
 }
 

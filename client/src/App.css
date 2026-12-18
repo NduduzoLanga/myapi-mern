@@ -288,7 +288,21 @@ textarea { resize: vertical; }
 .assessment-booking strong, .assessment-result strong { font-size: 11px; }
 .assessment-booking span, .assessment-result > span:not(.eyebrow) { color: var(--muted); font-size: 10px; }
 .assessment-result .button { margin-top: 7px; }
+.primary-choice-options { display: grid; gap: 9px; margin: 0; padding: 0; border: 0; }
+.primary-choice-option { display: flex !important; align-items: flex-start; gap: 11px !important; padding: 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); cursor: pointer; }
+.primary-choice-option input { width: auto; margin: 2px 0 0; accent-color: var(--forest); }
+.primary-choice-option span { display: grid; gap: 4px; }
+.primary-choice-option small { color: var(--muted); font-size: 9px; font-weight: 400; }
 .assessment-operations-grid { display: grid; grid-template-columns: minmax(240px, .7fr) minmax(0, 1.6fr); gap: 14px; align-items: start; }
+.admin-application-progress-shell[hidden] { display: none; }
+.assessment-settings-intro { align-items: flex-start; }
+.assessment-settings-intro > div { max-width: 760px; }
+.assessment-settings-intro > .button { flex: 0 0 auto; white-space: nowrap; }
+.assessment-settings-profile { display: grid; gap: 15px; border-top: 3px solid var(--gold); }
+.assessment-settings-profile-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.assessment-settings-profile-heading h3 { margin: 3px 0 4px; font-family: Manrope, sans-serif; font-size: 19px; }
+.assessment-settings-profile-heading p:last-child { margin: 0; color: var(--muted); font-size: 11px; }
+.assessment-settings-context-note { margin: 0; padding: 11px 13px; border-radius: 9px; background: var(--surface-soft); color: var(--muted); font-size: 10px; line-height: 1.5; }
 .assessment-session-list, .assessment-session-detail { min-width: 0; }
 .assessment-reschedule-panel { display: grid; gap: 14px; margin-top: 20px; padding: 18px; border: 1px solid rgba(24, 62, 46, .18); border-radius: 14px; background: linear-gradient(135deg, rgba(24, 62, 46, .045), rgba(225, 186, 112, .09)); }
 .assessment-reschedule-panel .panel-heading { margin: 0; }
@@ -948,6 +962,9 @@ td small { margin-top: 4px; color: var(--muted); font-size: 9px; }
 
 @media (max-width: 760px) {
   .assessment-operations-grid { grid-template-columns: 1fr; }
+  .assessment-settings-intro { align-items: stretch; flex-direction: column; }
+  .assessment-settings-intro > .button { align-self: flex-start; }
+  .assessment-settings-profile-heading { flex-direction: column; }
   .assessment-answer-review { grid-template-columns: 1fr; }
   .assessment-section-scores { grid-template-columns: 1fr; }
   .portal-support-assistant {
