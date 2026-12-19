@@ -1711,7 +1711,6 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
                 <strong>{assessment.status === "submitted"
                   ? "Submitted · awaiting feedback"
                   : humanize(assessment.status)}</strong>
-                {assessment.resultPublished === true && assessment.result && <span>Outcome: {humanize(assessment.result)}</span>}
                 {assessment.status === "retake-available" && !assessment.retakeRequested && (
                   <button type="button" className="button button-outline" onClick={requestRetake}>Request available retake</button>
                 )}
