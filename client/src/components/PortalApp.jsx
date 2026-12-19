@@ -93,8 +93,11 @@ import { getProgramDurationMonths } from "../lib/programDuration";
 import { getPrimaryChoiceApplicationId } from "../lib/primaryChoice";
 import {
   calculateOfferFinancials,
-  getOfferTotalPayable,
 } from "../lib/financialCalculations.mjs";
+import {
+  buildOfferEligibilitySummary,
+  summarizeAppliedAid,
+} from "../lib/offerDetails.mjs";
 
 const PARTICIPANT_TABS = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -204,12 +207,82 @@ const ASSESSMENT_BANDS = [
   { id: "grades-10-12", label: "Senior Architects · Grades 10–12" },
 ];
 const ASSESSMENT_PASS_MARK = 50;
+const DEFAULT_OFFER_TERMS = [
+  "1. Offer and validity. This Offer of Study is issued by Azania Paragon Institute to the applicant named in this document for the programme stated above. It remains open for acceptance until the displayed validity date and is not transferable.",
+  "2. Admission conditions. Admission is subject to verification of the information and documents supplied, satisfaction of the published programme requirements, completion of registration, and any additional conditions communicated by the Institute. Acceptance does not itself complete registration or activate programme access.",
+  "3. Fees and payment. The applicant or disclosed fee-responsible person must pay the amounts shown in the fee statement by the applicable due dates and through the payment channels communicated by the Institute. The payment schedule is a statement of the current programme charges and does not waive any amount unless this offer expressly records that waiver.",
+  "4. Financial support. Only awards expressly listed in the approved-aid table are included in this offer. Each award is limited to the amount, category and period stated there. Once-off support is deducted once; monthly support is credited only to the listed instalments; and a registration waiver is deducted only from the registration fee. No unlisted or provisional support may be assumed.",
+  "5. Applicant declarations. By accepting, the applicant confirms that the information supplied is accurate and complete, will notify the Institute of material changes, and will comply with reasonable academic, attendance, assessment, conduct and registration requirements applicable to the programme.",
+  "6. Privacy and institutional policies. Personal information will be handled in accordance with the Institute's privacy notice and applicable data-protection requirements for admissions, funding, registration and learner support. The applicant agrees to observe the Institute's policies supplied during registration.",
+  "7. Changes and withdrawal. The Institute may suspend or withdraw this offer where material information is inaccurate, required documents are not provided, eligibility conditions are not met, or the applicant does not comply with the stated acceptance or registration requirements. Any material change to fees or programme arrangements will be communicated through an official Institute channel.",
+  "8. Electronic acceptance. The typed name and recorded acknowledgements constitute the applicant's electronic acceptance in the admissions portal. The Institute will retain the acceptance record with the offer version and timestamp. The applicant may download or print the accepted offer from the portal.",
+].join("\n\n");
 const ADMISSIONS_API_URL = "https://azania-paragon.vercel.app/api/admissions";
 const CATALOG_API_URL = "https://azania-paragon.institute/api/admissions/catalog";
 const SUPPORT_API_URL = "https://azania-paragon.vercel.app/api/support/tickets";
 const ASSESSMENT_API_URL = "https://azania-paragon.vercel.app/api/admissions/assessment-sessions";
 const DRIVE_FILE_LIMIT = 3 * 1024 * 1024;
 const ADMIN_ACKNOWLEDGEMENT_VERSION = "azania-admin-access-v1";
+
+function getOfferEligibilityCatalogueContext(program, websiteCatalogue) {
+  const websiteRecord = getWebsiteProgrammeRecord(program, websiteCatalogue);
+  const normalizeFaculty = (value) => String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const portalFaculty = normalizeFaculty(program?.faculty);
+  const facultyAlias = /api/.test(portalFaculty)
+    ? "api-core"
+    : /(tech|integrated)/.test(portalFaculty)
+      ? "tech-labs"
+      : /kwazi/.test(portalFaculty)
+        ? "kwazipro"
+        : /launch/.test(portalFaculty)
+          ? "launchlabs"
+          : /(creative|nexus)/.test(portalFaculty)
+            ? "creative-nexus"
+            : /ubuntu/.test(portalFaculty)
+              ? "ubuntu-ventures"
+              : "";
+  const websiteFaculty = websiteCatalogue?.faculties?.find(
+    (faculty) => faculty.id === websiteRecord?.facultyId,
+  ) || websiteCatalogue?.faculties?.find((faculty) => {
+    const catalogueNames = [faculty.id, faculty.label, faculty.shortLabel].map(normalizeFaculty);
+    return catalogueNames.includes(portalFaculty) || faculty.id === facultyAlias;
+  });
+  return { websiteRecord, websiteFaculty };
+}
+
+function getOfferEligibilitySummary(application, assessmentReview, program, websiteCatalogue) {
+  const { websiteRecord, websiteFaculty } = getOfferEligibilityCatalogueContext(program, websiteCatalogue);
+  return buildOfferEligibilitySummary(
+    application?.sourceFields || {},
+    assessmentReview?.sectionAggregates,
+    {
+      requiredGrade: websiteRecord?.grade || websiteFaculty?.minimumGrade,
+      maximumGrade: websiteRecord?.maxGrade,
+    },
+  );
+}
+
+function getOfferEligibilityDisplaySummary(eligibility, program, websiteCatalogue) {
+  const { websiteRecord, websiteFaculty } = getOfferEligibilityCatalogueContext(program, websiteCatalogue);
+  return {
+    ...eligibility,
+    programmeName: websiteRecord?.name || program?.name || "Programme requirement unavailable",
+    facultyName: websiteFaculty?.label || program?.faculty || "",
+    requirementSource: websiteRecord
+      ? "Published programme catalogue"
+      : websiteFaculty
+        ? "Published faculty catalogue"
+        : "No matching published catalogue requirement",
+  };
+}
+
+function getOfferPaymentDetails(program = {}) {
+  return {
+    paymentDueDay: Math.max(1, Math.min(31, Math.floor(Number(program.monthlyDueDay) || 1))),
+    paymentMethodLabel: String(program.paymentMethodLabel || "").trim().slice(0, 120),
+    paymentInstructions: String(program.paymentInstructions || "").trim().slice(0, 1000),
+  };
+}
 
 function cohortForApplication(application, programs) {
   return programs.find((program) => program.id === application?.programId)?.cohort
@@ -281,7 +354,7 @@ async function emailApplicantStageFeedback(applicationId, stageId, decision, fee
   return result;
 }
 
-async function requestOfferResponse(applicationId, decision, currentUser = auth.currentUser) {
+async function requestOfferResponse(applicationId, decision, acceptance = {}, currentUser = auth.currentUser) {
   if (!currentUser) throw new Error("Sign in again before responding to an offer.");
   const response = await fetch(`${ADMISSIONS_API_URL}/offer-response`, {
     method: "POST",
@@ -289,7 +362,16 @@ async function requestOfferResponse(applicationId, decision, currentUser = auth.
       Authorization: `Bearer ${await currentUser.getIdToken(true)}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ applicationId, decision }),
+    body: JSON.stringify({
+      applicationId,
+      decision,
+      ...(decision === "accept"
+        ? {
+          signature: acceptance.signature,
+          acknowledgements: acceptance.acknowledgements,
+        }
+        : {}),
+    }),
   });
   let result;
   try {
@@ -298,6 +380,26 @@ async function requestOfferResponse(applicationId, decision, currentUser = auth.
     throw new Error("The offer response service returned an unreadable response.");
   }
   if (!response.ok) throw new Error(result.error || "Your offer response could not be saved.");
+  return result;
+}
+
+async function requestOfferEmail(applicationId, currentUser = auth.currentUser) {
+  if (!currentUser) throw new Error("Sign in again before sending the offer email.");
+  const response = await fetch(`${ADMISSIONS_API_URL}/stage-feedback`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${await currentUser.getIdToken(true)}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ action: "offer-email", applicationId }),
+  });
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error("The offer email service returned an unreadable response.");
+  }
+  if (!response.ok) throw new Error(result.error || "The offer email could not be sent.");
   return result;
 }
 
@@ -817,6 +919,7 @@ function PortalApp() {
             applications={applications}
             programs={programs}
             websiteCatalogue={websiteCatalogue}
+            websiteCatalogue={websiteCatalogue}
             payments={payments}
             tickets={tickets}
             aidRequests={aidRequests}
@@ -1260,10 +1363,16 @@ function ApplicantDashboard({ user, profile, applications, programs, program, ap
       }
       : stage === "offer" && !offerAccepted
         ? {
-          title: offer?.status === "presented" ? "Review your offer of study" : "Your offer is being prepared",
-          description: offer?.status === "presented"
+          title: application.offerDecision === "waitlisted"
+            ? "Your application is on the offer waitlist"
+            : offer?.status === "presented"
+              ? "Review your offer of study"
+              : "Admissions is finalizing your outcome",
+          description: application.offerDecision === "waitlisted"
+            ? "No formal offer has been issued. Admissions will contact you if your standing changes."
+            : offer?.status === "presented"
             ? "Review the programme costs and terms before accepting or declining."
-            : "Admissions will notify you when your offer is ready to review.",
+            : "Your application review is complete. If an offer is approved, its official terms will be shared here.",
           button: offer?.status === "presented" ? "Review offer" : "View application",
         }
         : stage === "enrolled" || offerAccepted
@@ -1450,6 +1559,220 @@ function ProgrammeChoicesNotice({ application, choices, primaryChoice }) {
   );
 }
 
+function OfferDocumentView({
+  offer,
+  application,
+  program,
+  eligibilitySummary,
+  isPreview = false,
+  previewApproved = false,
+  onApprovePreview,
+  onAccept,
+  onDecline,
+}) {
+  const [signature, setSignature] = useState(offer?.applicantSignature || "");
+  const [acknowledgements, setAcknowledgements] = useState(
+    Array.isArray(offer?.acknowledgements)
+      ? offer.acknowledgements.map(Boolean)
+      : [false, false, false, false],
+  );
+  const eligibility = offer?.eligibilitySummary || eligibilitySummary || {};
+  const aidSummary = Array.isArray(offer?.aidSummary) ? offer.aidSummary : [];
+  const accepted = offer?.accepted === true;
+  const allAcknowledged = acknowledgements.length === 4
+    && acknowledgements.every(Boolean);
+  const printOffer = () => window.print();
+  const updateAcknowledgement = (index) => {
+    setAcknowledgements((current) => current.map((value, itemIndex) => (
+      itemIndex === index ? !value : value
+    )));
+  };
+
+  return (
+    <section className="offer-document-shell">
+      <div className="offer-document-toolbar">
+        <div>
+          <span className="eyebrow">{isPreview ? "ADMIN OFFER REVIEW" : "OFFER DOCUMENT"}</span>
+          <strong>{isPreview ? "Review before issuing" : accepted ? "Accepted offer document" : "Review and accept"}</strong>
+        </div>
+        <div className="offer-document-toolbar-actions">
+          {(isPreview || accepted) && (
+            <button type="button" className="button button-outline" onClick={printOffer}>
+              <ArrowDownToLine size={15} /> {accepted ? "Download signed offer" : "Print preview"}
+            </button>
+          )}
+          {isPreview && (
+            <button type="button" className="button button-primary" onClick={onApprovePreview} disabled={previewApproved}>
+              {previewApproved ? "Preview approved" : "Approve offer document"}
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="offer-document">
+        <article className="offer-document-page">
+          <div className="offer-document-header">
+            <div><span>AZANIA PARAGON INSTITUTE</span><strong>Offer of Study</strong></div>
+            <small>Application {application?.reference || application?.id}</small>
+          </div>
+          <div className="offer-document-cover">
+            <p className="eyebrow">FORMAL OFFER DOCUMENT</p>
+            <h2>Offer of Study</h2>
+            <p>This document records the programme, fees, support, terms and applicant acknowledgement for the selected learner.</p>
+          </div>
+          <div className="offer-document-grid">
+            <Readback label="Applicant" value={application?.applicantName || application?.applicantEmail} />
+            <Readback label="Programme" value={application?.programName || program?.name} />
+            <Readback label="Faculty" value={application?.faculty || program?.faculty} />
+            <Readback label="Offer valid until" value={formatDate(offer?.validUntil)} />
+          </div>
+          <div className="offer-document-legal-note">
+            <strong>Offer status</strong>
+            <p>This offer is issued only for the selected learner and is subject to the conditions, payment terms and registration requirements stated in this document.</p>
+          </div>
+        </article>
+
+        <article className="offer-document-page">
+          <div className="offer-document-header">
+            <div><span>AZANIA PARAGON INSTITUTE</span><strong>Eligibility & admission evidence</strong></div>
+            <small>Page 2 of 4</small>
+          </div>
+          <h3>Programme requirement and learner evidence</h3>
+          <p className="offer-document-introduction">The offer evidence below compares the learner's submitted school record and entrance-assessment performance against the published requirement for {eligibility.programmeName || program?.name || "the selected programme"} ({eligibility.requiredGrade == null ? "grade requirement not stated" : `Grades ${eligibility.requiredGrade}${eligibility.maximumGrade == null ? " and above" : `–${eligibility.maximumGrade}`}`} ).</p>
+          <div className="offer-document-score-grid">
+            <Readback label="Current grade" value={eligibility.currentGrade ?? "Not recorded"} />
+            <Readback label="Programme minimum" value={eligibility.requiredGrade ?? "Not stated"} />
+            <Readback label="Maximum grade" value={eligibility.maximumGrade ?? "No maximum"} />
+            <Readback
+              label="Requirement status"
+              value={!eligibility.requirementAvailable
+                ? "Requirement or grade unavailable"
+                : eligibility.requirementMet ? "Requirement met" : "Requirement not met"}
+            />
+            <Readback label="School score" value={eligibility.schoolScore == null ? "Unavailable" : `${eligibility.schoolScore.toFixed(1)} / 100`} />
+            <Readback label="Assessment score" value={eligibility.assessmentScore == null ? "Unavailable" : `${eligibility.assessmentScore.toFixed(1)} / 100`} />
+            <Readback label="Combined score" value={eligibility.compositeScore == null ? "Unavailable" : `${eligibility.compositeScore.toFixed(1)} / 100`} />
+          </div>
+          <div className="offer-document-section-table">
+            <strong>Entrance assessment sections</strong>
+            {(eligibility.assessmentSections || []).length
+              ? eligibility.assessmentSections.map((section) => (
+                <div key={section.title}><span>{section.title}</span><b>{section.percentage}%</b></div>
+              ))
+              : <p>No section scores were recorded.</p>}
+          </div>
+          <div className="offer-document-section-table">
+            <strong>School learning record</strong>
+            {(eligibility.schoolRecords || []).length
+              ? eligibility.schoolRecords.map((record) => (
+                <div key={`${record.learningArea}-${record.result}`}><span>{record.learningArea}</span><b>{record.result}%</b></div>
+              ))
+              : <p>No school learning record was available.</p>}
+          </div>
+          <p className="offer-document-calculation-note">School mark = the sum of five submitted school-learning percentages ÷ 5. Entrance-assessment mark = the sum of three section percentages ÷ 3. Composite = (school mark + entrance-assessment mark) ÷ 2. The composite is reported out of 100.</p>
+        </article>
+
+        <article className="offer-document-page">
+          <div className="offer-document-header">
+            <div><span>AZANIA PARAGON INSTITUTE</span><strong>Fees, aid & payment schedule</strong></div>
+            <small>Page 3 of 4</small>
+          </div>
+          <h3>Fee statement</h3>
+          <div className="offer-document-grid">
+            <Readback label="Programme tuition" value={formatMoney(offer?.totalProgramCost)} />
+            <Readback label="Tuition support" value={`−${formatMoney(offer?.approvedSupportAmount)}`} />
+            <Readback label="Net tuition" value={formatMoney(offer?.netTuition)} />
+            <Readback label="Registration fee" value={formatMoney(offer?.registrationFee)} />
+            <Readback label="Total payable" value={formatMoney(offer?.totalPayable)} />
+            <Readback label="Monthly amount" value={formatMoney(offer?.monthlyInstallment)} />
+            <Readback label="Monthly due day" value={offer?.paymentDueDay ? `Day ${offer.paymentDueDay} each month` : "To be confirmed"} />
+            <Readback label="Payment method" value={offer?.paymentMethodLabel || "Contact admissions"} />
+          </div>
+          {offer?.paymentInstructions && <div className="offer-document-legal-note"><strong>Payment instructions</strong><p>{offer.paymentInstructions}</p></div>}
+          {aidSummary.length > 0 && (
+            <div className="offer-document-aid-table">
+              <strong>Approved financial aid</strong>
+              <table>
+                <thead><tr><th>Award</th><th>Amount</th><th>Term</th></tr></thead>
+                <tbody>{aidSummary.map((aid, index) => (
+                  <tr key={`${aid.awardType}-${index}`}>
+                    <td>{aid.terms}</td>
+                    <td>{formatMoney(aid.amount)}</td>
+                    <td>{aid.months ? `${aid.months} month(s)` : "Once-off"}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          )}
+          {Array.isArray(offer?.paymentSchedule) && offer.paymentSchedule.length > 0 && (
+            <div className="offer-document-payment-table">
+              <strong>Payment schedule</strong>
+              <table>
+                <thead><tr><th>Month</th><th>Gross</th><th>Aid applied</th><th>Amount due</th></tr></thead>
+                <tbody>{offer.paymentSchedule.map((installment) => (
+                  <tr key={installment.month}>
+                    <td>{installment.month}</td>
+                    <td>{formatMoney(installment.grossAmount)}</td>
+                    <td>{formatMoney(installment.supportAmount)}</td>
+                    <td>{formatMoney(installment.amount)}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          )}
+        </article>
+
+        <article className="offer-document-page">
+          <div className="offer-document-header">
+            <div><span>AZANIA PARAGON INSTITUTE</span><strong>Terms, acknowledgements & signature</strong></div>
+            <small>Page 4 of 4</small>
+          </div>
+          <h3>Terms and conditions</h3>
+          <p className="offer-document-terms">{offer?.terms || DEFAULT_OFFER_TERMS}</p>
+          <div className="offer-document-acknowledgements">
+            <strong>Applicant acknowledgements</strong>
+            {[
+              "I confirm that the programme, validity date, fees and payment schedule stated in this document are correct.",
+              "I acknowledge the financial aid, deductions and remaining balance shown in this offer.",
+              "I understand that registration, orientation and programme access remain subject to completion of required enrolment steps.",
+              "I confirm that I have reviewed the terms and consent to the use of my information for admissions and enrolment processing.",
+            ].map((label, index) => (
+              <label key={label}>
+                <input
+                  type="checkbox"
+                  checked={accepted ? Boolean(offer?.acknowledgements?.[index]) : acknowledgements[index]}
+                  disabled={accepted || isPreview}
+                  onChange={() => updateAcknowledgement(index)}
+                />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+          <label className="offer-document-signature">
+            Applicant signature
+            <input
+              value={accepted ? offer?.applicantSignature || "" : signature}
+              disabled={accepted || isPreview}
+              onChange={(event) => setSignature(event.target.value)}
+              maxLength={120}
+              placeholder="Type your full name as your electronic signature"
+            />
+          </label>
+          {!isPreview && !accepted && (
+            <div className="offer-document-actions">
+              <button type="button" className="button button-primary" disabled={!allAcknowledged || signature.trim().length < 3} onClick={() => onAccept?.({
+                signature: signature.trim(),
+                acknowledgements,
+              })}>Accept offer and sign <Check size={15} /></button>
+              <button type="button" className="button button-outline" onClick={() => onDecline?.()}>Decline offer</button>
+            </div>
+          )}
+          {accepted && <div className="success-callout"><CheckCircle2 size={17} /> Offer accepted and signed on {formatDate(offer.acceptedAt)}.</div>}
+        </article>
+      </div>
+    </section>
+  );
+}
+
 function ApplicationDetail({ application, programs, program, user, runAction, linkedProgrammeChoices }) {
   const finance = useLiveDoc("applications", application.id, "participant", "affordability");
   const assessment = useLiveDoc("applications", application.id, "participant", "assessment");
@@ -1578,13 +1901,13 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
     });
   }, "Retake request sent.");
 
-  const acceptOffer = () => runAction(
-    () => requestOfferResponse(application.id, "accept", user),
+  const acceptOffer = (acceptance) => runAction(
+    () => requestOfferResponse(application.id, "accept", acceptance, user),
     "Offer accepted. The admissions team will share registration details.",
   );
 
   const declineOffer = () => runAction(
-    () => requestOfferResponse(application.id, "decline", user),
+    () => requestOfferResponse(application.id, "decline", {}, user),
     "Offer declined. Any other programme applications remain active.",
   );
 
@@ -1645,7 +1968,9 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
         <div className="soft-note"><Activity size={17} /> Your application is in the initial review stage. The admissions team will open the next step when ready.</div>
       )}
       {application.workflowStage === "unsuccessful" && (
-        <div className="soft-note"><CircleHelp size={17} /> This application is closed. Contact admissions if you need clarification or believe a correction is required.</div>
+        <div className="soft-note"><CircleHelp size={17} /> {application.offerDecision === "rejected"
+          ? "Admissions has recorded a rejected outcome for this application. Contact admissions through Help if you need clarification."
+          : "This application is closed. Contact admissions if you need clarification or believe a correction is required."}</div>
       )}
       {application.workflowStage === "forfeited" && (
         <div className="soft-note"><CheckCircle2 size={17} /> This programme choice was closed because you accepted another offer. Your accepted offer remains active.</div>
@@ -1818,41 +2143,27 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
       {activeStage === "review" && (
         <section className="workflow-section review-message">
           <BadgeCheck size={23} />
-          <div><strong>Thank you for completing your application.</strong><p>Your application is now under review. A decision will be communicated through the email address on your account.</p></div>
+          <div><strong>{application.offerDecision === "waitlisted" ? "Your application is waitlisted." : "Thank you for completing your application."}</strong><p>{application.offerDecision === "waitlisted"
+            ? "No offer has been issued. Admissions will contact you if your standing changes; continue to check your portal for updates."
+            : "Your application is now under review. A decision will be communicated through the email address on your account."}</p></div>
         </section>
       )}
 
       {showOffer && (
         <section className="workflow-section">
-          <SectionTitle number="03" title="Offer of study" status={offer?.accepted ? "Accepted" : offer?.declined ? "Declined" : offer?.status === "presented" ? "Ready to review" : "Preparing"} />
+          <SectionTitle number="03" title="Offer of study" status={offer?.accepted ? "Accepted" : offer?.declined ? "Declined" : application.offerDecision === "waitlisted" ? "Waitlisted" : offer?.status === "presented" ? "Ready to review" : "Outcome preparation"} />
           {offer?.status === "presented" ? (
-            <div className="offer-card">
-              <div className="offer-cost-grid">
-                <Readback label="Programme tuition" value={formatMoney(offer.totalProgramCost)} />
-                {Number(offer.approvedSupportAmount) > 0 && <Readback label="Approved financial support" value={`−${formatMoney(offer.approvedSupportAmount)}`} />}
-                {Number(offer.monthlySupportAmount) > 0 && <Readback label="Monthly tuition support applied" value={`${formatMoney(offer.monthlySupportAmount)} total · ${offer.monthlySupportMonths || 0} month(s)`} />}
-                <Readback label="Net tuition payable" value={formatMoney(offer.netTuition ?? offer.totalProgramCost)} />
-                {Number(offer.registrationWaiverAmount) > 0 && <Readback label="Registration discount / waiver" value={`−${formatMoney(offer.registrationWaiverAmount)}`} />}
-                {Number(offer.grossRegistrationFee) > Number(offer.registrationFee) && <Readback label="Registration fee before support" value={formatMoney(offer.grossRegistrationFee)} />}
-                <Readback label="Registration fee" value={formatMoney(offer.registrationFee)} />
-                <Readback label="Total payable" value={formatMoney(getOfferTotalPayable(offer))} />
-                <Readback label="Monthly instalment" value={formatMoney(offer.monthlyInstallment)} />
-                {offer.durationMonths && <Readback label="Instalment term" value={`${offer.durationMonths} months · final instalment ${formatMoney(offer.finalInstallment)}`} />}
-                <Readback label="Offer valid until" value={formatDate(offer.validUntil)} />
-              </div>
-              {Array.isArray(offer.paymentSchedule) && offer.paymentSchedule.length > 0 && <details className="offer-payment-schedule"><summary>View monthly payment schedule</summary><div className="table-scroll"><table><thead><tr><th>Month</th><th>Tuition before aid</th><th>Monthly support</th><th>Amount due</th></tr></thead><tbody>{offer.paymentSchedule.map((installment) => <tr key={installment.month}><td>{installment.month}</td><td>{formatMoney(installment.grossAmount)}</td><td>{formatMoney(installment.supportAmount)}</td><td>{formatMoney(installment.amount)}</td></tr>)}</tbody></table></div></details>}
-              <h4>Terms and conditions</h4>
-              <p className="offer-terms">{offer.terms}</p>
-              {offer.accepted ? (
-                <div className="success-callout"><CheckCircle2 size={18} /> Offer accepted on {formatDate(offer.acceptedAt)}. Please await your registration and orientation communications.</div>
-              ) : offer.declined ? (
-                <div className="soft-note"><CircleHelp size={17} /> You declined this offer. Any other programme choices remain active.</div>
-              ) : (
-                <div className="inline-actions"><button type="button" className="button button-primary" onClick={acceptOffer}>Accept offer and terms <Check size={17} /></button><button type="button" className="button button-outline" onClick={declineOffer}>Decline this offer</button></div>
-              )}
-            </div>
+            <OfferDocumentView
+              offer={offer}
+              application={application}
+              program={program}
+              onAccept={acceptOffer}
+              onDecline={declineOffer}
+            />
           ) : (
-            <div className="soft-note"><FileText size={17} /> Your admissions team is preparing the offer details. You will be notified when it is ready.</div>
+            <div className="soft-note"><FileText size={17} /> {application.offerDecision === "waitlisted"
+              ? "No formal offer has been issued. Admissions will contact you if your standing changes."
+              : "Admissions is finalizing your programme outcome. If an offer is approved, its official terms will appear here."}</div>
           )}
         </section>
       )}
@@ -3814,7 +4125,7 @@ function AdminPrograms({ programs, websiteCatalogue, user, runAction }) {
   );
 }
 
-function AdminApplicationProgress({ applications, programs, selectedApplicationId, setSelectedApplicationId, navigationTarget, onOpenAssessmentSettings, aidRequests, user, runAction, downloadPrivateFile }) {
+function AdminApplicationProgress({ applications, programs, websiteCatalogue, selectedApplicationId, setSelectedApplicationId, navigationTarget, onOpenAssessmentSettings, aidRequests, user, runAction, downloadPrivateFile }) {
   const [invitationBusy, setInvitationBusy] = useState(false);
   const [invitationFeedback, setInvitationFeedback] = useState({ applicationId: "", message: "" });
   const [ticketBusy, setTicketBusy] = useState(false);
@@ -3827,6 +4138,13 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
   const [assessmentBandDraft, setAssessmentBandDraft] = useState({ applicationId: "", value: "" });
   const [assessmentFormDraft, setAssessmentFormDraft] = useState({ applicationId: "", values: {} });
   const [offerFormDraft, setOfferFormDraft] = useState({ applicationId: "", values: {} });
+  const [offerPreviewDraft, setOfferPreviewDraft] = useState({
+    applicationId: "",
+    open: false,
+    approved: false,
+    approvedSnapshot: "",
+  });
+  const [offerEmailBusy, setOfferEmailBusy] = useState(false);
   const [decisionDraft, setDecisionDraft] = useState({ applicationId: "", stageId: "", internalNote: "", applicantFeedback: "" });
   const [fundingBusy, setFundingBusy] = useState(false);
   const [stageReviewBusy, setStageReviewBusy] = useState(false);
@@ -3878,11 +4196,23 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
   });
   const offerForm = offerFormDraft.applicationId === selectedApplication?.id
     ? offerFormDraft.values
-    : { validUntil: "", terms: "" };
-  const setOfferForm = (values) => setOfferFormDraft({
-    applicationId: selectedApplication?.id || "",
-    values,
-  });
+    : {
+      validUntil: "",
+      terms: DEFAULT_OFFER_TERMS,
+      decision: selectedApplication?.offerDecision || "selected",
+    };
+  const setOfferForm = (values) => {
+    setOfferFormDraft({
+      applicationId: selectedApplication?.id || "",
+      values,
+    });
+    setOfferPreviewDraft({
+      applicationId: selectedApplication?.id || "",
+      open: false,
+      approved: false,
+      approvedSnapshot: "",
+    });
+  };
   const historicalReview = stageViewMode === "reviewed"
     ? stageReviewHistory.find((review) => review.applicationId === selectedApplication?.id) || null
     : null;
@@ -3924,6 +4254,10 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
     .filter((review) => review.stageId === activeStage)
     .sort((left, right) => timestampMillis(right.createdAt) - timestampMillis(left.createdAt));
   const latestStageReview = stageReviewsForCurrentStage[0] || null;
+  const applicationReviewRecord = stageReviewRecords
+    .filter((review) => review.stageId === "review")
+    .sort((left, right) => timestampMillis(right.createdAt) - timestampMillis(left.createdAt))[0] || null;
+  const applicationReviewApproved = applicationReviewRecord?.decision === "approved";
   const decisionDraftIsCurrent = decisionDraft.applicationId === selectedApplication?.id
     && decisionDraft.stageId === activeStage;
   const internalNote = decisionDraftIsCurrent
@@ -3952,7 +4286,9 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
   const isHistoricalView = stageViewMode === "reviewed";
   const finance = useLiveDoc("applications", selectedApplication?.id, "participant", "affordability");
   const offer = useLiveDoc("applications", selectedApplication?.id, "participant", "offer");
-  const linkedAidRequests = aidRequests.filter((request) => request.applicationId === selectedApplication?.id);
+  const linkedAidRequests = aidRequests
+    .filter((request) => request.applicationId === selectedApplication?.id)
+    .sort((left, right) => String(left.id).localeCompare(String(right.id)));
   const hasFundingInterest = Boolean(selectedApplication?.financialAidRequested || linkedAidRequests.length);
   const fundingReady = hasFundingInterest
     && finance?.status === "submitted"
@@ -3985,6 +4321,70 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
   const affordabilityReady = affordabilitySubmitted && (!proofRequired || Boolean(finance.proofPath)) && stageReviewApproved;
   const assessmentFinal = assessmentReview?.reviewStatus === "final";
   const assessmentPassed = assessmentFinal && assessmentReview.result === "pass";
+  const offerEligibilitySummary = getOfferEligibilitySummary(
+    selectedApplication,
+    assessmentReview,
+    program,
+    websiteCatalogue,
+  );
+  const offerEligibilityDisplay = getOfferEligibilityDisplaySummary(
+    offerEligibilitySummary,
+    program,
+    websiteCatalogue,
+  );
+  const offerFinancialPreview = program ? calculateOfferFinancials(program, linkedAidRequests) : null;
+  const offerAidSummary = summarizeAppliedAid(offerFinancialPreview || {});
+  const offerPaymentDetails = program ? getOfferPaymentDetails(program) : null;
+  const offerPreviewRecord = offerFinancialPreview
+    ? {
+      ...offerForm,
+      ...offerFinancialPreview,
+      ...offerPaymentDetails,
+      aidSummary: offerAidSummary,
+      eligibilitySummary: offerEligibilitySummary,
+      status: "draft",
+    }
+    : null;
+  const offerPreviewSignature = JSON.stringify({
+    offer: offerPreviewRecord,
+    application: selectedApplication && {
+      id: selectedApplication.id,
+      reference: selectedApplication.reference,
+      applicantName: selectedApplication.applicantName,
+      applicantEmail: selectedApplication.applicantEmail,
+      programName: selectedApplication.programName,
+      faculty: selectedApplication.faculty,
+    },
+    program: program && {
+      name: program.name,
+      faculty: program.faculty,
+      cohort: program.cohort,
+    },
+  });
+  const offerPreviewOpen = offerPreviewDraft.applicationId === selectedApplication?.id
+    && offerPreviewDraft.open;
+  const offerPreviewApproved = offerPreviewDraft.applicationId === selectedApplication?.id
+    && offerPreviewDraft.approved
+    && offerPreviewDraft.approvedSnapshot === offerPreviewSignature;
+  const setOfferPreviewOpen = (open) => setOfferPreviewDraft({
+    applicationId: selectedApplication?.id || "",
+    open,
+    approved: false,
+    approvedSnapshot: "",
+  });
+  const setOfferPreviewApproved = () => setOfferPreviewDraft({
+    applicationId: selectedApplication?.id || "",
+    open: true,
+    approved: true,
+    approvedSnapshot: offerPreviewSignature,
+  });
+  const openOfferPreview = () => {
+    if (Date.parse(`${offerForm.validUntil}T23:59:59.999Z`) <= Date.now()) {
+      window.alert("Choose a valid-through date later than today before previewing the offer.");
+      return;
+    }
+    setOfferPreviewOpen(true);
+  };
   const assessmentFailureDeclineReady = activeStage === "assessment"
     && assessmentFinal
     && assessmentReview.result === "fail"
@@ -3999,14 +4399,36 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
   const assessmentOwnedByCase = !assessment?.sharedAssessmentApplicationId
     || assessment.sharedAssessmentApplicationId === selectedApplication?.id;
   const canApproveAffordability = activeStage === "affordability" && affordabilityReady;
-  const offerReadyToIssue = activeStage === "review"
-    && assessmentPassed
-    && stageReviewApproved
-    && Boolean(internalNote.trim() && applicantFeedback.trim())
-    && Boolean(program)
+  const offerDecisionReady = activeStage === "offer"
+    && applicationReviewApproved
+    && !isHistoricalView
     && offer?.status !== "presented"
     && offer?.accepted !== true
     && offer?.declined !== true;
+  const offerOutcomeReady = offerDecisionReady
+    && Boolean(internalNote.trim() && applicantFeedback.trim());
+  const offerPreparationAllowed = offerDecisionReady
+    && assessmentPassed
+    && Boolean(program)
+    && offerForm.decision === "selected"
+    && offerEligibilitySummary.requirementAvailable
+    && offerEligibilitySummary.requirementMet
+    && offerEligibilitySummary.compositeScore != null;
+  const offerPreparationGaps = [
+    !applicationReviewApproved && "approved application review",
+    !assessmentPassed && "finalized passing entrance assessment",
+    !program && "configured programme pricing",
+    !offerEligibilitySummary.requirementAvailable && "published grade requirement and applicant grade",
+    offerEligibilitySummary.requirementAvailable && !offerEligibilitySummary.requirementMet && "programme grade eligibility",
+    offerEligibilitySummary.compositeScore == null && "five school results and three assessment section scores",
+  ].filter(Boolean);
+  const offerCanPreview = offerPreparationAllowed
+    && /^\d{4}-\d{2}-\d{2}$/.test(offerForm.validUntil)
+    && offerForm.terms.trim().length >= 30
+    && offerForm.terms.length <= 4000;
+  const offerReadyToIssue = offerCanPreview
+    && offerPreviewApproved
+    && offerPreviewOpen;
 
   const linkApplicationProgramme = (event) => {
     event.preventDefault();
@@ -4247,6 +4669,20 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
           summary: `${APPLICATION_STAGE_LABELS[activeStage] || humanize(activeStage)} review feedback: ${feedback}`,
           createdAt: serverTimestamp(),
         });
+        if (activeStage === "review" && decision === "approved") {
+          transaction.update(applicationRef, {
+            workflowStage: "offer",
+            status: "Admissions outcome under preparation",
+            updatedAt: serverTimestamp(),
+          });
+          transaction.set(doc(collection(db, "applications", selectedApplication.id, "timeline")), {
+            actorUid: user.uid,
+            actorName: user.displayName || user.email || "Admissions reviewer",
+            action: "application-review-approved",
+            summary: "Application review approved. Admissions is preparing the programme outcome.",
+            createdAt: serverTimestamp(),
+          });
+        }
         awardDecisions.forEach((request) => {
           transaction.update(request.ref, {
             status: request.status,
@@ -4257,6 +4693,10 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
           });
         });
       });
+      if (activeStage === "review" && decision === "approved") {
+        setStageFilter("offer");
+        setStageViewMode("pending");
+      }
       try {
         await emailApplicantStageFeedback(selectedApplication.id, activeStage, decision, feedback, user);
       } catch (emailError) {
@@ -4440,6 +4880,48 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
       await batch.commit();
       clearDecisionDraft();
     }, "Application closed with a private rationale and applicant-visible feedback.");
+  };
+
+  const continueToOfferPreparation = () => {
+    if (!selectedApplication || activeStage !== "review" || !applicationReviewApproved || isHistoricalView) {
+      window.alert("Only a current application with an approved review can move to offer preparation.");
+      return;
+    }
+    if (!applicationReviewRecord?.id) {
+      window.alert("The approved application review could not be verified. Refresh the case before continuing.");
+      return;
+    }
+    return runAction(async () => {
+      const applicationRef = doc(db, "applications", selectedApplication.id);
+      const reviewRef = doc(db, "applications", selectedApplication.id, "stageReviews", applicationReviewRecord.id);
+      const timelineRef = doc(collection(db, "applications", selectedApplication.id, "timeline"));
+      await runTransaction(db, async (transaction) => {
+        const [applicationSnapshot, reviewSnapshot] = await Promise.all([
+          transaction.get(applicationRef),
+          transaction.get(reviewRef),
+        ]);
+        if (!applicationSnapshot.exists() || applicationSnapshot.data().workflowStage !== "review") {
+          throw new Error("This case has already moved from application review. Refresh it before continuing.");
+        }
+        if (!reviewSnapshot.exists() || reviewSnapshot.data().decision !== "approved") {
+          throw new Error("The latest application review is no longer approved. Refresh the case before continuing.");
+        }
+        transaction.update(applicationRef, {
+          workflowStage: "offer",
+          status: "Admissions outcome under preparation",
+          updatedAt: serverTimestamp(),
+        });
+        transaction.set(timelineRef, {
+          actorUid: user.uid,
+          actorName: user.displayName || user.email || "Admissions reviewer",
+          action: "application-review-approved",
+          summary: "Application review approved. Admissions is preparing the programme outcome.",
+          createdAt: serverTimestamp(),
+        });
+      });
+      setStageFilter("offer");
+      setStageViewMode("pending");
+    }, "Approved application moved to Offer of study preparation.");
   };
 
   const approveAffordability = () => {
@@ -4812,16 +5294,35 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
 
   const presentOffer = (event) => {
     event.preventDefault();
-    if (activeStage !== "review" || !assessmentPassed || !stageReviewApproved) {
-      window.alert("A study offer can only be issued after a finalized assessment pass during application review.");
+    if (activeStage !== "offer" || !assessmentPassed || !applicationReviewApproved) {
+      window.alert("A selected offer requires an approved application review and a finalized passing entrance assessment.");
       return;
     }
     if (!program) {
       window.alert("Select a valid programme record before issuing an offer.");
       return;
     }
+    if (offerForm.decision === "selected" && !offerReadyToIssue) {
+      window.alert("Review and approve the current offer preview, including its valid-through date, before issuing it.");
+      return;
+    }
     if (offer?.status === "presented" || offer?.accepted || offer?.declined) {
       window.alert("This offer has already been presented or answered. Do not overwrite its decision record.");
+      return;
+    }
+    if (offerForm.decision !== "selected") {
+      if (!offerDecisionReady) {
+        window.alert("Complete the written review and rationale before recording an offer outcome.");
+        return;
+      }
+      return recordOfferOutcome(offerForm.decision);
+    }
+    if (!offerEligibilitySummary.requirementAvailable || !offerEligibilitySummary.requirementMet) {
+      window.alert("The applicant's grade and programme requirement must be verified before issuing a selected offer.");
+      return;
+    }
+    if (!offerPreviewApproved) {
+      window.alert("Review and approve the four-page offer document before issuing it.");
       return;
     }
     if (offerForm.terms.trim().length < 30 || offerForm.terms.length > 4000) {
@@ -4868,8 +5369,8 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
           Promise.all(aidRequestRefs.map((ref) => transaction.get(ref))),
           Promise.all(stageReviewRefs.map((ref) => transaction.get(ref))),
         ]);
-        if (!applicationSnapshot.exists() || applicationSnapshot.data().workflowStage !== "review") {
-          throw new Error("This case has moved from application review. Refresh it before issuing an offer.");
+        if (!applicationSnapshot.exists() || applicationSnapshot.data().workflowStage !== "offer") {
+          throw new Error("This case has moved from offer preparation. Refresh it before issuing an offer.");
         }
         if (!programSnapshot.exists()) {
           throw new Error("The programme pricing record is unavailable. Refresh the case before issuing an offer.");
@@ -4899,20 +5400,62 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
         if (aidRequestSnapshots.some((item) => !item.exists())) {
           throw new Error("A financial-aid request changed while preparing this offer. Refresh the application and retry.");
         }
+        const currentProgram = programSnapshot.data();
+        const currentApplication = applicationSnapshot.data();
         const currentAidRequests = aidRequestSnapshots.map((item) => ({
           id: item.id,
           ...item.data(),
-        }));
+        })).sort((left, right) => String(left.id).localeCompare(String(right.id)));
         if (currentAidRequests.some((request) => ["approved", "partially-approved"].includes(request.status)
           && request.awardType === "monthly-tuition-support"
           && Number(request.approvedAmount ?? request.requestedAmount) > 0
-          && Number(programSnapshot.data().monthlyInstallment) <= 0)) {
+          && Number(currentProgram.monthlyInstallment) <= 0)) {
           throw new Error("Monthly tuition support cannot be applied until the programme has a positive monthly instalment configured.");
         }
-        const offerFinancials = calculateOfferFinancials(programSnapshot.data(), currentAidRequests);
+        const offerFinancials = calculateOfferFinancials(currentProgram, currentAidRequests);
+        const aidSummary = summarizeAppliedAid(offerFinancials);
+        const paymentDetails = getOfferPaymentDetails(currentProgram);
+        const eligibilitySummary = getOfferEligibilitySummary(
+          { ...selectedApplication, ...currentApplication },
+          assessmentReview,
+          currentProgram,
+          websiteCatalogue,
+        );
+        const currentPreviewSignature = JSON.stringify({
+          offer: {
+            ...offerForm,
+            ...offerFinancials,
+            ...paymentDetails,
+            aidSummary,
+            eligibilitySummary,
+            status: "draft",
+          },
+          application: {
+            id: selectedApplication.id,
+            reference: currentApplication.reference,
+            applicantName: currentApplication.applicantName,
+            applicantEmail: currentApplication.applicantEmail,
+            programName: currentApplication.programName,
+            faculty: currentApplication.faculty,
+          },
+          program: {
+            name: currentProgram.name,
+            faculty: currentProgram.faculty,
+            cohort: currentProgram.cohort,
+          },
+        });
+        if (currentPreviewSignature !== offerPreviewSignature) {
+          throw new Error("Offer details changed after preview approval. Refresh, review the updated document, and approve it again.");
+        }
         transaction.set(offerRef, {
-          ...offerForm,
+          validUntil: offerForm.validUntil,
+          terms: offerForm.terms.trim(),
           ...offerFinancials,
+          ...paymentDetails,
+          aidSummary,
+          eligibilitySummary,
+          offerDecision: "selected",
+          offerEmailStatus: "pending",
           status: "presented",
           presentedAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
@@ -4920,6 +5463,9 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
         transaction.update(applicationRef, {
           workflowStage: "offer",
           status: "Offer of study issued",
+          offerDecision: "selected",
+          offerDecisionAt: serverTimestamp(),
+          offerDecisionBy: user.uid,
           updatedAt: serverTimestamp(),
         });
         transaction.set(timelineRef, {
@@ -4930,11 +5476,74 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
           createdAt: serverTimestamp(),
         });
       });
-    }, "Offer issued to applicant.");
+      const emailResult = await requestOfferEmail(selectedApplication.id, user);
+      if (emailResult.emailWarning) window.alert(emailResult.emailWarning);
+    }, "Offer issued and emailed to applicant.");
+  };
+
+  const recordOfferOutcome = (decision) => {
+    if (!["waitlisted", "rejected"].includes(decision)) return;
+    if (!selectedApplication || !offerOutcomeReady) {
+      window.alert("Add an internal rationale and applicant-facing feedback before recording this offer outcome.");
+      return;
+    }
+    return runAction(async () => {
+      const applicationRef = doc(db, "applications", selectedApplication.id);
+      const reviewRef = applicationReviewRecord?.id
+        ? doc(db, "applications", selectedApplication.id, "stageReviews", applicationReviewRecord.id)
+        : null;
+      const timelineRef = doc(collection(db, "applications", selectedApplication.id, "timeline"));
+      const adminNoteRef = doc(collection(db, "applications", selectedApplication.id, "adminNotes"));
+      await runTransaction(db, async (transaction) => {
+        const [applicationSnapshot, reviewSnapshot] = await Promise.all([
+          transaction.get(applicationRef),
+          reviewRef ? transaction.get(reviewRef) : Promise.resolve(null),
+        ]);
+        if (!applicationSnapshot.exists() || applicationSnapshot.data().workflowStage !== "offer") {
+          throw new Error("This case has moved from offer preparation. Refresh it before recording the outcome.");
+        }
+        if (!reviewSnapshot?.exists() || reviewSnapshot.data().decision !== "approved") {
+          throw new Error("The application review is no longer approved. Refresh the case before recording the outcome.");
+        }
+        transaction.update(applicationRef, {
+          ...(decision === "rejected" ? { workflowStage: "unsuccessful" } : {}),
+          status: decision === "waitlisted" ? "Offer waitlisted" : "Offer rejected",
+          offerDecision: decision,
+          offerDecisionAt: serverTimestamp(),
+          offerDecisionBy: user.uid,
+          updatedAt: serverTimestamp(),
+        });
+        transaction.set(adminNoteRef, {
+          actorUid: user.uid,
+          actorName: user.displayName || user.email || "Admissions reviewer",
+          body: internalNote.trim(),
+          createdAt: serverTimestamp(),
+        });
+        transaction.set(timelineRef, {
+          actorUid: user.uid,
+          actorName: user.displayName || user.email,
+          action: decision === "waitlisted" ? "offer-waitlisted" : "offer-rejected",
+          summary: decision === "waitlisted"
+            ? `Applicant placed on the offer waitlist. ${applicantFeedback.trim()}`
+            : `Applicant application rejected at offer preparation. ${applicantFeedback.trim()}`,
+          createdAt: serverTimestamp(),
+        });
+      });
+    }, decision === "waitlisted" ? "Offer waitlist decision recorded." : "Offer rejection recorded.");
+  };
+
+  const sendOfferEmail = () => {
+    if (!selectedApplication || offer?.status !== "presented") return;
+    setOfferEmailBusy(true);
+    return runAction(async () => {
+      const emailResult = await requestOfferEmail(selectedApplication.id, user);
+      if (emailResult.emailWarning) window.alert(emailResult.emailWarning);
+    }, "Offer email sent to applicant.")
+      .finally(() => setOfferEmailBusy(false));
   };
 
   const beginRegistration = () => {
-    if (activeStage !== "offer" || offer?.accepted !== true || !stageReviewApproved) {
+    if (activeStage !== "offer" || offer?.accepted !== true || !applicationReviewApproved) {
       window.alert("Confirm the applicant's accepted offer before starting the registration handoff.");
       return;
     }
@@ -4959,7 +5568,6 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
   const offerDeclined = activeStage === "offer" && offer?.declined === true;
   const terminalWorkflow = ["unsuccessful", "forfeited"].includes(activeStage) || offerDeclined;
   const stageFilterLabel = APPLICATION_QUEUE_STAGES.find((item) => item.id === stageFilter)?.label || "All stages";
-  const offerFinancialPreview = program ? calculateOfferFinancials(program, linkedAidRequests) : null;
   const offerManagementPanel = (
     <section className="panel case-offer-card" id="offer-management">
       <PanelHeading
@@ -4974,6 +5582,19 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
               : offer.declined
                 ? `Applicant declined this offer on ${formatDate(offer.declinedAt)}.`
                 : `Offer issued on ${formatDate(offer.presentedAt)}. Waiting for the applicant's response.`}
+          </div>
+          <div className="offer-email-status-row">
+            <Readback label="Offer email delivery" value={humanize(offer.offerEmailStatus || "pending")} />
+            {!offer.accepted && !offer.declined && (
+              <button
+                type="button"
+                className="button button-outline"
+                onClick={sendOfferEmail}
+                disabled={offerEmailBusy}
+              >
+                <Send size={15} /> {offerEmailBusy ? "Sending…" : offer.offerEmailStatus === "sent" ? "Resend offer email" : "Send offer email"}
+              </button>
+            )}
           </div>
           <div className="readback-grid offer-cost-grid">
             <Readback label="Programme tuition" value={formatMoney(offer.totalProgramCost)} />
@@ -4993,6 +5614,49 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
         </div>
       ) : (
         <form className="form-stack" onSubmit={presentOffer}>
+          <OfferEligibilityAnalysis
+            program={program}
+            eligibility={offerEligibilityDisplay}
+            assessmentReview={assessmentReview}
+            reviewApproved={applicationReviewApproved}
+            assessmentPassed={assessmentPassed}
+            aidRequests={linkedAidRequests}
+            aidSummary={offerAidSummary}
+          />
+          <label>Offer outcome
+            <select
+              value={offerForm.decision}
+              disabled={!offerDecisionReady}
+              onChange={(event) => setOfferForm({ ...offerForm, decision: event.target.value })}
+            >
+              <option value="selected">Selected · prepare formal offer</option>
+              <option value="waitlisted">Waitlisted · no offer email</option>
+              <option value="rejected">Rejected · no offer email</option>
+            </select>
+          </label>
+          {offerForm.decision !== "selected" ? (
+            <div className="case-reconciliation-note" role="status">
+              {offerForm.decision === "waitlisted"
+                ? "This records a waitlist outcome only. It does not create an offer document or send the selected-offer email."
+                : "This records a rejected outcome and closes the application. It does not create an offer document or send the selected-offer email."}
+              <StageDecisionFields
+                internalNote={internalNote}
+                applicantFeedback={applicantFeedback}
+                updateDecisionDraft={updateDecisionDraft}
+                applicationId={selectedApplication?.id}
+                disabled={!offerDecisionReady}
+              />
+              <button
+                type="button"
+                className="button button-outline top-space"
+                disabled={!offerOutcomeReady}
+                onClick={() => recordOfferOutcome(offerForm.decision)}
+              >
+                Record {offerForm.decision} outcome
+              </button>
+            </div>
+          ) : (
+            <>
           <div className="readback-grid offer-cost-grid">
             <Readback label="Programme tuition · catalogue" value={program ? formatMoney(program.programCost) : "Unavailable"} />
             <Readback label="Registration fee · catalogue" value={program ? formatMoney(program.registrationFee) : "Unavailable"} />
@@ -5005,12 +5669,32 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
             <small>Awards are only applied when a passing assessment allows a formal offer to be issued.</small>
           </div>}
           {!program && <p className="notice notice-error">Offer pricing is unavailable until this application is linked to a programme record.</p>}
-          {!offerReadyToIssue && <p className="case-reconciliation-note" role="status">Issue an offer only after the stage checklist and rationale are complete, the assessment is passed, and the latest review is approved. Catalogue prices are read-only.</p>}
-          <fieldset className="offer-form-fields" disabled={!offerReadyToIssue}>
-            <label>Offer valid until<input type="date" required value={offerForm.validUntil} onChange={(event) => setOfferForm({ ...offerForm, validUntil: event.target.value })} /></label>
-            <label>Terms & conditions<textarea rows="5" required minLength={30} maxLength={4000} value={offerForm.terms} onChange={(event) => setOfferForm({ ...offerForm, terms: event.target.value })} /></label>
+          {!offerPreparationAllowed && <p className="case-reconciliation-note" role="status">
+            A selected offer cannot be issued yet. Missing or unmet checks: {offerPreparationGaps.join("; ") || "offer preview approval"}. Waitlist and rejection outcomes remain available. Catalogue prices are read-only.
+          </p>}
+          <fieldset className="offer-form-fields" disabled={!offerPreparationAllowed}>
+            <label>Offer valid until<input type="date" required min={new Date().toISOString().slice(0, 10)} value={offerForm.validUntil} onChange={(event) => setOfferForm({ ...offerForm, validUntil: event.target.value })} /></label>
+            <label>Terms & conditions<textarea rows="8" required minLength={30} maxLength={4000} value={offerForm.terms} onChange={(event) => setOfferForm({ ...offerForm, terms: event.target.value })} /></label>
           </fieldset>
-          <button className="button button-primary" type="submit" disabled={!offerReadyToIssue}>Issue offer to applicant <Send size={16} /></button>
+          <div className="inline-actions">
+            <button type="button" className="button button-outline" disabled={!offerCanPreview} onClick={openOfferPreview}>
+              <FileText size={15} /> {offerPreviewApproved ? "Reopen offer preview" : "Preview offer document"}
+            </button>
+            <button className="button button-primary" type="submit" disabled={!offerReadyToIssue}>Issue offer to applicant <Send size={16} /></button>
+          </div>
+          {offerPreviewOpen && offerPreviewRecord && (
+            <OfferDocumentView
+              offer={offerPreviewRecord}
+              application={selectedApplication}
+              program={program}
+              eligibilitySummary={offerEligibilitySummary}
+              isPreview
+              previewApproved={offerPreviewApproved}
+              onApprovePreview={setOfferPreviewApproved}
+            />
+          )}
+            </>
+          )}
         </form>
       )}
     </section>
@@ -5379,7 +6063,11 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
           )}
           {!terminalWorkflow && <section className="panel stage-action-panel">
             <PanelHeading eyebrow="FINAL DECISION" title={`${APPLICATION_STAGE_LABELS[activeStage] || "Application"} next step`} />
-            <p className="field-note">Complete and save the criteria, checklist, written evaluation, and rationale above before taking a stage action.</p>
+            <p className="field-note">{activeStage === "offer"
+              ? "Review the programme eligibility analysis, assessment, and aid record before recording an outcome. A selected offer remains gated by every required check."
+              : activeStage === "review" && applicationReviewApproved
+                ? "The application review is approved. Continue to the dedicated Offer of study stage to review eligibility and record the programme outcome."
+                : "Complete and save the criteria, checklist, written evaluation, and rationale above before taking a stage action."}</p>
             {invitationError && <div className="case-action-error" role="alert" aria-live="assertive"><strong>Action not completed</strong><span>{invitationError}</span></div>}
             {invitationAlreadySent && activeStage === "screening" && !selectedApplication.applicantUid && (
               <div className="case-reconciliation-note" role="status">
@@ -5427,9 +6115,9 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
             )}
             {activeStage === "review" && (
               <div className="review-decision-actions">
-                <button type="button" className="button button-primary full-button" onClick={() => document.getElementById("offer-management")?.scrollIntoView({ behavior: "smooth", block: "start" })} disabled={!offerReadyToIssue}>
-                  Review catalogue-priced offer <ArrowRight size={16} />
-                </button>
+                {applicationReviewApproved && <button type="button" className="button button-primary full-button" onClick={continueToOfferPreparation} disabled={isHistoricalView}>
+                  Continue to Offer of study <ArrowRight size={16} />
+                </button>}
                 <button type="button" className="button button-outline full-button" onClick={markUnsuccessful} disabled={!canRecordUnsuccessful || !internalNote.trim() || !applicantFeedback.trim()}>
                   Mark application unsuccessful
                 </button>
@@ -5442,7 +6130,11 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
                     ? "The learner accepted this offer. Record the registration handoff; this action does not send a registration email."
                     : offer?.declined
                       ? "The learner declined this offer. Other programme choices remain active."
-                      : "Waiting for the learner to accept or decline. This decision belongs to the applicant."}
+                      : offer?.status === "presented"
+                        ? "Waiting for the learner to accept or decline. This decision belongs to the applicant."
+                        : selectedApplication?.offerDecision === "waitlisted"
+                          ? "This application is waitlisted. Revisit the outcome only when admissions has a new decision."
+                          : "Review the eligibility analysis and record a selected offer, waitlist, or rejection outcome."}
                 </div>
                 {offer?.accepted && (
                   <button type="button" className="button button-primary full-button" onClick={beginRegistration}>
@@ -5454,10 +6146,138 @@ function AdminApplicationProgress({ applications, programs, selectedApplicationI
             {activeStage === "enrolled" && <p className="case-reconciliation-note">The offer was accepted. Continue the registration and orientation process through the institution's existing process.</p>}
             {terminalWorkflow && <p className="case-reconciliation-note">This case is closed; review its private notes and activity trail for the decision record.</p>}
           </section>}
-          {["review", "offer", "enrolled"].includes(activeStage) && offerManagementPanel}
+          {activeStage === "offer" && offerManagementPanel}
         </>
       )}
     </div>
+  );
+}
+
+function OfferEligibilityAnalysis({
+  program,
+  eligibility,
+  assessmentReview,
+  reviewApproved,
+  assessmentPassed,
+  aidRequests,
+  aidSummary,
+}) {
+  const schoolRecordsComplete = eligibility.schoolRecords.length === 5 && eligibility.schoolScore != null;
+  const assessmentSectionsComplete = eligibility.assessmentSections.length === 3 && eligibility.assessmentScore != null;
+  const checks = [
+    { label: "Application review signed off", complete: reviewApproved },
+    { label: "Entrance assessment finalized with a pass", complete: assessmentPassed },
+    { label: "Published programme grade requirement met", complete: eligibility.requirementAvailable && eligibility.requirementMet },
+    { label: "Five valid school results available", complete: schoolRecordsComplete },
+    { label: "Three scored entrance-assessment sections available", complete: assessmentSectionsComplete },
+    { label: "Composite score calculated", complete: eligibility.compositeScore != null },
+  ];
+  const aidHasApprovedRequest = aidRequests.some((request) => (
+    ["approved", "partially-approved"].includes(request.status)
+    && Number(request.approvedAmount) > 0
+  ));
+  const gradeBand = eligibility.requiredGrade == null
+    ? "Not published"
+    : `Grades ${eligibility.requiredGrade}${eligibility.maximumGrade == null ? "+" : `–${eligibility.maximumGrade}`}`;
+  const assessmentDecision = assessmentReview?.result
+    ? `${humanize(assessmentReview.result)} · ${humanize(assessmentReview.reviewStatus || "not finalized")}`
+    : "No finalized result";
+
+  return (
+    <section className="offer-eligibility-analysis" aria-label="Offer eligibility analysis">
+      <header>
+        <div>
+          <span className="eyebrow">ADMINISTRATIVE REVIEW</span>
+          <h3>Programme eligibility &amp; score analysis</h3>
+        </div>
+        <span className="case-reconciliation-note">{eligibility.requirementSource}</span>
+      </header>
+      <div className="readback-grid offer-cost-grid">
+        <Readback label="Programme" value={eligibility.programmeName || program?.name || "Unavailable"} />
+        <Readback label="Faculty" value={eligibility.facultyName || program?.faculty || "Not recorded"} />
+        <Readback label="Published grade band" value={gradeBand} />
+        <Readback label="Applicant grade" value={eligibility.currentGrade == null ? "Not available" : `Grade ${eligibility.currentGrade}`} />
+        <Readback label="Assessment decision" value={assessmentDecision} />
+      </div>
+      <div className="offer-score-calculations">
+        <article>
+          <span>School mark</span>
+          <strong>{eligibility.schoolScore == null ? "Incomplete" : `${eligibility.schoolScore.toFixed(2)} / 100`}</strong>
+          <small>{schoolRecordsComplete ? "Sum of five school results ÷ 5" : `Requires 5 valid results; found ${eligibility.schoolRecords.length}`}</small>
+        </article>
+        <article>
+          <span>Entrance assessment</span>
+          <strong>{eligibility.assessmentScore == null ? "Incomplete" : `${eligibility.assessmentScore.toFixed(2)} / 100`}</strong>
+          <small>{assessmentSectionsComplete ? "Sum of three section scores ÷ 3" : `Requires 3 scored sections; found ${eligibility.assessmentSections.length}`}</small>
+        </article>
+        <article>
+          <span>Composite</span>
+          <strong>{eligibility.compositeScore == null ? "Not calculated" : `${eligibility.compositeScore.toFixed(2)} / 100`}</strong>
+          <small>(School mark + assessment mark) ÷ 2</small>
+        </article>
+      </div>
+      <div className="offer-eligibility-tables">
+        <div className="table-scroll">
+          <table>
+            <thead><tr><th>School learning area</th><th>Result</th></tr></thead>
+            <tbody>
+              {eligibility.schoolRecords.length
+                ? eligibility.schoolRecords.map((record, index) => <tr key={`${record.learningArea}-${index}`}><td>{record.learningArea}</td><td>{record.result}%</td></tr>)
+                : <tr><td colSpan="2">No valid school results were received.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <div className="table-scroll">
+          <table>
+            <thead><tr><th>Entrance assessment section</th><th>Score</th></tr></thead>
+            <tbody>
+              {eligibility.assessmentSections.length
+                ? eligibility.assessmentSections.map((section) => <tr key={section.title}><td>{section.title}</td><td>{section.percentage}%</td></tr>)
+                : <tr><td colSpan="2">No finalized section scores are available.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div className="offer-eligibility-checks">
+        <h4>Decision readiness</h4>
+        <ul>
+          {checks.map((check) => <li key={check.label} data-complete={check.complete ? "true" : "false"}>
+            <span aria-hidden="true">{check.complete ? "✓" : "!"}</span>
+            <span>{check.label}</span>
+            <strong>{check.complete ? "Ready" : "Missing"}</strong>
+          </li>)}
+        </ul>
+      </div>
+      <div className="offer-aid-review">
+        <h4>Financial-aid record</h4>
+        {aidRequests.length ? (
+          <div className="table-scroll">
+            <table>
+              <thead><tr><th>Award type</th><th>Decision</th><th>Approved amount</th><th>Terms</th></tr></thead>
+              <tbody>
+                {aidRequests.map((request) => {
+                  const amount = Math.max(0, Number(request.approvedAmount) || 0);
+                  const terms = request.awardType === "monthly-tuition-support"
+                    ? `Monthly support${request.approvedMonths ? ` · ${request.approvedMonths} months` : ""}`
+                    : request.awardType === "registration-waiver"
+                      ? "Registration fee waiver"
+                      : "Once-off tuition support";
+                  return <tr key={request.id}>
+                    <td>{humanize(request.awardType || "aid request")}</td>
+                    <td>{humanize(request.status || "pending")}</td>
+                    <td>{amount > 0 ? formatMoney(amount) : "R0.00"}</td>
+                    <td>{amount > 0 ? terms : "No approved award"}</td>
+                  </tr>;
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : <p>No financial-aid request is recorded for this application.</p>}
+        {aidHasApprovedRequest && aidSummary.length > 0
+          ? <p className="case-reconciliation-note">Approved awards shown above will be deducted from the corresponding tuition or registration balance in the offer calculation.</p>
+          : aidRequests.length > 0 && <p className="case-reconciliation-note">No approved aid amount is applied to the offer. Pending or declined requests do not reduce fees.</p>}
+      </div>
+    </section>
   );
 }
 
@@ -6385,7 +7205,7 @@ function stageDescription(stage, index, currentIndex, application, affordability
     if (stage === "screening") return "Complete. Your initial review is finished. Next: continue with your affordability declaration.";
     if (stage === "affordability") return "Complete. Admissions has reviewed your fee plan. Next: complete your entrance assessment.";
     if (stage === "assessment") return "Complete. Your assessment was submitted. Next: admissions will review your application and email a decision.";
-    if (stage === "review") return "Complete. Admissions has issued an offer. Next: review the terms and accept or decline it.";
+    if (stage === "review") return "Complete. Admissions has signed off your application review and is finalizing the programme outcome.";
     if (stage === "offer") return offer?.accepted
       ? "Complete. Your offer is accepted. Next: watch for registration and orientation instructions."
       : "Complete. Your offer response is recorded.";
@@ -6411,7 +7231,12 @@ function stageDescription(stage, index, currentIndex, application, affordability
   }
   if (stage === "assessment") return "Choose an assessment time. After confirmation, your appointment and secure access details will appear here.";
   if (stage === "review") return "Your completed application is with the admissions team.";
-  if (stage === "offer") return application.offer?.accepted ? "Offer accepted. Registration information will follow." : "Review your offer and terms when issued.";
+  if (stage === "offer") {
+    if (application.offer?.accepted) return "Offer accepted. Registration information will follow.";
+    if (application.offerDecision === "waitlisted") return "No formal offer has been issued. Admissions will contact you if your standing changes.";
+    if (application.offer?.status === "presented") return "A formal offer is ready. Review its terms before accepting or declining.";
+    return "Admissions is finalizing your programme outcome. If an offer is approved, its official terms will appear here.";
+  }
   return "Await your registration and orientation communication.";
 }
 

@@ -1,5 +1,4 @@
 import { ASSESSMENT_API, PRIVACY_CONSENT, PRIVACY_NOTICE } from "./config.js";
-import { prepareProctoring, startProctoring } from "./proctoring.js";
 
 const app = document.querySelector("#app");
 const params = new URLSearchParams(location.search);
@@ -22,6 +21,27 @@ let cameraStream = null;
 let screenStream = null;
 let proctoringStop = null;
 let proctoringModelsReady = false;
+let proctoringModulePromise = null;
+
+function loadProctoringModule() {
+  if (!proctoringModulePromise) {
+    proctoringModulePromise = import("./proctoring.js").catch((error) => {
+      proctoringModulePromise = null;
+      throw error;
+    });
+  }
+  return proctoringModulePromise;
+}
+
+async function prepareProctoring() {
+  const proctoring = await loadProctoringModule();
+  await proctoring.prepareProctoring();
+}
+
+async function startProctoring(options) {
+  const proctoring = await loadProctoringModule();
+  return proctoring.startProctoring(options);
+}
 
 function attemptStorageKey() {
   return `azania-assessment-attempt:${reference}`;
@@ -284,31 +304,52 @@ function renderInstructions(isResuming = false) {
     }
   });
   button.addEventListener("click", () => startAssessment(isResuming));
+  if (!proctoringModelsReady) {
+    document.querySelector("#model-access-status").textContent = "On-device AI: preparing in background";
+    prepareProctoring().then(() => {
+      proctoringModelsReady = true;
+      const modelStatus = document.querySelector("#model-access-status");
+      if (modelStatus) modelStatus.textContent = "On-device AI: ready";
+      if (document.querySelector("#proctoring-status")) {
+        status.textContent = cameraStream
+          ? "On-device checks are ready. Share your entire screen to continue."
+          : "On-device checks are ready. Grant camera and microphone access when you are ready.";
+      }
+      readiness();
+    }).catch((error) => {
+      const modelStatus = document.querySelector("#model-access-status");
+      if (modelStatus) modelStatus.textContent = "On-device AI: could not load";
+      if (document.querySelector("#proctoring-status")) {
+        status.textContent = `${error.message || "On-device AI checks could not load."} Select Retry on-device AI checks after checking your connection.`;
+      }
+      readiness();
+    });
+  }
 }
 
 function renderExam() {
-  const openEnded = new Set(exam.openEnded);
-  const questions = Array.from({ length: exam.questionCount }, (_, index) => {
-    const number = index + 1;
-    if (openEnded.has(number)) {
-      const prompt = number === 42 ? exam.finalQuestion : "";
-      return `<label class="answer-row written"><span>Question ${number} · written response${prompt ? `<small>${escapeHtml(prompt)}</small>` : ""}</span><textarea data-question="${number}" maxlength="3000" rows="3" placeholder="Write your answer and reasoning…">${escapeHtml(answers[number] || "")}</textarea></label>`;
-    }
-    return `<label class="answer-row"><span>Question ${number}</span><select data-question="${number}"><option value="">Select an answer</option>${["A", "B", "C", "D", "E"].map((choice) => `<option value="${choice}" ${answers[number] === choice ? "selected" : ""}>${choice}</option>`).join("")}</select></label>`;
-  }).join("");
+  const questions = (exam.questions || []).map((question) => `
+    <article class="legacy-question">
+      <header><span>Question ${question.number}</span><small>${question.type === "written" ? "Written response" : "Multiple choice"}</small></header>
+      <div class="question-content">${questionContentMarkup(question)}</div>
+      ${answerControlMarkup(question, answers[question.number] || "")}
+    </article>`).join("");
   app.innerHTML = `
     <header class="exam-header">
       <div><p class="eyebrow">AZANIA PARAGON INSTITUTE</p><h1>Entrance assessment</h1></div>
       <div class="timer-wrap"><span>TIME REMAINING</span><strong id="timer">90:00</strong></div>
     </header>
     ${attemptStorageWarning ? `<p class="storage-warning">${escapeHtml(attemptStorageWarning)}</p>` : ""}
-    <div class="exam-layout">
-      <section class="paper-panel"><h2>Candidate paper</h2><p class="muted">The paper is read-only. Enter responses in the answer panel.</p><iframe title="Assigned entrance assessment paper" src="${escapeHtml(exam.paper)}#toolbar=0&navpanes=0"></iframe></section>
-      <section class="answers-panel"><h2>Your responses</h2><p id="save-status" class="muted" aria-live="polite">Responses save automatically.</p><p id="monitoring-status" class="muted" aria-live="polite">On-device checks are active. Raw camera and screen video are not recorded or uploaded.</p><div class="answer-list">${questions}</div><button class="button primary" id="submit-button">Submit assessment</button></section>
-    </div>`;
+    <section class="legacy-question-list">
+      <p id="save-status" class="muted" aria-live="polite">Responses save automatically.</p>
+      <p id="monitoring-status" class="muted" aria-live="polite">On-device checks are active. Raw camera and screen video are not recorded or uploaded.</p>
+      ${questions}
+      <button class="button primary" id="submit-button">Submit assessment</button>
+    </section>`;
   app.classList.add("exam-active");
   document.querySelectorAll("[data-question]").forEach((input) => {
-    input.addEventListener("input", () => {
+    const eventName = input.type === "radio" ? "change" : "input";
+    input.addEventListener(eventName, () => {
       answers[input.dataset.question] = input.value;
       document.querySelector("#save-status").textContent = "Saving responses…";
       window.clearTimeout(saveHandle);
@@ -318,6 +359,25 @@ function renderExam() {
   document.querySelector("#submit-button").addEventListener("click", () => submitAssessment(Date.now() >= expiredAt));
   timerHandle = window.setInterval(updateTimer, 1000);
   updateTimer();
+}
+
+function questionContentMarkup(question) {
+  const figure = question.figureContext
+    ? `<aside class="question-figure"><span>Diagram / figure context</span><pre>${escapeHtml(question.figureContext)}</pre></aside>`
+    : "";
+  return `<p class="question-prompt">${escapeHtml(question.prompt)}</p>${figure}`;
+}
+
+function answerControlMarkup(question, value) {
+  if (question.type === "written") {
+    return `<label class="single-answer written"><span>Your written response</span><textarea data-question="${question.number}" maxlength="3000" rows="5" placeholder="Write your answer and reasoning…">${escapeHtml(value)}</textarea></label>`;
+  }
+  return `<fieldset class="single-answer answer-choice-list"><legend>Your answer</legend>${question.choices.map((choice) => `
+    <label class="answer-choice">
+      <input type="radio" name="question-${question.number}" data-question="${question.number}" value="${choice.label}" ${value === choice.label ? "checked" : ""} />
+      <span class="answer-choice-key">${choice.label}</span>
+      <span class="answer-choice-text">${escapeHtml(choice.text)}</span>
+    </label>`).join("")}</fieldset>`;
 }
 
 function currentSection() {
@@ -394,7 +454,7 @@ function renderSectionIntroduction() {
       exam = {
         ...exam,
         sections: progress.sections,
-        questionPapers: progress.questionPapers,
+        questions: progress.questions,
       };
       renderSequentialAssessment();
     } catch (error) {
@@ -409,17 +469,14 @@ function renderSectionIntroduction() {
 
 function renderSequentialQuestion() {
   const section = currentSection();
-  const questionPaper = exam.questionPapers?.[currentQuestion];
-  if (!section || !questionPaper) {
+  const question = exam.questions?.find((item) => item.number === currentQuestion);
+  if (!section || !question) {
     renderError("This question could not be loaded. Contact admissions before continuing.");
     return;
   }
-  const openEnded = exam.openEnded.includes(currentQuestion);
   const value = String(answers[currentQuestion] || "");
   const canContinue = Boolean(value.trim());
-  const answerControl = openEnded
-    ? `<label class="single-answer written"><span>Your written response</span><textarea data-question="${currentQuestion}" maxlength="3000" rows="5" placeholder="Write your answer and reasoning…">${escapeHtml(value)}</textarea></label>`
-    : `<label class="single-answer"><span>Your answer</span><select data-question="${currentQuestion}"><option value="">Select an answer</option>${["A", "B", "C", "D", "E"].map((choice) => `<option value="${choice}" ${value === choice ? "selected" : ""}>${choice}</option>`).join("")}</select></label>`;
+  const answerControl = answerControlMarkup(question, value);
   const isFinalQuestion = currentQuestion === exam.questionCount;
   app.innerHTML = `
     <div class="sequential-exam">
@@ -431,35 +488,43 @@ function renderSequentialQuestion() {
           <progress value="${currentQuestion}" max="${exam.questionCount}" aria-label="Assessment question progress"></progress>
         </div>
         ${attemptStorageWarning ? `<p class="storage-warning">${escapeHtml(attemptStorageWarning)}</p>` : ""}
-        <section class="single-question-card card">
-          <div class="question-heading"><span class="question-number">Q${currentQuestion}</span><div><p class="eyebrow">${openEnded ? "WRITTEN RESPONSE" : "MULTIPLE CHOICE"}</p><h2>Question ${currentQuestion}</h2></div></div>
-          <div class="question-paper"><iframe title="Question ${currentQuestion} and its assessment assets" src="${escapeHtml(questionPaper)}#toolbar=0&navpanes=0" loading="eager"></iframe></div>
-          ${answerControl}
-          <p id="save-status" class="muted" aria-live="polite">Responses save automatically.</p>
-          <p id="monitoring-status" class="muted" aria-live="polite">On-device checks are active. Raw camera and screen video are not recorded or uploaded.</p>
-          <p class="forward-only-note">Once you continue, this response is locked and you cannot return to this question.</p>
-          <div class="question-actions">
-            ${isFinalQuestion
-              ? `<button class="button primary" id="submit-button" ${canContinue ? "" : "disabled"}>Submit assessment</button>`
-              : `<button class="button primary" id="next-question-button" ${canContinue ? "" : "disabled"}>Continue to next question</button>`}
-          </div>
+        <section class="question-booklet" aria-label="Assessment question and response">
+          <article class="question-booklet-paper">
+            <div class="question-heading"><span class="question-number">Q${currentQuestion}</span><div><p class="eyebrow">${question.type === "written" ? "WRITTEN RESPONSE" : "MULTIPLE CHOICE"}</p><h2>Question ${currentQuestion}</h2></div></div>
+            <div class="question-content">${questionContentMarkup(question)}</div>
+          </article>
+          <aside class="question-booklet-response">
+            ${answerControl}
+            <p class="forward-only-note">Once you continue, this response is locked and you cannot return to this question.</p>
+            <p id="save-status" class="muted" aria-live="polite">Responses save automatically.</p>
+            <p id="monitoring-status" class="muted" aria-live="polite">On-device checks are active. Raw camera and screen video are not recorded or uploaded.</p>
+            <div class="question-actions">
+              ${isFinalQuestion
+                ? `<button class="button primary" id="submit-button" ${canContinue ? "" : "disabled"}>Submit assessment</button>`
+                : `<button class="button primary" id="next-question-button" ${canContinue ? "" : "disabled"}>Continue to next question</button>`}
+            </div>
+          </aside>
         </section>
       </main>
     </div>`;
-  const input = app.querySelector("[data-question]");
+  const inputs = [...app.querySelectorAll("[data-question]")];
   const nextButton = app.querySelector("#next-question-button");
   const submitButton = app.querySelector("#submit-button");
   const updateAnswer = () => {
-    answers[currentQuestion] = input.value;
-    if (nextButton) nextButton.disabled = !input.value.trim();
-    if (submitButton) submitButton.disabled = !input.value.trim();
+    const value = question.type === "written"
+      ? inputs[0]?.value || ""
+      : app.querySelector(`[name="question-${currentQuestion}"]:checked`)?.value || "";
+    answers[currentQuestion] = value;
+    if (nextButton) nextButton.disabled = !value.trim();
+    if (submitButton) submitButton.disabled = !value.trim();
     const status = app.querySelector("#save-status");
     if (status) status.textContent = "Saving response…";
     window.clearTimeout(saveHandle);
     saveHandle = window.setTimeout(saveAnswers, 500);
   };
-  input.addEventListener("input", updateAnswer);
-  input.addEventListener("change", updateAnswer);
+  inputs.forEach((input) => {
+    input.addEventListener(input.type === "radio" ? "change" : "input", updateAnswer);
+  });
   if (nextButton) {
     nextButton.addEventListener("click", async () => {
       nextButton.disabled = true;
@@ -480,7 +545,7 @@ function renderSequentialQuestion() {
         exam = {
           ...exam,
           sections: progress.sections,
-          questionPapers: progress.questionPapers,
+          questions: progress.questions,
         };
         renderSequentialAssessment();
       } catch (error) {

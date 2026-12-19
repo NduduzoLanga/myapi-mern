@@ -389,9 +389,77 @@ textarea { resize: vertical; }
 .review-message strong { font-size: 12px; }
 .review-message p { margin: 5px 0 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
 .offer-card { display: grid; gap: 15px; }
+.offer-document-shell { display: grid; gap: 14px; }
+.offer-document-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 15px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface-soft); }
+.offer-document-toolbar > div:first-child { display: grid; gap: 4px; }
+.offer-document-toolbar strong { font-size: 12px; }
+.offer-document-toolbar-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.offer-document { display: grid; gap: 18px; }
+.offer-document-page { min-height: 930px; padding: 40px; border: 1px solid var(--line); border-radius: 14px; background: #fff; color: #203329; page-break-after: always; }
+.offer-document-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-bottom: 15px; border-bottom: 3px solid #183e2e; }
+.offer-document-header > div { display: grid; gap: 5px; }
+.offer-document-header span { color: #183e2e; font-size: 10px; font-weight: 800; letter-spacing: .12em; }
+.offer-document-header strong { font-family: Manrope, sans-serif; font-size: 18px; }
+.offer-document-header small { color: #718078; font-size: 9px; }
+.offer-document-cover { margin: 34px 0 28px; padding: 32px; border-radius: 13px; background: #183e2e; color: #fff; }
+.offer-document-cover h2 { margin: 7px 0 9px; font-family: Manrope, sans-serif; font-size: 31px; }
+.offer-document-cover p:not(.eyebrow) { margin: 0; max-width: 590px; color: rgba(255,255,255,.76); font-size: 12px; line-height: 1.7; }
+.offer-document-grid, .offer-document-score-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.offer-document-page h3 { margin: 24px 0 10px; font-family: Manrope, sans-serif; font-size: 18px; }
+.offer-document-introduction, .offer-document-terms { color: #4f6257; font-size: 11px; line-height: 1.75; }
+.offer-document-terms { white-space: pre-line; }
+.offer-document-calculation-note { margin: 14px 0 0; padding: 10px 12px; border-left: 3px solid #e1ba70; background: #f4f6f3; color: #4f6257; font-size: 9px; line-height: 1.65; }
+.offer-document-legal-note { margin-top: 26px; padding: 16px; border-left: 4px solid #e1ba70; background: #f4f6f3; }
+.offer-document-legal-note p { margin: 5px 0 0; color: #4f6257; font-size: 10px; line-height: 1.65; }
+.offer-document-section-table, .offer-document-aid-table, .offer-document-payment-table { display: grid; gap: 7px; margin-top: 18px; }
+.offer-document-section-table > div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 11px; border: 1px solid #e4e9e5; border-radius: 8px; color: #4f6257; font-size: 10px; }
+.offer-document-section-table b { color: #183e2e; }
+.offer-document-aid-table table, .offer-document-payment-table table { width: 100%; border-collapse: collapse; font-size: 9px; }
+.offer-document-aid-table th, .offer-document-aid-table td, .offer-document-payment-table th, .offer-document-payment-table td { padding: 8px; border: 1px solid #e4e9e5; text-align: left; }
+.offer-document-acknowledgements { display: grid; gap: 9px; margin-top: 20px; }
+.offer-document-acknowledgements label { display: flex; align-items: flex-start; gap: 9px; padding: 10px; border: 1px solid #e4e9e5; border-radius: 9px; color: #4f6257; font-size: 10px; line-height: 1.55; }
+.offer-document-acknowledgements input { margin-top: 3px; accent-color: #183e2e; }
+.offer-document-signature { display: grid; gap: 7px; margin-top: 18px; color: #203329; font-size: 10px; font-weight: 700; }
+.offer-document-signature input { width: 100%; padding: 11px; border: 0; border-bottom: 1px solid #718078; background: transparent; font-family: "DM Sans", sans-serif; }
+.offer-document-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 18px; }
+@media print {
+  body * { visibility: hidden !important; }
+  .offer-document-shell, .offer-document-shell * { visibility: visible !important; }
+  .offer-document-shell { position: absolute; inset: 0; margin: 0; }
+  .offer-document-toolbar, .offer-document-actions { display: none !important; }
+  .offer-document { gap: 0; }
+  .offer-document-page { min-height: 270mm; border: 0; border-radius: 0; page-break-after: always; }
+  .offer-document-page:last-child { page-break-after: auto; }
+}
 .offer-cost-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.offer-eligibility-analysis { display: grid; gap: 14px; padding: 17px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface-soft); }
+.offer-eligibility-analysis > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.offer-eligibility-analysis > header > div { display: grid; gap: 4px; }
+.offer-eligibility-analysis h3 { margin: 0; font-family: Manrope, sans-serif; font-size: 17px; }
+.offer-eligibility-analysis h4 { margin: 0; font-size: 13px; }
+.offer-score-calculations { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.offer-score-calculations article { display: grid; gap: 5px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.offer-score-calculations article > span { color: var(--muted); font-size: 11px; }
+.offer-score-calculations article > strong { color: var(--forest); font-size: 17px; }
+.offer-score-calculations article > small { color: var(--muted); font-size: 10px; line-height: 1.5; }
+.offer-eligibility-tables { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.offer-eligibility-checks,
+.offer-aid-review { display: grid; gap: 9px; }
+.offer-eligibility-checks ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.offer-eligibility-checks li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); font-size: 11px; }
+.offer-eligibility-checks li[data-complete="true"] > span:first-child,
+.offer-eligibility-checks li[data-complete="true"] > strong { color: var(--green); }
+.offer-eligibility-checks li[data-complete="false"] > span:first-child,
+.offer-eligibility-checks li[data-complete="false"] > strong { color: var(--gold-dark); }
+.offer-eligibility-checks li strong { font-size: 10px; }
+.offer-aid-review > p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
 .offer-card h4 { margin: 3px 0 -8px; font-size: 11px; }
 .offer-terms { max-height: 180px; overflow: auto; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); font-size: 10px; line-height: 1.7; white-space: pre-wrap; }
+.offer-email-status-row { display: flex; align-items: end; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); }
+.offer-email-status-row .readback { flex: 1; }
+.offer-form-fields { display: grid; gap: 12px; min-width: 0; padding: 0; border: 0; }
+.offer-form-fields label { display: grid; gap: 6px; }
+.offer-form-fields textarea { resize: vertical; }
 .timeline-section { padding-bottom: 23px; }
 .event-list { display: grid; gap: 0; }
 .event-row { display: flex; gap: 10px; padding: 9px 0; }
@@ -720,6 +788,8 @@ td small { margin-top: 4px; color: var(--muted); font-size: 9px; }
   .step-node:not(:last-child)::after { left: calc(50% + 14px); width: calc(100% - 28px); }
   .workflow-section { padding: 17px 15px; }
   .form-grid, .readback-grid, .assessment-detail, .offer-cost-grid, .faq-grid { grid-template-columns: 1fr; }
+  .offer-eligibility-analysis > header { flex-direction: column; }
+  .offer-score-calculations, .offer-eligibility-tables { grid-template-columns: 1fr; }
   .page-intro { align-items: flex-start; flex-direction: column; }
   .page-intro > .button { align-self: stretch; }
   .page-intro h2 { font-size: 25px; }

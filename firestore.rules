@@ -302,7 +302,8 @@ service cloud.firestore {
           'fundingReferral', 'acceptedOfferApplicationId', 'relatedApplicationIds',
           'screeningScores', 'screeningScore', 'source', 'reference',
           'financialProofRequired', 'claimedAt', 'invitationId', 'invitationStatus',
-          'assessmentDefinitionId', 'sourceFields', 'createdAt', 'updatedAt'
+          'assessmentDefinitionId', 'sourceFields', 'offerDecision',
+          'offerDecisionAt', 'offerDecisionBy', 'createdAt', 'updatedAt'
         ])
         && (data.applicantUid == null || data.applicantUid is string)
         && data.applicantName is string
@@ -378,6 +379,11 @@ service cloud.firestore {
           || data.invitationStatus in ['pending', 'sending', 'sent', 'claimed', 'revoked'])
         && (!('assessmentDefinitionId' in data)
           || data.assessmentDefinitionId in ['grades-4-6', 'grades-7-9', 'grades-10-12'])
+        && (!('offerDecision' in data)
+          || data.offerDecision in ['selected', 'waitlisted', 'rejected'])
+        && (!('offerDecisionAt' in data) || data.offerDecisionAt is timestamp)
+        && (!('offerDecisionBy' in data)
+          || (data.offerDecisionBy is string && data.offerDecisionBy.size() <= 128))
         && (!('sourceFields' in data)
           || (data.sourceFields is map && data.sourceFields.size() <= 50))
         && data.createdAt is timestamp
@@ -648,6 +654,52 @@ service cloud.firestore {
               && !('fundingAwardDecision' in data)));
     }
 
+    function validOfferEligibility(data) {
+      return data is map
+        && data.keys().hasAll([
+          'currentGrade', 'requiredGrade', 'maximumGrade', 'requirementAvailable',
+          'requirementMet', 'schoolRecords', 'schoolScore', 'assessmentSections',
+          'assessmentScore', 'compositeScore'
+        ])
+        && data.keys().hasOnly([
+          'currentGrade', 'requiredGrade', 'maximumGrade', 'requirementAvailable',
+          'requirementMet', 'schoolRecords', 'schoolScore', 'assessmentSections',
+          'assessmentScore', 'compositeScore'
+        ])
+        && (data.currentGrade == null
+          || (data.currentGrade is int && data.currentGrade >= 1 && data.currentGrade <= 12))
+        && (data.requiredGrade == null
+          || (data.requiredGrade is int && data.requiredGrade >= 1 && data.requiredGrade <= 12))
+        && (data.maximumGrade == null
+          || (data.maximumGrade is int && data.maximumGrade >= 1 && data.maximumGrade <= 12))
+        && data.requirementAvailable is bool
+        && data.requirementMet is bool
+        && data.schoolRecords is list
+        && data.schoolRecords.size() <= 24
+        && (data.schoolScore == null
+          || (data.schoolScore is number && data.schoolScore >= 0 && data.schoolScore <= 100))
+        && data.assessmentSections is list
+        && data.assessmentSections.size() <= 3
+        && (data.assessmentScore == null
+          || (data.assessmentScore is number && data.assessmentScore >= 0 && data.assessmentScore <= 100))
+        && (data.compositeScore == null
+          || (data.compositeScore is number && data.compositeScore >= 0 && data.compositeScore <= 100));
+    }
+
+    function validOfferAcceptance(data) {
+      return data.accepted == true
+        && data.termsAccepted == true
+        && data.applicantSignature is string
+        && data.applicantSignature.size() >= 3
+        && data.applicantSignature.size() <= 120
+        && data.acknowledgements is list
+        && data.acknowledgements.size() == 4
+        && data.acknowledgements[0] == true
+        && data.acknowledgements[1] == true
+        && data.acknowledgements[2] == true
+        && data.acknowledgements[3] == true;
+    }
+
     function validOffer(data) {
       return data.keys().hasAll([
           'totalProgramCost', 'registrationFee', 'monthlyInstallment',
@@ -660,7 +712,10 @@ service cloud.firestore {
           'approvedSupportAmount', 'netTuition', 'totalPayable',
           'durationMonths', 'finalInstallment', 'grossRegistrationFee',
           'registrationWaiverAmount', 'oneTimeTuitionSupportAmount',
-          'monthlySupportAmount', 'monthlySupportMonths', 'paymentSchedule'
+          'monthlySupportAmount', 'monthlySupportMonths', 'paymentSchedule',
+          'aidSummary', 'eligibilitySummary', 'offerDecision', 'offerEmailStatus',
+          'offerEmailSentAt', 'applicantSignature', 'acknowledgements',
+          'paymentDueDay', 'paymentMethodLabel', 'paymentInstructions'
         ])
         && data.totalProgramCost is number
         && data.totalProgramCost >= 0
@@ -674,6 +729,30 @@ service cloud.firestore {
         && data.terms.size() >= 30
         && data.terms.size() <= 4000
         && data.status in ['draft', 'presented']
+        && (!('offerDecision' in data) || data.offerDecision == 'selected')
+        && (!('offerEmailStatus' in data)
+          || data.offerEmailStatus in ['pending', 'sent', 'failed'])
+        && (!('offerEmailSentAt' in data) || data.offerEmailSentAt is timestamp)
+        && (!('paymentDueDay' in data)
+          || (data.paymentDueDay is int && data.paymentDueDay >= 1 && data.paymentDueDay <= 31))
+        && (!('paymentMethodLabel' in data)
+          || (data.paymentMethodLabel is string && data.paymentMethodLabel.size() <= 120))
+        && (!('paymentInstructions' in data)
+          || (data.paymentInstructions is string && data.paymentInstructions.size() <= 1000))
+        && (!('applicantSignature' in data)
+          || (data.applicantSignature is string
+            && data.applicantSignature.size() >= 3
+            && data.applicantSignature.size() <= 120))
+        && (!('acknowledgements' in data)
+          || (data.acknowledgements is list
+            && data.acknowledgements.size() == 4
+            && data.acknowledgements[0] is bool
+            && data.acknowledgements[1] is bool
+            && data.acknowledgements[2] is bool
+            && data.acknowledgements[3] is bool))
+        && (!('eligibilitySummary' in data) || validOfferEligibility(data.eligibilitySummary))
+        && (!('aidSummary' in data)
+          || (data.aidSummary is list && data.aidSummary.size() <= 3))
         && (!('accepted' in data) || data.accepted is bool)
         && (!('termsAccepted' in data) || data.termsAccepted is bool)
         && (!('acceptedAt' in data) || data.acceptedAt is timestamp)
@@ -873,8 +952,7 @@ service cloud.firestore {
         && getAfter(applicationPath(acceptedApplicationId)).data.workflowStage in ['offer', 'enrolled']
         && existsAfter(/databases/$(database)/documents/applications/$(acceptedApplicationId)/participant/offer)
         && getAfter(/databases/$(database)/documents/applications/$(acceptedApplicationId)/participant/offer).data.status == 'presented'
-        && getAfter(/databases/$(database)/documents/applications/$(acceptedApplicationId)/participant/offer).data.accepted == true
-        && getAfter(/databases/$(database)/documents/applications/$(acceptedApplicationId)/participant/offer).data.termsAccepted == true
+        && validOfferAcceptance(getAfter(/databases/$(database)/documents/applications/$(acceptedApplicationId)/participant/offer).data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'workflowStage', 'status', 'acceptedOfferApplicationId', 'updatedAt'
         ])
@@ -915,8 +993,7 @@ service cloud.firestore {
         && getAfter(acceptedPath).data.workflowStage in ['offer', 'enrolled']
         && existsAfter(acceptedOfferPath)
         && getAfter(acceptedOfferPath).data.status == 'presented'
-        && getAfter(acceptedOfferPath).data.accepted == true
-        && getAfter(acceptedOfferPath).data.termsAccepted == true;
+        && validOfferAcceptance(getAfter(acceptedOfferPath).data);
     }
 
     function validOfferResponse(applicationId) {
@@ -930,8 +1007,7 @@ service cloud.firestore {
         && existsAfter(offerPath)
         && getAfter(offerPath).data.status == 'presented'
         && ((request.resource.data.status == 'Offer accepted'
-            && getAfter(offerPath).data.accepted == true
-            && getAfter(offerPath).data.termsAccepted == true)
+            && validOfferAcceptance(getAfter(offerPath).data))
           || (request.resource.data.status == 'Offer declined'
             && getAfter(offerPath).data.declined == true));
     }
@@ -1091,10 +1167,12 @@ service cloud.firestore {
               && resource.data.status == 'presented'
               && resource.data.accepted != true
               && resource.data.declined != true
-              && request.resource.data.accepted == true
-              && request.resource.data.termsAccepted == true
+              && validOfferAcceptance(request.resource.data)
+              && request.resource.data.acceptedAt == request.time
+              && request.resource.data.updatedAt == request.time
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-                'accepted', 'termsAccepted', 'acceptedAt', 'updatedAt'
+                'accepted', 'termsAccepted', 'acceptedAt', 'updatedAt',
+                'applicantSignature', 'acknowledgements'
               ]))
             || (section == 'offer'
               && applicationAtStage(applicationId, ['offer'])
@@ -1104,6 +1182,8 @@ service cloud.firestore {
               && resource.data.declined != true
               && request.resource.data.accepted == false
               && request.resource.data.declined == true
+              && request.resource.data.declinedAt == request.time
+              && request.resource.data.updatedAt == request.time
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
                 'accepted', 'declined', 'declinedAt', 'updatedAt'
               ]))

@@ -11,7 +11,7 @@ async function loadModels() {
   if (!modelsPromise) {
     modelsPromise = (async () => {
       await tf.ready();
-      const objectModel = await cocoSsd.load({ base: "mobilenet_v2" });
+      const objectModel = await cocoSsd.load({ base: "lite_mobilenet_v2" });
       return { objectModel };
     })().catch((error) => {
       modelsPromise = null;
