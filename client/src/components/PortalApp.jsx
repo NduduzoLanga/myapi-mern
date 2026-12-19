@@ -3088,7 +3088,7 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
                     {reportSession?.reviewStatus === "final" && reportSession?.resultEmailStatus !== "sent" && <button type="button" className="button button-outline top-space" onClick={resendDecisionEmail} disabled={decisionEmailBusy}>{decisionEmailBusy ? "Sending decision…" : "Resend assessment decision"}</button>}
                     {reportSession?.integrityReviewRequired && <div className="case-reconciliation-note" role="status">This attempt ended after repeated proctoring signals or a required permission ended. Review the alert history below; signals are not proof of misconduct and must not automatically determine the result.</div>}
                     <div className="assessment-proctoring-report">
-                      <div className="assessment-ai-score-heading"><strong>AI-generated proctoring report</strong><span>Signals only · human review required</span></div>
+                      <div className="assessment-ai-score-heading"><strong>Proctoring activity report</strong><span>Signals only · human review required</span></div>
                       <button type="button" className="button button-outline" onClick={generateProctoringReport} disabled={proctorReportBusy || sessionDetail?.id !== selected.id}>
                         {proctorReportBusy ? "Generating report…" : reportSession?.proctoringReport ? "Regenerate report" : "Generate report"}
                       </button>
