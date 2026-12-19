@@ -1240,6 +1240,18 @@ function ApplicantDashboard({ user, profile, applications, programs, program, ap
           description: `Your request for ${formatDate(assessment.date)} at ${assessment.time || "your preferred time"} has been received. Admissions will confirm the appointment and send the secure access details.`,
           button: "View booking request",
         }
+        : stage === "assessment" && assessment?.status === "submitted"
+          ? {
+            title: "Assessment submitted · awaiting feedback",
+            description: "Your responses are with admissions for review. Your section feedback and next step will appear after the result is returned.",
+            button: "View assessment status",
+          }
+          : stage === "assessment" && assessment?.status === "completed" && assessment?.resultPublished !== true
+            ? {
+              title: "Assessment completed · awaiting feedback",
+              description: "Admissions is reviewing your completed assessment. You will receive your section feedback after the final decision.",
+              button: "View assessment status",
+            }
         : stage === "assessment"
       ? {
         title: "Schedule your entrance assessment",
@@ -1453,6 +1465,7 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
   const [bookingForm, setBookingForm] = useState({ mode: "in-person", date: "", time: "", venue: "" });
   const [primaryChoiceDraft, setPrimaryChoiceDraft] = useState("");
   const [focusedStage, setFocusedStage] = useState(application.workflowStage || "screening");
+  const [activityCenterOpen, setActivityCenterOpen] = useState(false);
   const [proofAttachment, setProofAttachment] = useState(null);
   const [proofUploading, setProofUploading] = useState(false);
   const proofRequired = application.financialProofRequired ?? program?.financialProofRequired;
@@ -1715,7 +1728,9 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
                   <button type="button" className="button button-outline" onClick={requestRetake}>Request available retake</button>
                 )}
               </div>
-              {Array.isArray(assessment.sectionFeedback) && assessment.sectionFeedback.length > 0 && (
+              {assessment.resultPublished === true
+                && Array.isArray(assessment.sectionFeedback)
+                && assessment.sectionFeedback.length > 0 && (
                 <section className="assessment-participant-feedback" aria-label="Assessment section feedback">
                   <div>
                     <span className="eyebrow">SECTION FEEDBACK</span>
@@ -1729,7 +1744,7 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
                         <div><h4>{section.title}</h4><span className={`assessment-competence assessment-competence-${section.competence}`}>
                           {section.competence === "competent" ? "Competent" : "Not Yet Competent"}
                         </span></div>
-                        <ul>{section.lines.map((line, index) => <li key={`${section.title}-${index}`}>{line}</li>)}</ul>
+                        <p>{section.lines.join(" ")}</p>
                       </article>
                     ))}
                   </div>
@@ -1845,9 +1860,27 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
       {activeStage === "enrolled" && (
         <div className="success-callout"><GraduationCap size={20} /> Offer accepted. Await your registration email and orientation information, if applicable.</div>
       )}
-      <section className="workflow-section timeline-section">
-        <SectionTitle number="04" title="Activity and updates" status={`${timeline.length} updates`} />
-        <TimelineEvents events={timeline} />
+      <section className="workflow-section application-activity-center">
+        <div className="application-activity-center-heading">
+          <div>
+            <span className="eyebrow">APPLICATION ACTIVITY CENTRE</span>
+            <h4>Detailed updates and history</h4>
+            <p>Open a focused view of the actions, decisions and messages recorded for this application.</p>
+          </div>
+          <button type="button" className="button button-outline" onClick={() => setActivityCenterOpen((current) => !current)}>
+            {activityCenterOpen ? "Close activity centre" : `View ${timeline.length} update${timeline.length === 1 ? "" : "s"}`}
+            {activityCenterOpen ? <X size={15} /> : <ArrowRight size={15} />}
+          </button>
+        </div>
+        {activityCenterOpen && (
+          <div className="application-activity-center-view" role="region" aria-label="Detailed application activity">
+            <div className="application-activity-center-meta">
+              <span>{application.programName || program?.name || "Programme application"}</span>
+              <strong>{APPLICATION_STAGE_LABELS[application.workflowStage] || "Application update"}</strong>
+            </div>
+            <TimelineEvents events={timeline} />
+          </div>
+        )}
       </section>
     </article>
   );
@@ -5957,7 +5990,7 @@ function ApplicationTimeline({ application, affordability, assessment, offer }) 
               : index === stageIndex && stage === "assessment" && assessment?.status === "requested"
                 ? "Awaiting confirmation"
                 : index === stageIndex && stage === "assessment" && ["submitted", "completed"].includes(assessment?.status)
-                  ? "Submitted · under review"
+                  ? "Submitted · awaiting feedback"
             : index === stageIndex && stage === "affordability" && affordability?.status === "submitted"
               ? "Submitted · awaiting review"
               : index === stageIndex && stage === "affordability"
@@ -6374,7 +6407,7 @@ function stageDescription(stage, index, currentIndex, application, affordability
     return "Assessment submitted. Admissions is reviewing the result and will update your application.";
   }
   if (stage === "assessment" && assessment?.status === "submitted") {
-    return "Assessment submitted. Select your primary programme choice below; admissions will finalize the result after your preference is recorded.";
+    return "Assessment submitted. Admissions is reviewing your responses and will return the final section feedback and next step.";
   }
   if (stage === "assessment") return "Choose an assessment time. After confirmation, your appointment and secure access details will appear here.";
   if (stage === "review") return "Your completed application is with the admissions team.";
