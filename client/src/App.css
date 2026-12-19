@@ -251,6 +251,9 @@ a { color: inherit; }
 :root[data-theme="dark"] .status-pending { border-color: #5b4b2a; background: #382f1f; color: #e6ca82; }
 :root[data-theme="dark"] .status-rejected { border-color: #66403d; background: #402a28; color: #eaa6a1; }
 .application-progress { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 0 23px 20px; border-bottom: 1px solid var(--line); }
+.application-stage-tabs { display: flex; flex-wrap: wrap; gap: 7px; padding: 14px 23px; border-bottom: 1px solid var(--line); background: var(--surface-soft); }
+.application-stage-tabs button { padding: 8px 11px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); color: var(--muted); font-size: 9px; font-weight: 700; }
+.application-stage-tabs button.active { border-color: var(--forest); background: var(--forest); color: #fff; }
 .step-node { position: relative; display: grid; justify-items: center; gap: 7px; text-align: center; }
 .step-node:not(:last-child)::after { position: absolute; top: 13px; left: calc(50% + 17px); width: calc(100% - 34px); height: 1px; background: var(--line); content: ""; }
 .step-node > span { z-index: 1; display: grid; width: 27px; height: 27px; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--muted); font-size: 9px; }

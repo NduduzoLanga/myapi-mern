@@ -1452,6 +1452,7 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
   const [financeForm, setFinanceForm] = useState({ affordability: "", responsibleParty: "", preferredMethod: "", monthlyCapacity: "", notes: "" });
   const [bookingForm, setBookingForm] = useState({ mode: "in-person", date: "", time: "", venue: "" });
   const [primaryChoiceDraft, setPrimaryChoiceDraft] = useState("");
+  const [focusedStage, setFocusedStage] = useState(application.workflowStage || "screening");
   const [proofAttachment, setProofAttachment] = useState(null);
   const [proofUploading, setProofUploading] = useState(false);
   const proofRequired = application.financialProofRequired ?? program?.financialProofRequired;
@@ -1462,6 +1463,10 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
   useEffect(() => {
     setPrimaryChoiceDraft(primaryChoice?.primaryApplicationId || "");
   }, [primaryChoice?.primaryApplicationId]);
+
+  useEffect(() => {
+    setFocusedStage(application.workflowStage || "screening");
+  }, [application.workflowStage]);
 
   const saveFinance = async (event) => {
     event.preventDefault();
@@ -1570,17 +1575,19 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
     "Offer declined. Any other programme applications remain active.",
   );
 
-  const showFinance = ["affordability", "assessment", "review", "offer", "enrolled"].includes(application.workflowStage);
-  const showAssessment = ["assessment", "review", "offer", "enrolled"].includes(application.workflowStage);
-  const showOffer = ["offer", "enrolled"].includes(application.workflowStage);
-  const stageIndex = STAGE_ORDER.indexOf(application.workflowStage || "screening");
+  const stageIndex = Math.max(0, STAGE_ORDER.indexOf(application.workflowStage || "screening"));
+  const availableStages = STAGE_ORDER.slice(0, stageIndex + 1);
+  const activeStage = availableStages.includes(focusedStage) ? focusedStage : application.workflowStage;
+  const showFinance = activeStage === "affordability";
+  const showAssessment = activeStage === "assessment";
+  const showOffer = activeStage === "offer" || activeStage === "enrolled";
   const affordabilitySubmitted = finance?.status === "submitted";
   const assessmentStatusLabel = assessment?.status === "requested"
     ? "Awaiting confirmation"
     : assessment?.status === "scheduled"
       ? "Scheduled"
       : assessment?.status === "submitted"
-        ? "Submitted · under review"
+        ? "Submitted · awaiting feedback"
       : humanize(assessment?.status || "Not scheduled");
   const applicationStatus = application.workflowStage === "affordability" && affordabilitySubmitted
     ? "Affordability received · awaiting review"
@@ -1605,7 +1612,23 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
           </div>
         ))}
       </div>
-      {application.workflowStage === "screening" && (
+      {availableStages.length > 1 && (
+        <div className="application-stage-tabs" role="tablist" aria-label="Application stage views">
+          {availableStages.map((stage) => (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeStage === stage}
+              className={activeStage === stage ? "active" : ""}
+              key={stage}
+              onClick={() => setFocusedStage(stage)}
+            >
+              {APPLICATION_STAGE_LABELS[stage]}
+            </button>
+          ))}
+        </div>
+      )}
+      {activeStage === "screening" && (
         <div className="soft-note"><Activity size={17} /> Your application is in the initial review stage. The admissions team will open the next step when ready.</div>
       )}
       {application.workflowStage === "unsuccessful" && (
@@ -1685,7 +1708,9 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
               </div>
               <div className="assessment-result">
                 <span className="eyebrow">ASSESSMENT STATUS</span>
-                <strong>{humanize(assessment.status)}</strong>
+                <strong>{assessment.status === "submitted"
+                  ? "Submitted · awaiting feedback"
+                  : humanize(assessment.status)}</strong>
                 {assessment.resultPublished === true && assessment.result && <span>Outcome: {humanize(assessment.result)}</span>}
                 {assessment.status === "retake-available" && !assessment.retakeRequested && (
                   <button type="button" className="button button-outline" onClick={requestRetake}>Request available retake</button>
@@ -1776,7 +1801,7 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
         </section>
       )}
 
-      {application.workflowStage === "review" && (
+      {activeStage === "review" && (
         <section className="workflow-section review-message">
           <BadgeCheck size={23} />
           <div><strong>Thank you for completing your application.</strong><p>Your application is now under review. A decision will be communicated through the email address on your account.</p></div>
@@ -1818,7 +1843,7 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
         </section>
       )}
 
-      {application.workflowStage === "enrolled" && (
+      {activeStage === "enrolled" && (
         <div className="success-callout"><GraduationCap size={20} /> Offer accepted. Await your registration email and orientation information, if applicable.</div>
       )}
       <section className="workflow-section timeline-section">
@@ -2543,11 +2568,6 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
     selected?.applicationId,
   );
   const primaryChoice = useLiveDoc("applications", primaryChoiceOwnerId, "participant", "primaryChoice");
-  const assessmentStageReviews = useLiveCollection("applications", application?.id, "stageReviews");
-  const latestAssessmentStageReview = assessmentStageReviews
-    .filter((review) => review.stageId === "assessment")
-    .sort((left, right) => timestampMillis(right.createdAt) - timestampMillis(left.createdAt))[0];
-  const assessmentStageApproved = latestAssessmentStageReview?.decision === "approved";
   const scopedSessions = isFocusedView ? targetedSessions : sessions;
   const reviewedSessions = scopedSessions.filter((session) => session.status === "submitted" && session.reviewStatus === "final");
   const pendingReviewSessions = scopedSessions.filter((session) => session.status === "submitted" && session.reviewStatus !== "final");
@@ -2825,10 +2845,6 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
       setError("The applicant must select a primary programme in their portal before the assessment result can be finalized.");
       return;
     }
-    if (reviewStatus === "final" && !assessmentStageApproved) {
-      setError("Approve the assessment-stage checklist in Application Progress before disclosing the result.");
-      return;
-    }
     if (reviewStatus === "final" && !reportSession?.aiScoringReview) {
       setError("Review and approve the AI written-response scoring before finalizing the result.");
       return;
@@ -2842,12 +2858,15 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
     }
     setSaving(true);
     setError("");
+    const autoFinalResult = reportSession?.sectionAggregates?.overall?.competence === "competent"
+      ? "pass"
+      : "fail";
     return runAction(async () => {
       const result = await requestAssessmentAction("admin-review", {
         sessionId: selected.id,
         applicationId: resolvedApplicationId,
         gradeAggregate,
-        result: reviewForm.result,
+        result: reviewStatus === "final" ? autoFinalResult : reviewForm.result,
         reviewStatus,
       }, user);
       if (reviewStatus === "final") setReportRefreshNonce((current) => current + 1);
@@ -3242,12 +3261,10 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
                     )}
                     {reportSession?.reviewStatus === "final" ? <div className="info-callout"><CheckCircle2 size={17} /> Result finalized. Any re-review must be handled through the approved records process.</div> : (
                       <>
-                        {!assessmentStageApproved && <div className="case-reconciliation-note" role="status">Save and approve the assessment-stage checklist in Application Progress before finalizing and disclosing the result. Private drafts can be saved while that review is in progress.</div>}
                         {!reportSession?.aiScoringReview && <div className="case-reconciliation-note" role="status">Generate and approve the AI written-response scoring before finalizing. AI does not determine the pass/fail outcome.</div>}
                         <label>Staff note / draft grade aggregate<input value={reviewForm.gradeAggregate} onChange={(event) => setReviewForm({ ...reviewForm, gradeAggregate: event.target.value })} maxLength={500} placeholder="Optional draft note; final aggregate is calculated from approved section scores." required /></label>
-                        <p className="field-note">A passing result requires at least {ASSESSMENT_PASS_MARK}% overall. Section competence is assessed at the same threshold.</p>
-                        <label>Human-reviewed outcome<select value={reviewForm.result} onChange={(event) => setReviewForm({ ...reviewForm, result: event.target.value })}><option value="pass">Pass</option><option value="fail">Fail</option></select></label>
-                        <div className="action-row"><button type="submit" className="button button-outline" disabled={saving}>Save private draft</button><button type="button" className="button button-primary" disabled={saving || !assessmentStageApproved || !reportSession?.aiScoringReview || reportSession?.sectionAggregates?.overall?.percentage == null || (reviewForm.result === "pass" && reportSession?.sectionAggregates?.overall?.competence !== "competent") || (requiresPrimaryChoice && !primaryChoice?.primaryApplicationId)} onClick={() => submitReview("final")}>Finalize and disclose</button></div>
+                        <p className="field-note">The system derives the final outcome from the reviewed aggregate at the {ASSESSMENT_PASS_MARK}% threshold. Review and refine the AI scores above before signing off.</p>
+                        <div className="action-row"><button type="submit" className="button button-outline" disabled={saving}>Save private draft</button><button type="button" className="button button-primary" disabled={saving || !reportSession?.aiScoringReview || reportSession?.sectionAggregates?.overall?.percentage == null || (requiresPrimaryChoice && !primaryChoice?.primaryApplicationId)} onClick={() => submitReview("final")}>Finalize and disclose</button></div>
                       </>
                     )}
                   </form>
