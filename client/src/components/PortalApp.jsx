@@ -203,6 +203,7 @@ const ASSESSMENT_BANDS = [
   { id: "grades-7-9", label: "Intermediate Builders · Grades 7–9" },
   { id: "grades-10-12", label: "Senior Architects · Grades 10–12" },
 ];
+const ASSESSMENT_PASS_MARK = 50;
 const ADMISSIONS_API_URL = "https://azania-paragon.vercel.app/api/admissions";
 const CATALOG_API_URL = "https://azania-paragon.institute/api/admissions/catalog";
 const SUPPORT_API_URL = "https://azania-paragon.vercel.app/api/support/tickets";
@@ -1685,12 +1686,31 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
               <div className="assessment-result">
                 <span className="eyebrow">ASSESSMENT STATUS</span>
                 <strong>{humanize(assessment.status)}</strong>
-                {assessment.resultPublished === true && assessment.gradeAggregate && <span>Grade aggregate: {assessment.gradeAggregate}</span>}
                 {assessment.resultPublished === true && assessment.result && <span>Outcome: {humanize(assessment.result)}</span>}
                 {assessment.status === "retake-available" && !assessment.retakeRequested && (
                   <button type="button" className="button button-outline" onClick={requestRetake}>Request available retake</button>
                 )}
               </div>
+              {Array.isArray(assessment.sectionFeedback) && assessment.sectionFeedback.length > 0 && (
+                <section className="assessment-participant-feedback" aria-label="Assessment section feedback">
+                  <div>
+                    <span className="eyebrow">SECTION FEEDBACK</span>
+                    <p>{assessment.resultPublished === true
+                      ? "Admissions has finalized your assessment result. Review your section feedback and next step below."
+                      : "Your assessment is still awaiting its final admissions decision. Here is your feedback for each section."}</p>
+                  </div>
+                  <div className="assessment-participant-feedback-list">
+                    {assessment.sectionFeedback.map((section) => (
+                      <article key={section.title}>
+                        <div><h4>{section.title}</h4><span className={`assessment-competence assessment-competence-${section.competence}`}>
+                          {section.competence === "competent" ? "Competent" : "Not Yet Competent"}
+                        </span></div>
+                        <ul>{section.lines.map((line, index) => <li key={`${section.title}-${index}`}>{line}</li>)}</ul>
+                      </article>
+                    ))}
+                  </div>
+                </section>
+              )}
             </div>
           ) : assessment?.status === "requested" ? (
             <div className="soft-note"><CalendarDays size={17} /> Your booking request for {formatDate(assessment.date)} at {assessment.time || "your preferred time"}{assessment.mode === "online" ? " (online, fully proctored)" : assessment.venue ? ` at ${assessment.venue}` : ""} has been received. Admissions will confirm the appointment and email your secure access link.</div>
@@ -1717,7 +1737,9 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
           {assessment?.status === "completed" && (
             <div className="success-callout workflow-confirmation">
               <CheckCircle2 size={19} />
-              <span><strong>Assessment completed.</strong> Admissions will review the result and communicate the next application step by email.</span>
+              <span>{assessment.resultPublished === true
+                ? <><strong>Assessment decision recorded.</strong> Your outcome and section feedback are shown above.</>
+                : <><strong>Assessment completed.</strong> Admissions will review the result and communicate the next application step by email.</>}</span>
             </div>
           )}
           {assessmentSubmitted && (
@@ -2443,6 +2465,7 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
   const [aiError, setAiError] = useState("");
   const [proctorReportBusy, setProctorReportBusy] = useState(false);
   const [completionEmailBusy, setCompletionEmailBusy] = useState(false);
+  const [decisionEmailBusy, setDecisionEmailBusy] = useState(false);
   const [rescheduleBusy, setRescheduleBusy] = useState(false);
   const [rescheduleDraft, setRescheduleDraft] = useState({ sessionId: "", date: "", time: "", venue: "" });
   const [rescheduleNotice, setRescheduleNotice] = useState({ sessionId: "", message: "", failed: false });
@@ -2645,8 +2668,8 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
   const formatAggregate = (aggregates) => {
     if (!aggregates?.overall || aggregates.overall.percentage == null) return "";
     const formatScore = (value) => Number(value.toFixed(2)).toString();
-    const sections = aggregates.sections.map((section, index) => (
-      `S${index + 1} ${formatScore(section.totalPoints)}/${section.totalPossible} (${section.percentage}%)`
+    const sections = aggregates.sections.map((section) => (
+      `${section.title}: ${formatScore(section.totalPoints)}/${section.totalPossible} (${section.percentage}%)`
     ));
     return `${sections.join(" · ")} · Overall ${formatScore(aggregates.overall.points)}/${aggregates.overall.possible} (${aggregates.overall.percentage}%)`;
   };
@@ -2658,7 +2681,6 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
     try {
       const result = await requestAssessmentAction("admin-ai-proposal", {
         sessionId: selected.id,
-        applicationId: sessionApplicationId,
       }, user);
       setAiScores(result.proposal.scores.map((item) => ({ ...item })));
       setSessionDetail((current) => current?.id === selected.id
@@ -2678,7 +2700,6 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
     try {
       const result = await requestAssessmentAction("admin-proctoring-report", {
         sessionId: selected.id,
-        applicationId: sessionApplicationId,
       }, user);
       setSessionDetail((current) => current?.id === selected.id
         ? { ...current, proctoringReport: result.report }
@@ -2697,7 +2718,6 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
     try {
       const result = await requestAssessmentAction("admin-completion-email", {
         sessionId: selected.id,
-        applicationId: sessionApplicationId,
       }, user);
       setSessionDetail((current) => current?.id === selected.id
         ? { ...current, completionEmailStatus: "sent", completionEmailSentAt: result.sentAt }
@@ -2707,6 +2727,25 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
       setError(requestError.message);
     } finally {
       setCompletionEmailBusy(false);
+    }
+  };
+
+  const resendDecisionEmail = async () => {
+    if (!selected) return;
+    setDecisionEmailBusy(true);
+    setError("");
+    try {
+      const result = await requestAssessmentAction("admin-result-email", {
+        sessionId: selected.id,
+      }, user);
+      setSessionDetail((current) => current?.id === selected.id
+        ? { ...current, resultEmailStatus: "sent", resultEmailSentAt: result.sentAt }
+        : current);
+      await refresh(false);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setDecisionEmailBusy(false);
     }
   };
 
@@ -2720,7 +2759,7 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
     return runAction(async () => {
       const result = await requestAssessmentAction("admin-ai-approve", {
         sessionId: selected.id,
-        applicationId: sessionApplicationId,
+        applicationId: resolvedApplicationId,
         scores: aiScores,
         reviewNote: aiReviewNote.trim(),
       }, user);
@@ -2804,16 +2843,18 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
     setSaving(true);
     setError("");
     return runAction(async () => {
-      await requestAssessmentAction("admin-review", {
+      const result = await requestAssessmentAction("admin-review", {
         sessionId: selected.id,
         applicationId: resolvedApplicationId,
         gradeAggregate,
         result: reviewForm.result,
         reviewStatus,
       }, user);
+      if (reviewStatus === "final") setReportRefreshNonce((current) => current + 1);
       await refresh(false);
+      if (result.emailWarning) setError(result.emailWarning);
     }, reviewStatus === "final"
-      ? "Assessment result finalized and disclosed on the applicant portal."
+      ? "Assessment result finalized. Decision-email delivery status is shown in the report."
       : "Assessment mark saved privately for staff review.")
       .finally(() => setSaving(false));
   };
@@ -2839,6 +2880,20 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
       time: selected?.time || "",
       venue: selected?.venue || "",
     };
+  const reportSections = reportSession?.sectionAggregates?.sections || [];
+  const chartReady = reportSections.length === 3
+    && reportSections.every((section) => section.percentage != null);
+  const radarCoordinate = (percentage, index) => {
+    const angle = (-90 + index * 120) * (Math.PI / 180);
+    const radius = 110 * Math.max(0, Math.min(100, Number(percentage) || 0)) / 100;
+    return {
+      x: 180 + Math.cos(angle) * radius,
+      y: 145 + Math.sin(angle) * radius,
+    };
+  };
+  const aiSectionFeedback = reportSession?.aiScoringReview?.sectionFeedback
+    || reportSession?.aiScoringProposal?.sectionFeedback
+    || [];
 
   return (
     <div className="page-stack">
@@ -3006,10 +3061,12 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
                     <h3>Submission and integrity review</h3>
                     <div className="readback-grid">
                       <Readback label="Completion confirmation" value={reportSession?.completionEmailStatus === "sent" ? `Email sent ${formatDate(reportSession.completionEmailSentAt)}` : "Confirmation email needs attention"} />
+                      {reportSession?.reviewStatus === "final" && <Readback label="Decision email" value={reportSession?.resultEmailStatus === "sent" ? `Email sent ${formatDate(reportSession.resultEmailSentAt)}` : "Decision email needs attention"} />}
                       <Readback label="AI alert count" value={`${reportSession?.integrityAlertCount || 0} / 3`} />
                       <Readback label="Submission reason" value={humanize(reportSession?.submissionReason || "candidate-submitted")} />
                     </div>
                     {reportSession?.completionEmailStatus !== "sent" && <button type="button" className="button button-outline" onClick={resendCompletionEmail} disabled={completionEmailBusy}>{completionEmailBusy ? "Sending confirmation…" : "Resend completion confirmation"}</button>}
+                    {reportSession?.reviewStatus === "final" && reportSession?.resultEmailStatus !== "sent" && <button type="button" className="button button-outline top-space" onClick={resendDecisionEmail} disabled={decisionEmailBusy}>{decisionEmailBusy ? "Sending decision…" : "Resend assessment decision"}</button>}
                     {reportSession?.integrityReviewRequired && <div className="case-reconciliation-note" role="status">This attempt ended after repeated proctoring signals or a required permission ended. Review the alert history below; signals are not proof of misconduct and must not automatically determine the result.</div>}
                     <div className="assessment-proctoring-report">
                       <div className="assessment-ai-score-heading"><strong>AI-generated proctoring report</strong><span>Signals only · human review required</span></div>
@@ -3045,17 +3102,62 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
                   <div className="info-callout top-space"><ShieldCheck size={17} /> Objective answers are answer-key scored. Gemini scores written responses only as an advisory; an admin must review and approve those scores and make the final pass/fail decision.</div>
                   <section className="assessment-report-block">
                     <h3>Section score aggregates</h3>
+                    {chartReady && (
+                      <div className="assessment-radar-wrap">
+                        <svg className="assessment-radar" viewBox="0 0 360 270" role="img" aria-label="Triangular assessment score chart with ten-point rings">
+                          {Array.from({ length: 10 }, (_, index) => {
+                            const percentage = (index + 1) * 10;
+                            const points = [0, 1, 2].map((sectionIndex) => {
+                              const point = radarCoordinate(percentage, sectionIndex);
+                              return `${point.x},${point.y}`;
+                            }).join(" ");
+                            return (
+                              <g key={percentage}>
+                                <polygon points={points} fill="none" stroke="var(--line)" strokeWidth="1" />
+                                <text x="184" y={145 - (110 * percentage / 100) + 3}>{percentage}</text>
+                              </g>
+                            );
+                          })}
+                          {[0, 1, 2].map((index) => {
+                            const point = radarCoordinate(100, index);
+                            return <line key={`axis-${index}`} x1="180" y1="145" x2={point.x} y2={point.y} stroke="var(--line)" strokeWidth="1" />;
+                          })}
+                          <text x="184" y="148">0</text>
+                          <polygon
+                            points={reportSections.map((section, index) => {
+                              const point = radarCoordinate(section.percentage, index);
+                              return `${point.x},${point.y}`;
+                            }).join(" ")}
+                            fill="var(--forest)"
+                            fillOpacity=".18"
+                            stroke="var(--forest)"
+                            strokeWidth="2"
+                          />
+                          {reportSections.map((section, index) => {
+                            const point = radarCoordinate(section.percentage, index);
+                            return <circle key={section.title} cx={point.x} cy={point.y} r="4" fill="var(--gold-dark)"><title>{`${section.title}: ${section.percentage}%`}</title></circle>;
+                          })}
+                          <text className="assessment-radar-axis-label" x="180" y="17" textAnchor="middle"><tspan x="180">Systems &amp; Spatial</tspan><tspan x="180" dy="10">Abstraction</tspan></text>
+                          <text className="assessment-radar-axis-label" x="314" y="221" textAnchor="middle"><tspan x="314">Quantitative &amp;</tspan><tspan x="314" dy="10">Data Sensemaking</tspan></text>
+                          <text className="assessment-radar-axis-label" x="46" y="221" textAnchor="middle"><tspan x="46">Algorithmic &amp;</tspan><tspan x="46" dy="10">Programmatic Logic</tspan></text>
+                        </svg>
+                        <p>Each ring represents 10 percentage points, from 10% to 100%.</p>
+                      </div>
+                    )}
                     <div className="assessment-section-scores">
-                      {(reportSession?.sectionAggregates?.sections || reportSession?.objectiveScore?.sections || []).map((section, index) => (
+                      {(reportSession?.sectionAggregates?.sections || reportSession?.objectiveScore?.sections || []).map((section) => (
                         <article key={section.title}>
-                          <span>SECTION {index + 1} · QUESTIONS {section.range}</span>
-                          <strong>{section.percentage == null ? "Written review pending" : `${section.percentage}%`}</strong>
+                          <span>QUESTIONS {section.range}</span>
+                          <strong>{section.title}</strong>
+                          <span>{section.totalPossible == null || section.percentage == null
+                            ? "Written review pending"
+                            : `${section.totalPoints}/${section.totalPossible} · ${section.percentage}% · ${section.competence === "competent" ? "Competent" : "Not Yet Competent"}`}</span>
                           <small>Objective: {section.objectiveCorrect}/{section.objectiveAvailable} · Written: {section.writtenPoints || 0}/{section.writtenAvailable || 0} points</small>
                           <small>{section.objectiveAttempted}/{section.objectiveAvailable} objective responses attempted · {section.writtenReviewed || 0}/{section.writtenQuestionCount || 0} written responses reviewed</small>
                         </article>
                       ))}
                     </div>
-                    <p>Written answers are scored 0–4 then normalized to one question each for the section and overall aggregate. Scores remain advisory until reviewed; this is not an automated admissions decision.</p>
+                    <p>Competent is determined at 50% or above in each section. Written answers are scored 0–4 then normalized to one question each; the overall pass threshold is 50%. Scores remain advisory until reviewed and signed off by an administrator.</p>
                   </section>
                   <section className="assessment-report-block assessment-ai-scoring">
                     <h3>AI-assisted written-response scoring</h3>
@@ -3066,6 +3168,19 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
                       <button type="button" className="button button-outline" onClick={generateAiProposal} disabled={aiBusy || sessionDetail?.id !== selected.id}>
                         {aiBusy ? "Scoring written responses…" : reportSession?.aiScoringProposal ? "Regenerate AI score proposal" : "Generate AI score proposal"}
                       </button>
+                    )}
+                    {aiSectionFeedback.length > 0 && (
+                      <div className="assessment-ai-feedback">
+                        <h4>{reportSession?.aiScoringReview ? "Reviewed section feedback" : "AI section-feedback proposal"}</h4>
+                        {aiSectionFeedback.map((section) => (
+                          <article key={section.title}>
+                            <div><strong>{section.title}</strong><span>{section.competence
+                              ? section.competence === "competent" ? "Competent" : "Not Yet Competent"
+                              : "Awaiting staff approval"}</span></div>
+                            <ul>{section.lines.map((line, index) => <li key={`${section.title}-${index}`}>{line}</li>)}</ul>
+                          </article>
+                        ))}
+                      </div>
                     )}
                     {aiScores.length > 0 && (
                       <div className="assessment-ai-score-list">
@@ -3130,8 +3245,9 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
                         {!assessmentStageApproved && <div className="case-reconciliation-note" role="status">Save and approve the assessment-stage checklist in Application Progress before finalizing and disclosing the result. Private drafts can be saved while that review is in progress.</div>}
                         {!reportSession?.aiScoringReview && <div className="case-reconciliation-note" role="status">Generate and approve the AI written-response scoring before finalizing. AI does not determine the pass/fail outcome.</div>}
                         <label>Staff note / draft grade aggregate<input value={reviewForm.gradeAggregate} onChange={(event) => setReviewForm({ ...reviewForm, gradeAggregate: event.target.value })} maxLength={500} placeholder="Optional draft note; final aggregate is calculated from approved section scores." required /></label>
+                        <p className="field-note">A passing result requires at least {ASSESSMENT_PASS_MARK}% overall. Section competence is assessed at the same threshold.</p>
                         <label>Human-reviewed outcome<select value={reviewForm.result} onChange={(event) => setReviewForm({ ...reviewForm, result: event.target.value })}><option value="pass">Pass</option><option value="fail">Fail</option></select></label>
-                        <div className="action-row"><button type="submit" className="button button-outline" disabled={saving}>Save private draft</button><button type="button" className="button button-primary" disabled={saving || !assessmentStageApproved || !reportSession?.aiScoringReview || reportSession?.sectionAggregates?.overall?.percentage == null || (requiresPrimaryChoice && !primaryChoice?.primaryApplicationId)} onClick={() => submitReview("final")}>Finalize and disclose</button></div>
+                        <div className="action-row"><button type="submit" className="button button-outline" disabled={saving}>Save private draft</button><button type="button" className="button button-primary" disabled={saving || !assessmentStageApproved || !reportSession?.aiScoringReview || reportSession?.sectionAggregates?.overall?.percentage == null || (reviewForm.result === "pass" && reportSession?.sectionAggregates?.overall?.competence !== "competent") || (requiresPrimaryChoice && !primaryChoice?.primaryApplicationId)} onClick={() => submitReview("final")}>Finalize and disclose</button></div>
                       </>
                     )}
                   </form>

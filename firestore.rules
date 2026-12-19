@@ -474,13 +474,37 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function validAssessmentFeedbackSection(section) {
+      return section is map
+        && section.keys().hasAll(['title', 'competence', 'lines'])
+        && section.keys().hasOnly(['title', 'competence', 'lines'])
+        && section.title is string
+        && section.title.size() > 0
+        && section.title.size() <= 80
+        && section.competence in ['competent', 'not-yet-competent']
+        && section.lines is list
+        && section.lines.size() == 4
+        && section.lines[0] is string
+        && section.lines[0].size() > 0
+        && section.lines[0].size() <= 180
+        && section.lines[1] is string
+        && section.lines[1].size() > 0
+        && section.lines[1].size() <= 180
+        && section.lines[2] is string
+        && section.lines[2].size() > 0
+        && section.lines[2].size() <= 180
+        && section.lines[3] is string
+        && section.lines[3].size() > 0
+        && section.lines[3].size() <= 180;
+    }
+
     function validAssessment(data) {
       return data.keys().hasAll(['status', 'updatedAt'])
         && data.keys().hasOnly([
           'mode', 'date', 'time', 'venue', 'status', 'requestedAt',
           'gradeAggregate', 'result', 'updatedBy', 'updatedAt', 'completedAt', 'submittedAt',
           'resultPublished', 'retakeRequested', 'retakeRequestedAt',
-          'sharedAssessmentApplicationId'
+          'sharedAssessmentApplicationId', 'sectionFeedback'
         ])
         && data.status in ['requested', 'scheduled', 'submitted', 'completed', 'retake-available']
         && (!('mode' in data) || data.mode in ['in-person', 'online'])
@@ -492,7 +516,18 @@ service cloud.firestore {
         && (!('resultPublished' in data) || data.resultPublished is bool)
         && (!('resultPublished' in data)
           || data.resultPublished == false
-          || (('gradeAggregate' in data) && ('result' in data)))
+          || (('result' in data)
+            && (('gradeAggregate' in data)
+              || ('sectionFeedback' in data))))
+        && (!('sectionFeedback' in data)
+          || (data.sectionFeedback is list
+            && data.sectionFeedback.size() == 3
+            && validAssessmentFeedbackSection(data.sectionFeedback[0])
+            && data.sectionFeedback[0].title == 'Systems & Spatial Abstraction'
+            && validAssessmentFeedbackSection(data.sectionFeedback[1])
+            && data.sectionFeedback[1].title == 'Quantitative & Data Sensemaking'
+            && validAssessmentFeedbackSection(data.sectionFeedback[2])
+            && data.sectionFeedback[2].title == 'Algorithmic & Programmatic Logic'))
         && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128))
         && (!('requestedAt' in data) || data.requestedAt is timestamp)
         && (!('completedAt' in data) || data.completedAt is timestamp)
@@ -1081,6 +1116,10 @@ service cloud.firestore {
           && validAssessment(request.resource.data)
           && request.resource.data.status == 'requested'
           && !('sharedAssessmentApplicationId' in request.resource.data)
+          && !('gradeAggregate' in request.resource.data)
+          && !('result' in request.resource.data)
+          && !('resultPublished' in request.resource.data)
+          && !('sectionFeedback' in request.resource.data)
           && !('retakeRequested' in request.resource.data);
         allow update: if section == 'assessment'
           && ownsApplication(applicationId)
