@@ -3,6 +3,8 @@ import test from "node:test";
 import {
   countApplicationQueueStages,
   filterApplicationQueue,
+  getClosedOutcomeExportRows,
+  getClosedOutcomeLabel,
   getProgrammeForApplication,
   getProgrammeAvailability,
   getApplicantNameParts,
@@ -51,6 +53,32 @@ test("counts closed outcomes and treats an omitted workflow stage as screening",
     offer: 0,
     enrolled: 0,
   });
+});
+
+test("exports only minimal fields from closed outcomes and labels each disposition", () => {
+  const rows = getClosedOutcomeExportRows([
+    {
+      id: "case-declined",
+      workflowStage: "offer",
+      status: "Offer declined",
+      applicantName: "Private Applicant",
+      applicantEmail: "private@example.test",
+      updatedAt: "2026-03-15T12:00:00.000Z",
+      programId: "api-core",
+      cohort: "2026",
+    },
+    { id: "case-forfeited", workflowStage: "forfeited" },
+    { id: "case-unsuccessful", workflowStage: "unsuccessful" },
+    { id: "case-open", workflowStage: "assessment" },
+  ], programs);
+
+  assert.deepEqual(rows.map((row) => row.outcome), ["Offer declined", "Forfeited", "Unsuccessful"]);
+  assert.deepEqual(Object.keys(rows[0]), ["caseId", "programme", "cohort", "outcome", "lastUpdated"]);
+  assert.equal(rows[0].programme, "API Core");
+  assert.equal(rows[0].lastUpdated, "2026-03-15T12:00:00.000Z");
+  assert.equal(JSON.stringify(rows).includes("Private Applicant"), false);
+  assert.equal(JSON.stringify(rows).includes("private@example.test"), false);
+  assert.equal(getClosedOutcomeLabel({ workflowStage: "other" }), "Closed");
 });
 
 test("detects unassigned applications and uses the catalogue's boolean availability", () => {
@@ -116,4 +144,27 @@ test("uses website status and deadlines for matching programmes unless an admin 
   assert.equal(isProgrammeAcceptingApplications(techLabs, websiteCatalogue), false);
   assert.equal(isProgrammeAcceptingApplications({ ...apiCore, availabilityOverride: "closed" }, websiteCatalogue), false);
   assert.equal(isProgrammeAcceptingApplications({ ...apiCore, availabilityOverride: "open" }, websiteCatalogue), true);
+});
+
+test("resolves a website cohort requirement through the applicant's submitted programme name", () => {
+  const websiteCatalogue = {
+    faculties: [
+      { id: "tech-labs", label: "Integrated Technology Labs", shortLabel: "Tech Labs", minimumGrade: 5 },
+    ],
+    programs: [
+      { name: "Group A · Foundations", facultyId: "tech-labs", grade: 5, maxGrade: 11 },
+    ],
+  };
+  const portalProgram = { name: "Group A", faculty: "Tech Integrated Labs" };
+
+  assert.equal(getWebsiteProgrammeRecord(
+    portalProgram,
+    websiteCatalogue,
+    ["Group A · Foundations"],
+  ).grade, 5);
+  assert.equal(getWebsiteProgrammeRecord(
+    portalProgram,
+    websiteCatalogue,
+    ["Group A · Foundations"],
+  ).maxGrade, 11);
 });

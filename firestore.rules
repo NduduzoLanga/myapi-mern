@@ -31,6 +31,86 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/adminProfiles/$(request.auth.uid)).data.setupComplete == true;
     }
 
+    function isMasterAdmin() {
+      return isAdmin()
+        && request.auth.token.email == 'marketing@azania-paragon.institute';
+    }
+
+    function validAdminAuditLog(data, auditId) {
+      return data.keys().hasAll([
+          'actorUid', 'actorEmail', 'action', 'targetUid', 'targetEmail', 'enabled', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'actorUid', 'actorEmail', 'action', 'targetUid', 'targetEmail', 'enabled', 'createdAt'
+        ])
+        && data.actorUid == request.auth.uid
+        && data.actorEmail == request.auth.token.email
+        && data.action == 'administrator-access-updated'
+        && data.targetUid is string
+        && data.targetUid.size() > 0
+        && data.targetUid.size() <= 128
+        && data.targetUid != request.auth.uid
+        && data.targetUid.matches('^[A-Za-z0-9_-]{1,128}$')
+        && data.targetEmail is string
+        && data.targetEmail.size() <= 254
+        && data.enabled is bool
+        && exists(/databases/$(database)/documents/adminProfiles/$(data.targetUid))
+        && get(/databases/$(database)/documents/adminProfiles/$(data.targetUid)).data.email == data.targetEmail
+        && exists(/databases/$(database)/documents/admins/$(data.targetUid))
+        && get(/databases/$(database)/documents/admins/$(data.targetUid)).data.enabled != data.enabled
+        && get(/databases/$(database)/documents/admins/$(data.targetUid)).data.lastAccessChangeId != auditId
+        && existsAfter(/databases/$(database)/documents/admins/$(data.targetUid))
+        && getAfter(/databases/$(database)/documents/admins/$(data.targetUid)).data.lastAccessChangeId == auditId
+        && getAfter(/databases/$(database)/documents/admins/$(data.targetUid)).data.enabled == data.enabled
+        && data.createdAt == request.time;
+    }
+
+    function validOfferTemplateSettings(data, auditId) {
+      let auditPath = /databases/$(database)/documents/masterSettingsAudit/$(auditId);
+      return auditId.matches('^[A-Za-z0-9_-]{20}$')
+        && data.keys().hasAll(['terms', 'updatedBy', 'updatedAt', 'lastAuditId'])
+        && data.keys().hasOnly(['terms', 'updatedBy', 'updatedAt', 'lastAuditId'])
+        && data.terms is string
+        && data.terms.size() >= 30
+        && data.terms.size() <= 4000
+        && data.updatedBy == request.auth.uid
+        && data.updatedAt == request.time
+        && data.lastAuditId == auditId
+        && !exists(auditPath)
+        && existsAfter(auditPath)
+        && getAfter(auditPath).data.action == 'offer-terms-template-updated'
+        && getAfter(auditPath).data.actorUid == request.auth.uid
+        && getAfter(auditPath).data.nextValue == data.terms;
+    }
+
+    function validOfferTemplateAudit(data, auditId) {
+      let settingsPath = /databases/$(database)/documents/portalSettings/offerTemplate;
+      return auditId.matches('^[A-Za-z0-9_-]{20}$')
+        && data.keys().hasAll([
+          'actorUid', 'actorEmail', 'action', 'settingId',
+          'previousValue', 'nextValue', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'actorUid', 'actorEmail', 'action', 'settingId',
+          'previousValue', 'nextValue', 'createdAt'
+        ])
+        && data.actorUid == request.auth.uid
+        && data.actorEmail == request.auth.token.email
+        && data.action == 'offer-terms-template-updated'
+        && data.settingId == 'offerTemplate'
+        && data.previousValue is string
+        && data.previousValue.size() <= 4000
+        && data.nextValue is string
+        && data.nextValue.size() >= 30
+        && data.nextValue.size() <= 4000
+        && ((!exists(settingsPath) && data.previousValue == '')
+          || (exists(settingsPath) && data.previousValue == get(settingsPath).data.terms))
+        && existsAfter(settingsPath)
+        && getAfter(settingsPath).data.lastAuditId == auditId
+        && getAfter(settingsPath).data.terms == data.nextValue
+        && data.createdAt == request.time;
+    }
+
     function applicationPath(applicationId) {
       return /databases/$(database)/documents/applications/$(applicationId);
     }
@@ -935,6 +1015,68 @@ service cloud.firestore {
               && data.summary == 'Payment submitted for verification'));
     }
 
+    function validApplicantOfferResponseTimelineEvent(applicationId, data) {
+      let offerPath = /databases/$(database)/documents/applications/$(applicationId)/participant/offer;
+      let applicationBefore = get(applicationPath(applicationId)).data;
+      let offerBefore = get(offerPath).data;
+      let applicationAfter = getAfter(applicationPath(applicationId)).data;
+      let offerAfter = getAfter(offerPath).data;
+      return ownsApplication(applicationId)
+        && validTimelineEvent(data)
+        && applicationBefore.workflowStage == 'offer'
+        && applicationBefore.status != 'Offer accepted'
+        && applicationBefore.status != 'Offer declined'
+        && offerBefore.status == 'presented'
+        && offerBefore.accepted != true
+        && offerBefore.declined != true
+        && applicationAfter.applicantUid == request.auth.uid
+        && applicationAfter.workflowStage == 'offer'
+        && offerAfter.status == 'presented'
+        && ((data.action == 'offer-accepted'
+              && data.summary == 'Offer of study accepted'
+              && applicationAfter.status == 'Offer accepted'
+              && validOfferAcceptance(offerAfter))
+            || (data.action == 'offer-declined'
+              && data.summary == 'Offer of study declined; other programme choices remain active'
+              && applicationAfter.status == 'Offer declined'
+              && offerAfter.accepted == false
+              && offerAfter.declined == true));
+    }
+
+    function validApplicantSiblingForfeitureTimelineEvent(applicationId, data) {
+      let siblingBefore = get(applicationPath(applicationId)).data;
+      let siblingAfter = getAfter(applicationPath(applicationId)).data;
+      let acceptedApplicationId = siblingAfter.acceptedOfferApplicationId;
+      let acceptedApplicationPath = applicationPath(acceptedApplicationId);
+      let acceptedOfferPath = /databases/$(database)/documents/applications/$(acceptedApplicationId)/participant/offer;
+      return validTimelineEvent(data)
+        && data.action == 'application-forfeited'
+        && data.summary == 'This application was closed after another programme offer was accepted'
+        && siblingBefore.workflowStage in [
+          'screening', 'affordability', 'assessment', 'review', 'offer'
+        ]
+        && siblingAfter.workflowStage == 'forfeited'
+        && siblingAfter.status == 'Accepted another offer'
+        && siblingAfter.applicationGroupId is string
+        && siblingAfter.acceptedOfferApplicationId is string
+        && siblingAfter.acceptedOfferApplicationId != applicationId
+        && ((siblingAfter.applicantUid == request.auth.uid
+              && ownsApplication(applicationId))
+            || (siblingAfter.applicantUid == null
+              && siblingAfter.applicantEmail == request.auth.token.email
+              && hasParticipantAccess(request.auth.uid)))
+        && existsAfter(acceptedApplicationPath)
+        && getAfter(acceptedApplicationPath).data.applicantUid == request.auth.uid
+        && getAfter(acceptedApplicationPath).data.applicationGroupId == siblingAfter.applicationGroupId
+        && getAfter(acceptedApplicationPath).data.relatedApplicationIds is list
+        && getAfter(acceptedApplicationPath).data.relatedApplicationIds.hasAny([applicationId])
+        && getAfter(acceptedApplicationPath).data.workflowStage in ['offer', 'enrolled']
+        && getAfter(acceptedApplicationPath).data.status == 'Offer accepted'
+        && existsAfter(acceptedOfferPath)
+        && getAfter(acceptedOfferPath).data.status == 'presented'
+        && validOfferAcceptance(getAfter(acceptedOfferPath).data);
+    }
+
     function validSiblingForfeiture(applicationId) {
       let acceptedApplicationId = request.resource.data.acceptedOfferApplicationId;
       return resource.data.applicationGroupId is string
@@ -1038,7 +1180,53 @@ service cloud.firestore {
     match /admins/{uid} {
       allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow list: if isAdmin();
-      allow create, update, delete: if false;
+      allow create, delete: if false;
+      allow update: if isMasterAdmin()
+        && request.auth.uid != uid
+        && exists(/databases/$(database)/documents/adminProfiles/$(uid))
+        && get(/databases/$(database)/documents/adminProfiles/$(uid)).data.email
+          != 'marketing@azania-paragon.institute'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'enabled', 'lastAccessChangeId', 'updatedAt'
+        ])
+        && request.resource.data.enabled is bool
+        && request.resource.data.enabled != resource.data.enabled
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.lastAccessChangeId is string
+        && request.resource.data.lastAccessChangeId.matches('^[A-Za-z0-9_-]{20}$')
+        && !exists(/databases/$(database)/documents/adminAuditLogs/$(request.resource.data.lastAccessChangeId))
+        && existsAfter(/databases/$(database)/documents/adminAuditLogs/$(request.resource.data.lastAccessChangeId))
+        && getAfter(/databases/$(database)/documents/adminAuditLogs/$(request.resource.data.lastAccessChangeId)).data.targetUid == uid
+        && getAfter(/databases/$(database)/documents/adminAuditLogs/$(request.resource.data.lastAccessChangeId)).data.actorUid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/adminAuditLogs/$(request.resource.data.lastAccessChangeId)).data.enabled == request.resource.data.enabled;
+    }
+
+    match /adminAuditLogs/{auditId} {
+      allow get, list: if isMasterAdmin();
+      allow create: if isMasterAdmin() && validAdminAuditLog(request.resource.data, auditId);
+      allow update, delete: if false;
+    }
+
+    match /portalSettings/{settingId} {
+      allow get: if isAdmin() && settingId == 'offerTemplate';
+      allow list: if false;
+      allow create: if isMasterAdmin()
+        && settingId == 'offerTemplate'
+        && validOfferTemplateSettings(request.resource.data, request.resource.data.lastAuditId);
+      allow update: if isMasterAdmin()
+        && settingId == 'offerTemplate'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'terms', 'updatedBy', 'updatedAt', 'lastAuditId'
+        ])
+        && request.resource.data.terms != resource.data.terms
+        && validOfferTemplateSettings(request.resource.data, request.resource.data.lastAuditId);
+      allow delete: if false;
+    }
+
+    match /masterSettingsAudit/{auditId} {
+      allow get, list: if isMasterAdmin();
+      allow create: if isMasterAdmin() && validOfferTemplateAudit(request.resource.data, auditId);
+      allow update, delete: if false;
     }
 
     match /adminProfiles/{uid} {
@@ -1239,7 +1427,9 @@ service cloud.firestore {
         allow read: if canAccessApplication(applicationId);
         allow create: if (isAdmin() && validTimelineEvent(request.resource.data))
           || (ownsApplication(applicationId)
-            && validApplicantTimelineEvent(request.resource.data));
+            && validApplicantTimelineEvent(request.resource.data))
+          || validApplicantOfferResponseTimelineEvent(applicationId, request.resource.data)
+          || validApplicantSiblingForfeitureTimelineEvent(applicationId, request.resource.data);
         allow update, delete: if false;
       }
 

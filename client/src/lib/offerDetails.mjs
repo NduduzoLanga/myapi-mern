@@ -1,18 +1,60 @@
 const roundScore = (value) => Math.round(value * 100) / 100;
 
-export function parseSchoolRecords(sourceFields = {}) {
+function isMathematicsArea(value) {
+  return /(?:^|[^a-z])(mathematics|maths?|mathematical\s+literacy|mat\s*lit|matlit|mat)(?:$|[^a-z])/i.test(value);
+}
+
+function isMathematicalLiteracy(value) {
+  return /mathematical\s+literacy|mat\s*lit|matlit/i.test(value);
+}
+
+export function getSchoolSubjectSelection(sourceFields = {}, selectedMajorSubjects = []) {
   const raw = String(sourceFields["Learning Records"] || "");
-  const records = raw.split("|").map((entry) => {
+  const allRecords = raw.split("|").map((entry) => {
     const match = /^(.+?):\s*(\d+(?:\.\d+)?)\s*(?:\(|$)/.exec(entry.trim());
     if (!match) return null;
     const result = Number(match[2]);
     if (!Number.isFinite(result) || result < 0 || result > 100) return null;
     return { learningArea: match[1].trim(), result };
   }).filter(Boolean);
-  const average = records.length === 5
+  const english = allRecords.find((record) => /english|^eng(?:\b|$)/i.test(record.learningArea)) || null;
+  const mathematics = allRecords
+    .filter((record) => isMathematicsArea(record.learningArea))
+    .sort((left, right) => Number(isMathematicalLiteracy(left.learningArea)) - Number(isMathematicalLiteracy(right.learningArea)))[0] || null;
+  const coreRecords = [english, mathematics].filter(Boolean);
+  const coreNames = new Set(coreRecords.map((record) => record.learningArea));
+  const majorCandidates = allRecords.filter((record) => !coreNames.has(record.learningArea));
+  const requestedNames = Array.isArray(selectedMajorSubjects)
+    ? [...new Set(selectedMajorSubjects.filter((name) => typeof name === "string"))]
+    : [];
+  const selectedNames = requestedNames.length === 0 && majorCandidates.length === 3
+    ? majorCandidates.map((record) => record.learningArea)
+    : requestedNames.filter((name) => majorCandidates.some((record) => record.learningArea === name)).slice(0, 3);
+  const selectedMajorRecords = selectedNames
+    .map((name) => majorCandidates.find((record) => record.learningArea === name))
+    .filter(Boolean);
+  const records = [...coreRecords, ...selectedMajorRecords];
+  const average = coreRecords.length === 2
+    && selectedMajorRecords.length === 3
+    && records.length === 5
     ? roundScore(records.reduce((sum, item) => sum + item.result, 0) / 5)
     : null;
-  return { records, average };
+  return {
+    records,
+    average,
+    allRecords,
+    coreRecords,
+    majorCandidates,
+    selectedMajorSubjects: selectedMajorRecords.map((record) => record.learningArea),
+    englishRecord: english,
+    mathematicsRecord: mathematics,
+    hasEnglish: Boolean(english),
+    hasMathematics: Boolean(mathematics),
+  };
+}
+
+export function parseSchoolRecords(sourceFields = {}, selectedMajorSubjects = []) {
+  return getSchoolSubjectSelection(sourceFields, selectedMajorSubjects);
 }
 
 export function parseLearnerGrade(sourceFields = {}) {
@@ -22,8 +64,8 @@ export function parseLearnerGrade(sourceFields = {}) {
   return grade >= 1 && grade <= 12 ? grade : null;
 }
 
-export function buildOfferEligibilitySummary(sourceFields, sectionAggregates, requirement = {}) {
-  const school = parseSchoolRecords(sourceFields);
+export function buildOfferEligibilitySummary(sourceFields, sectionAggregates, requirement = {}, selectedMajorSubjects = []) {
+  const school = getSchoolSubjectSelection(sourceFields, selectedMajorSubjects);
   const currentGrade = parseLearnerGrade(sourceFields);
   const requiredGrade = Number(requirement.requiredGrade) || null;
   const maximumGrade = Number(requirement.maximumGrade) || null;

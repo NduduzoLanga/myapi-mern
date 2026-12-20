@@ -17,6 +17,54 @@ test("scores school learning records against the fixed five-subject denominator"
   }).average, null);
 });
 
+test("uses English and Mathematics/Maths Literacy plus exactly three reviewer-selected major subjects", () => {
+  const sourceFields = {
+    "Learning Records": "English HL: 77 (Level 6) | Afrikaans FAL: 68 (Level 5) | Mathematics: 71 (Level 6) | Natural Sciences: 75 (Level 6) | Social Sciences: 72 (Level 5) | Life Skills: 80 (Level 7)",
+  };
+  const selection = parseSchoolRecords(sourceFields, ["Afrikaans FAL", "Natural Sciences", "Social Sciences"]);
+  assert.equal(selection.majorCandidates.length, 4);
+  assert.equal(selection.records.length, 5);
+  assert.deepEqual(selection.records.map((record) => record.learningArea), [
+    "English HL",
+    "Mathematics",
+    "Afrikaans FAL",
+    "Natural Sciences",
+    "Social Sciences",
+  ]);
+  assert.equal(selection.average, 72.6);
+  assert.equal(parseSchoolRecords(sourceFields).average, null);
+});
+
+test("recognizes Maths Literacy as the fixed quantitative subject", () => {
+  const selection = parseSchoolRecords({
+    "Learning Records": "English: 70 | Maths Literacy: 80 | History: 60 | Science: 70 | Business Studies: 90",
+  });
+  assert.equal(selection.hasEnglish, true);
+  assert.equal(selection.hasMathematics, true);
+  assert.equal(selection.average, 74);
+});
+
+test("supports ENG and MAT/MATLIT-style subject labels in the offer composite", () => {
+  const sourceFields = {
+    "Learning Records": "ENG HL: 80 | MAT: 70 | Accounting: 60 | Biology: 90 | History: 80 | Geography: 70",
+  };
+  const result = buildOfferEligibilitySummary(sourceFields, [
+    { title: "Systems", percentage: 40 },
+    { title: "Quantitative", percentage: 60 },
+    { title: "Logic", percentage: 80 },
+  ], {}, ["Accounting", "Biology", "History"]);
+  assert.equal(result.schoolScore, 76);
+  assert.equal(result.assessmentScore, 60);
+  assert.equal(result.compositeScore, 68);
+  assert.deepEqual(result.schoolRecords.map((record) => record.learningArea), [
+    "ENG HL",
+    "MAT",
+    "Accounting",
+    "Biology",
+    "History",
+  ]);
+});
+
 test("calculates programme eligibility and the composite only with three section scores", () => {
   const result = buildOfferEligibilitySummary({
     "Highest Qualification": "grade-10",

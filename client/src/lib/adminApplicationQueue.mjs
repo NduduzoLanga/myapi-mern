@@ -1,9 +1,42 @@
 const ACTIVE_STAGES = ["screening", "affordability", "assessment", "review", "offer", "enrolled"];
 const CLOSED_STAGES = new Set(["unsuccessful", "forfeited", "declined"]);
 
-function isClosedOutcome(application, stage) {
+export function isClosedOutcome(application, stage = application?.workflowStage || "screening") {
   return CLOSED_STAGES.has(stage)
     || (stage === "offer" && String(application.status || "").toLowerCase().includes("declined"));
+}
+
+export function getClosedOutcomeLabel(application) {
+  const stage = application?.workflowStage || "screening";
+  if (stage === "unsuccessful") return "Unsuccessful";
+  if (stage === "forfeited") return "Forfeited";
+  if (stage === "offer" && String(application?.status || "").toLowerCase().includes("declined")) {
+    return "Offer declined";
+  }
+  return "Closed";
+}
+
+function timestampIso(value) {
+  const date = typeof value?.toDate === "function"
+    ? value.toDate()
+    : value instanceof Date
+      ? value
+      : value ? new Date(value) : null;
+  return date && Number.isFinite(date.getTime()) ? date.toISOString() : "";
+}
+
+export function getClosedOutcomeExportRows(applications, programs) {
+  return sortApplicationQueue(applications.filter((application) => isClosedOutcome(application)))
+    .map((application) => {
+      const program = getProgrammeForApplication(application, programs);
+      return {
+        caseId: String(application.id || ""),
+        programme: String(program?.name || application.programName || "Unlinked programme"),
+        cohort: String(application.cohort || program?.cohort || ""),
+        outcome: getClosedOutcomeLabel(application),
+        lastUpdated: timestampIso(application.updatedAt),
+      };
+    });
 }
 
 function normalizeCatalogueValue(value) {
@@ -59,11 +92,13 @@ function websiteFacultyMatches(program, faculty) {
     });
 }
 
-export function getWebsiteProgrammeRecord(program, websiteCatalogue) {
+export function getWebsiteProgrammeRecord(program, websiteCatalogue, alternateProgramNames = []) {
   if (!program?.name || !Array.isArray(websiteCatalogue?.programs)) return null;
-  const name = normalizeCatalogueValue(program.name);
+  const names = [program.name, ...alternateProgramNames]
+    .map(normalizeCatalogueValue)
+    .filter(Boolean);
   return websiteCatalogue.programs.find((websiteProgram) => (
-    normalizeCatalogueValue(websiteProgram.name) === name
+    names.includes(normalizeCatalogueValue(websiteProgram.name))
       && (!program.faculty || websiteFacultyMatches(
         program,
         websiteCatalogue.faculties?.find((faculty) => faculty.id === websiteProgram.facultyId) || {},

@@ -116,3 +116,12 @@ export function getOfferTotalPayable(offer) {
     : Math.max(0, (Number(offer?.totalProgramCost) || 0) - (Number(offer?.approvedSupportAmount) || 0));
   return money(netTuition + (Number(offer?.registrationFee) || 0));
 }
+
+export function getApplicationOutstandingBalance(applicationId, totalPayable, payments = []) {
+  const verifiedPayments = payments.reduce((sum, payment) => {
+    if (payment.applicationId !== applicationId || payment.status !== "verified") return sum;
+    const amount = Number(payment.amount);
+    return Number.isFinite(amount) && amount > 0 ? sum + amount : sum;
+  }, 0);
+  return money(Math.max(0, (Number(totalPayable) || 0) - verifiedPayments));
+}

@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   calculateOfferFinancials,
   getApprovedSupportAmount,
+  getApplicationOutstandingBalance,
   getOfferTotalPayable,
 } from "./financialCalculations.mjs";
 
@@ -135,4 +136,12 @@ test("keeps legacy offers payable while honoring a stored partial award", () => 
     approvedSupportAmount: 3000,
     netTuition: 7000,
   }), 7250);
+});
+
+test("calculates an application's balance from only its own verified payments", () => {
+  assert.equal(getApplicationOutstandingBalance("application-a", 1000, [
+    { applicationId: "application-a", status: "verified", amount: 125 },
+    { applicationId: "application-a", status: "submitted", amount: 300 },
+    { applicationId: "application-b", status: "verified", amount: 500 },
+  ]), 875);
 });

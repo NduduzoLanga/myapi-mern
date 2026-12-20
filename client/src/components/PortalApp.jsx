@@ -5,7 +5,9 @@ import {
   collectionGroup,
   doc,
   getDocs,
+  limit,
   onSnapshot,
+  orderBy,
   query,
   runTransaction,
   serverTimestamp,
@@ -81,11 +83,14 @@ import {
 import {
   countApplicationQueueStages,
   filterApplicationQueue,
+  getClosedOutcomeExportRows,
+  getClosedOutcomeLabel,
   getApplicantNameParts,
   getProgrammeForApplication,
   getProgrammeAvailability,
   getWebsiteProgrammeRecord,
   isProgrammeAcceptingApplications,
+  isClosedOutcome,
   isUnassignedApplication,
   sortApplicationQueue,
 } from "../lib/adminApplicationQueue.mjs";
@@ -93,9 +98,11 @@ import { getProgramDurationMonths } from "../lib/programDuration";
 import { getPrimaryChoiceApplicationId } from "../lib/primaryChoice";
 import {
   calculateOfferFinancials,
+  getApplicationOutstandingBalance,
 } from "../lib/financialCalculations.mjs";
 import {
   buildOfferEligibilitySummary,
+  getSchoolSubjectSelection,
   summarizeAppliedAid,
 } from "../lib/offerDetails.mjs";
 
@@ -108,15 +115,20 @@ const PARTICIPANT_TABS = [
   { id: "profile", label: "Profile", icon: UserRound },
 ];
 
+const MASTER_ADMIN_EMAIL = "marketing@azania-paragon.institute";
+
 const ADMIN_TABS = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "applicants", label: "Applicants", icon: Users },
   { id: "programs", label: "Programs & criteria", icon: Settings2 },
   { id: "applications", label: "Application progress", icon: ClipboardList },
   { id: "assessments", label: "Entrance assessments", icon: FileCheck2 },
+  { id: "registration", label: "Registration", icon: BadgeCheck },
+  { id: "closed", label: "Closed outcomes", icon: FileCheck2 },
   { id: "payments", label: "Payments", icon: CreditCard },
   { id: "aid", label: "Financial aid", icon: HandCoins },
   { id: "support", label: "Support queue", icon: TicketCheck },
+  { id: "master-settings", label: "Master settings", icon: ShieldCheck },
   { id: "profile", label: "Profile", icon: UserRound },
 ];
 
@@ -149,6 +161,20 @@ function getLinkedProgrammeChoices(application, applications) {
     && candidate.applicationGroupId === application.applicationGroupId
     && normalizeEmail(candidate.applicantEmail) === normalizeEmail(application.applicantEmail)
   ));
+}
+
+function CopyButton({ value, label = "Copy ID" }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(String(value || ""));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return <button type="button" className="copy-button" onClick={copy} aria-label={`${label}: ${value}`}>{copied ? <Check size={13} /> : <ClipboardList size={13} />}<span>{copied ? "Copied" : label}</span></button>;
 }
 
 const STAGE_ORDER = ["screening", "affordability", "assessment", "review", "offer", "enrolled"];
@@ -224,8 +250,12 @@ const ASSESSMENT_API_URL = "https://azania-paragon.vercel.app/api/admissions/ass
 const DRIVE_FILE_LIMIT = 3 * 1024 * 1024;
 const ADMIN_ACKNOWLEDGEMENT_VERSION = "azania-admin-access-v1";
 
-function getOfferEligibilityCatalogueContext(program, websiteCatalogue) {
-  const websiteRecord = getWebsiteProgrammeRecord(program, websiteCatalogue);
+function getOfferEligibilityCatalogueContext(program, websiteCatalogue, application) {
+  const websiteRecord = getWebsiteProgrammeRecord(
+    program,
+    websiteCatalogue,
+    [application?.programName, application?.sourceFields?.["Selected Programs"]],
+  );
   const normalizeFaculty = (value) => String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
   const portalFaculty = normalizeFaculty(program?.faculty);
   const facultyAlias = /api/.test(portalFaculty)
@@ -250,8 +280,8 @@ function getOfferEligibilityCatalogueContext(program, websiteCatalogue) {
   return { websiteRecord, websiteFaculty };
 }
 
-function getOfferEligibilitySummary(application, assessmentReview, program, websiteCatalogue) {
-  const { websiteRecord, websiteFaculty } = getOfferEligibilityCatalogueContext(program, websiteCatalogue);
+function getOfferEligibilitySummary(application, assessmentReview, program, websiteCatalogue, selectedMajorSubjects = []) {
+  const { websiteRecord, websiteFaculty } = getOfferEligibilityCatalogueContext(program, websiteCatalogue, application);
   return buildOfferEligibilitySummary(
     application?.sourceFields || {},
     assessmentReview?.sectionAggregates,
@@ -259,11 +289,12 @@ function getOfferEligibilitySummary(application, assessmentReview, program, webs
       requiredGrade: websiteRecord?.grade || websiteFaculty?.minimumGrade,
       maximumGrade: websiteRecord?.maxGrade,
     },
+    selectedMajorSubjects,
   );
 }
 
-function getOfferEligibilityDisplaySummary(eligibility, program, websiteCatalogue) {
-  const { websiteRecord, websiteFaculty } = getOfferEligibilityCatalogueContext(program, websiteCatalogue);
+function getOfferEligibilityDisplaySummary(eligibility, program, websiteCatalogue, application) {
+  const { websiteRecord, websiteFaculty } = getOfferEligibilityCatalogueContext(program, websiteCatalogue, application);
   return {
     ...eligibility,
     programmeName: websiteRecord?.name || program?.name || "Programme requirement unavailable",
@@ -473,7 +504,13 @@ function PortalApp() {
   const [runtimeNotifications, setRuntimeNotifications] = useState([]);
   const [activeTab, setActiveTab] = useState("dashboard");
   const [adminTab, setAdminTab] = useState("overview");
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [commandQuery, setCommandQuery] = useState("");
+  const [adminCommandRequest, setAdminCommandRequest] = useState(null);
   const [theme, setTheme] = useState(() => localStorage.getItem("azania-theme") || "light");
+  const [offerTermsTemplate, setOfferTermsTemplate] = useState(DEFAULT_OFFER_TERMS);
+  const [offerTermsTemplateStored, setOfferTermsTemplateStored] = useState(false);
+  const [offerTermsTemplateLoaded, setOfferTermsTemplateLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [authError, setAuthError] = useState("");
   const [notice, setNotice] = useState(null);
@@ -481,6 +518,7 @@ function PortalApp() {
   const notificationSequence = useRef(0);
   const hasPortalAccess = (isAdmin && adminProfile?.setupComplete === true)
     || profile?.portalAccess === true;
+  const isMasterAdmin = isAdmin && normalizeEmail(user?.email) === MASTER_ADMIN_EMAIL;
   const selectedTab = isAdmin ? adminTab : activeTab;
   const setSelectedTab = isAdmin ? setAdminTab : setActiveTab;
   const linkedApplicationTargets = useMemo(() => {
@@ -501,6 +539,51 @@ function PortalApp() {
     });
     return [...targets.values()];
   }, [applications, isAdmin, user]);
+  const commandResults = useMemo(() => {
+    if (!isAdmin) return [];
+    const query = commandQuery.trim().toLocaleLowerCase();
+    const navigationResults = ADMIN_TABS
+      .filter((tab) => tab.id !== "master-settings" || isMasterAdmin)
+      .filter((tab) => !query || tab.label.toLocaleLowerCase().includes(query))
+      .map((tab) => ({ kind: "navigation", tab: tab.id, label: tab.label, detail: "Open workspace" }));
+    if (!query) return navigationResults.slice(0, 8);
+
+    const includesQuery = (...values) => values.some((value) => String(value || "").toLocaleLowerCase().includes(query));
+    const applicationResults = applications
+      .filter((application) => includesQuery(application.applicantName, application.applicantEmail, application.id, application.reference, application.programName, application.programId))
+      .slice(0, 4)
+      .map((application) => ({
+        kind: "application",
+        tab: "applications",
+        recordId: application.id,
+        stageId: STAGE_ORDER.includes(application.workflowStage)
+          ? application.workflowStage
+          : ["unsuccessful", "forfeited", "declined"].includes(application.workflowStage) ? "closed" : "all",
+        label: application.applicantName || application.applicantEmail || "Applicant record",
+        detail: `${application.programName || "Programme"} · ${application.id}`,
+      }));
+    const programmeResults = programs
+      .filter((program) => includesQuery(program.name, program.programName, program.id, program.programId, program.cohort, program.faculty))
+      .slice(0, 3)
+      .map((program) => ({
+        kind: "program",
+        tab: "programs",
+        recordId: program.id || program.programId,
+        label: program.name || program.programName || "Programme",
+        detail: `${program.faculty || "Programme catalogue"} · ${program.id || program.programId || ""}`,
+      }));
+    const ticketResults = tickets
+      .filter((ticket) => includesQuery(ticket.subject, ticket.message, ticket.applicantName, ticket.applicantEmail, ticket.id, ticket.status))
+      .slice(0, 3)
+      .map((ticket) => ({
+        kind: "ticket",
+        tab: "support",
+        recordId: ticket.id,
+        label: ticket.subject || "Support ticket",
+        detail: `${ticket.applicantName || ticket.applicantEmail || "Applicant"} · ${ticket.status || "Open"}`,
+      }));
+    return [...applicationResults, ...ticketResults, ...programmeResults, ...navigationResults].slice(0, 12);
+  }, [applications, commandQuery, isAdmin, isMasterAdmin, programs, tickets]);
 
   const notify = (message, kind = "success") => {
     setNotice({ message, kind });
@@ -520,6 +603,35 @@ function PortalApp() {
   }, [theme]);
 
   useEffect(() => {
+    if (!isAdmin) {
+      setOfferTermsTemplate(DEFAULT_OFFER_TERMS);
+      setOfferTermsTemplateStored(false);
+      setOfferTermsTemplateLoaded(false);
+      return undefined;
+    }
+    setOfferTermsTemplateLoaded(false);
+    return onSnapshot(doc(db, "portalSettings", "offerTemplate"), (snapshot) => {
+      if (!snapshot.exists()) {
+        setOfferTermsTemplate(DEFAULT_OFFER_TERMS);
+        setOfferTermsTemplateStored(false);
+        setOfferTermsTemplateLoaded(true);
+        return;
+      }
+      const terms = snapshot.data().terms;
+      if (typeof terms !== "string" || terms.trim().length < 30 || terms.length > 4000) {
+        setDataError("The saved master offer template is invalid. The built-in template remains in use.");
+        setOfferTermsTemplate(DEFAULT_OFFER_TERMS);
+        setOfferTermsTemplateStored(false);
+        setOfferTermsTemplateLoaded(false);
+        return;
+      }
+      setOfferTermsTemplate(terms);
+      setOfferTermsTemplateStored(true);
+      setOfferTermsTemplateLoaded(true);
+    }, (error) => setDataError(`The master offer template could not be loaded: ${error.message}`));
+  }, [isAdmin]);
+
+  useEffect(() => {
     window.scrollTo(0, 0);
   }, [selectedTab]);
 
@@ -537,7 +649,7 @@ function PortalApp() {
         return payload;
       })
       .then((catalogue) => {
-        if (active) setWebsiteCatalogue({ status: "ready", faculties: catalogue.faculties || [], programs: catalogue.programs || [], error: "" });
+        if (active) setWebsiteCatalogue({ status: "ready", faculties: catalogue.faculties || [], programs: catalogue.programs || [], error: "", syncedAt: Date.now() });
       })
       .catch((error) => {
         if (active) setWebsiteCatalogue({ status: "error", faculties: [], programs: [], error: error.message });
@@ -554,6 +666,21 @@ function PortalApp() {
     };
     document.addEventListener("navigate-tab", handleNavigation);
     return () => document.removeEventListener("navigate-tab", handleNavigation);
+  }, [isAdmin]);
+
+  useEffect(() => {
+    const handleShortcut = (event) => {
+      if (event.key === "Escape") {
+        setCommandPaletteOpen(false);
+        return;
+      }
+      if (isAdmin && (event.ctrlKey || event.metaKey) && event.key.toLocaleLowerCase() === "k") {
+        event.preventDefault();
+        setCommandPaletteOpen(true);
+      }
+    };
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
   }, [isAdmin]);
 
   useEffect(() => onAuthStateChanged(auth, (currentUser) => {
@@ -808,6 +935,15 @@ function PortalApp() {
     applicantTimelineEvents,
     runtimeNotifications,
   ]);
+  const adminNavigationCounts = useMemo(() => ({
+    applicants: applications.length,
+    applications: applications.filter((application) => !["enrolled", "unsuccessful", "forfeited", "declined"].includes(application.workflowStage)).length,
+    programs: programs.length,
+    registration: applications.filter((application) => application.workflowStage === "enrolled").length,
+    payments: payments.filter((payment) => ["submitted", "pending", "under_review"].includes(payment.status)).length,
+    aid: aidRequests.filter((request) => ["submitted", "pending", "under_review"].includes(request.status)).length,
+    support: tickets.filter(isTicketOpen).length,
+  }), [applications, programs, payments, aidRequests, tickets]);
 
   if (window.location.pathname.replace(/\/+$/, "") === "/create-password") return <CreatePassword />;
   if (authLoading) return <LoadingScreen label="Preparing your admissions space" />;
@@ -837,7 +973,23 @@ function PortalApp() {
   }
   if (!isAdmin && !profile) return <AccessDeniedScreen email={user.email} onSignOut={() => signOut(auth)} />;
 
-  const tabs = isAdmin ? ADMIN_TABS : PARTICIPANT_TABS;
+  const tabs = isAdmin
+    ? ADMIN_TABS.filter((tab) => tab.id !== "master-settings" || isMasterAdmin)
+    : PARTICIPANT_TABS;
+  const handleCommandSelection = (result) => {
+    setAdminTab(result.tab);
+    if (result.kind !== "navigation") {
+      setAdminCommandRequest((current) => ({ ...result, requestId: (current?.requestId || 0) + 1 }));
+    }
+    setCommandPaletteOpen(false);
+    setCommandQuery("");
+  };
+  const staffName = adminProfile?.fullName || user.displayName || user.email || "Admissions team";
+  const intakeProgramme = programs.find((program) => isProgrammeAcceptingApplications(program));
+  const intakeLabel = intakeProgramme?.cohort || programs.find((program) => program.cohort)?.cohort || "Admissions intake";
+  const intakeStatus = websiteCatalogue.status === "error"
+    ? "Sync issue"
+    : intakeProgramme ? "Accepting applications" : "No open programmes";
 
   return (
     <div className="portal-shell">
@@ -850,17 +1002,21 @@ function PortalApp() {
         <nav className="side-nav" aria-label="Main navigation">
           {tabs.map((tab) => {
             const Icon = tab.icon;
+            const count = isAdmin
+              ? adminNavigationCounts[tab.id]
+              : tab.id === "support" ? tickets.filter(isTicketOpen).length : 0;
             return (
               <button
                 key={tab.id}
                 type="button"
                 className={`nav-item ${selectedTab === tab.id ? "active" : ""}`}
                 onClick={() => setSelectedTab(tab.id)}
+                aria-current={selectedTab === tab.id ? "page" : undefined}
               >
                 <Icon size={18} />
                 <span>{tab.label}</span>
-                {tab.id === "support" && tickets.filter(isTicketOpen).length > 0 && (
-                  <span className="nav-count">{tickets.filter(isTicketOpen).length}</span>
+                {count > 0 && (
+                  <span className="nav-count" aria-label={`${count} items`}>{count > 99 ? "99+" : count}</span>
                 )}
               </button>
             );
@@ -876,10 +1032,10 @@ function PortalApp() {
             <span>{theme === "dark" ? "Light appearance" : "Dark appearance"}</span>
           </button>
           <div className="sidebar-user">
-            <Avatar src={profile?.photoURL || user.photoURL} name={profile?.fullName || user.displayName || user.email} />
+            <Avatar src={isAdmin ? user.photoURL : profile?.photoURL || user.photoURL} name={isAdmin ? staffName : profile?.fullName || user.displayName || user.email} />
             <div className="sidebar-user-copy">
-              <strong>{profile?.fullName || user.displayName || "Learner"}</strong>
-              <span>{isAdmin ? "Admissions team" : "Applicant"}</span>
+              <strong>{isAdmin ? staffName : profile?.fullName || user.displayName || "Learner"}</strong>
+              <span>{isMasterAdmin ? "Master administrator" : isAdmin ? adminProfile?.role || "Admissions administrator" : "Applicant"}</span>
             </div>
             <button type="button" className="icon-button" aria-label="Sign out" onClick={() => signOut(auth)}>
               <LogOut size={17} />
@@ -895,6 +1051,16 @@ function PortalApp() {
             <h1>{isAdmin ? tabs.find((tab) => tab.id === selectedTab)?.label : tabs.find((tab) => tab.id === selectedTab)?.label}</h1>
           </div>
           <div className="topbar-right">
+            {isAdmin ? (
+              <>
+                <button type="button" className="command-trigger" onClick={() => setCommandPaletteOpen(true)} aria-label="Search applicants, programmes, tickets, or actions">
+                  <Search size={16} /><span>Search records and actions</span><kbd>Ctrl K</kbd>
+                </button>
+                <span className={`cohort-pill intake-status intake-${websiteCatalogue.status === "error" ? "error" : intakeProgramme ? "open" : "closed"}`}>
+                  <span className="live-dot" /> {intakeLabel} <b>{intakeStatus}</b>
+                </span>
+              </>
+            ) : <span className="cohort-pill"><span className="live-dot" /> 2026 Intake <b>Open</b></span>}
             <span className="secure-label"><ShieldCheck size={16} /> Secure portal</span>
             <NotificationCenter
               items={notificationItems}
@@ -914,19 +1080,26 @@ function PortalApp() {
 
         {isAdmin ? (
           <AdminWorkspace
+            key={adminCommandRequest?.requestId || "initial"}
             tab={selectedTab}
             setAdminTab={setAdminTab}
             applications={applications}
             programs={programs}
-            websiteCatalogue={websiteCatalogue}
             websiteCatalogue={websiteCatalogue}
             payments={payments}
             tickets={tickets}
             aidRequests={aidRequests}
             user={user}
             adminProfile={adminProfile}
+            isMasterAdmin={isMasterAdmin}
+            theme={theme}
+            setTheme={setTheme}
+            offerTermsTemplate={offerTermsTemplate}
+            offerTermsTemplateStored={offerTermsTemplateStored}
+            offerTermsTemplateLoaded={offerTermsTemplateLoaded}
             runAction={runAction}
             downloadPrivateFile={downloadPrivateFile}
+            navigationRequest={adminCommandRequest}
           />
         ) : (
           <ParticipantWorkspace
@@ -943,13 +1116,21 @@ function PortalApp() {
             payments={payments}
             tickets={tickets}
             aidRequests={aidRequests}
-            theme={theme}
-            setTheme={setTheme}
             runAction={runAction}
             downloadPrivateFile={downloadPrivateFile}
           />
         )}
       </main>
+      {isAdmin && (
+        <CommandPalette
+          open={commandPaletteOpen}
+          query={commandQuery}
+          results={commandResults}
+          onQueryChange={setCommandQuery}
+          onSelect={handleCommandSelection}
+          onClose={() => setCommandPaletteOpen(false)}
+        />
+      )}
       {!isAdmin && (
         <PortalSupportAssistant
           user={user}
@@ -1168,7 +1349,7 @@ function NotificationCenter({ items, userId, isAdmin, onNavigate }) {
 function ParticipantWorkspace(props) {
   const {
     tab, user, profile, applications, programs, currentApplication, currentProgram,
-    linkedApplications, payments, tickets, aidRequests, theme, setTheme, runAction, downloadPrivateFile,
+    linkedApplications, payments, tickets, aidRequests, runAction, downloadPrivateFile,
   } = props;
   const visibleApplications = [
     ...applications,
@@ -1261,8 +1442,6 @@ function ParticipantWorkspace(props) {
           user={user}
           profile={profile}
           applications={applications}
-          theme={theme}
-          setTheme={setTheme}
           runAction={runAction}
         />
       );
@@ -1305,12 +1484,11 @@ function ApplicantDashboard({ user, profile, applications, programs, program, ap
 
   const stage = application.workflowStage || "screening";
   const offerAccepted = offer?.accepted === true;
-  const verifiedPayments = payments.filter((payment) => payment.status === "verified");
   const balance = offerAccepted
-    ? Math.max(
-      0,
-      getTotalProgramCost({ ...application, offer }, program)
-        - verifiedPayments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0),
+    ? getApplicationOutstandingBalance(
+      application.id,
+      getTotalProgramCost({ ...application, offer }, program),
+      payments,
     )
     : null;
   const openTickets = tickets.filter(isTicketOpen).length;
@@ -1398,6 +1576,17 @@ function ApplicantDashboard({ user, profile, applications, programs, program, ap
                 description: "Review the latest standing and next steps for this application.",
                 button: "View application",
               };
+  const applicationStanding = offerAccepted || stage === "enrolled"
+    ? humanize(application.status || "Registration in progress")
+    : stage === "affordability" && affordability?.status === "submitted"
+      ? "Affordability received"
+      : stage === "review"
+        ? "Under review"
+        : stage === "offer" && application.offerDecision === "waitlisted"
+          ? "Waitlisted"
+          : stage === "offer"
+            ? offer?.status === "presented" ? "Offer issued" : "Outcome pending"
+            : humanize(application.status || APPLICATION_STAGE_LABELS[stage] || "In progress");
 
   return (
     <div className="page-stack">
@@ -1407,12 +1596,12 @@ function ApplicantDashboard({ user, profile, applications, programs, program, ap
           <h2>Welcome{profile?.fullName || user.displayName ? `, ${(profile?.fullName || user.displayName).split(" ")[0]}` : ""}.</h2>
           <p>Every next step is here, with your admissions team alongside you.</p>
           <div className="progress-heading">
-            <span>{isClosed ? "Application outcome recorded" : "Application journey"}</span>
+            <span>{isClosed ? "Application outcome recorded" : `Application journey · Step ${Math.max(1, STAGE_ORDER.indexOf(stage) + 1)} of ${STAGE_ORDER.length}`}</span>
             <strong>{progress}%</strong>
           </div>
           <div className="progress-track"><span style={{ width: `${progress}%` }} /></div>
         </div>
-        <div className="banner-art"><div className="banner-art-core"><GraduationCap size={42} /></div></div>
+        <div className="banner-art"><div className="banner-art-core"><GraduationCap size={42} /></div><div className="reviewer-badge"><strong>Admissions Team</strong><span>Avg response under 24h</span></div></div>
       </section>
 
       <section className="dashboard-next-action" aria-labelledby="dashboard-next-action-title">
@@ -1432,7 +1621,7 @@ function ApplicantDashboard({ user, profile, applications, programs, program, ap
       </section>
 
       <div className="stat-grid">
-        <StatCard label="Application standing" value={stage === "affordability" && affordability?.status === "submitted" ? "Affordability received" : humanize(application.status || "In progress")} icon={ClipboardList} tone="green" />
+        <div className="status-stat-card"><StatCard label="Application standing" value={applicationStanding} icon={ClipboardList} tone="green" /><span className="stat-sub-label">{offerAccepted || stage === "enrolled" ? "Registration stage" : "Current workflow stage"}</span></div>
         <StatCard label={offerAccepted ? "Outstanding balance" : "Fees payable"} value={offerAccepted ? formatMoney(balance) : "Not due yet"} icon={Wallet} tone="gold" />
         <StatCard label="Next payment due" value={offerAccepted ? (balance ? formatDate(dueDate) : "No balance due") : "After offer acceptance"} icon={CalendarDays} tone="blue" />
         <StatCard label="Open support requests" value={String(openTickets)} icon={Headphones} tone="lavender" />
@@ -1452,7 +1641,7 @@ function ApplicantDashboard({ user, profile, applications, programs, program, ap
               <span>Current admissions standing</span>
             </div>
           </div>
-          <div className="detail-row"><span>Applicant ID</span><strong>{application.id.slice(0, 10).toUpperCase()}</strong></div>
+          <div className="detail-row"><span>Applicant ID</span><strong className="copy-value">{application.id.slice(0, 10).toUpperCase()} <CopyButton value={application.id.slice(0, 10).toUpperCase()} /></strong></div>
           <div className="detail-row"><span>{offer?.status === "presented" ? "Offer total" : "Estimated programme cost"}</span><strong>{program || offer?.totalProgramCost != null ? formatMoney(getTotalProgramCost({ ...application, offer }, program)) : "To be confirmed"}</strong></div>
           <div className="detail-row"><span>Programme duration</span><strong>{durationMonths ? `${durationMonths} months` : "To be confirmed"}</strong></div>
           <div className="detail-row"><span>Financial aid</span><strong>{activeAid ? "Under review" : aidRequests.some((request) => request.applicationId === application.id) ? "Request recorded" : application.financialAidRequested ? "Interest recorded" : "No active request"}</strong></div>
@@ -1485,7 +1674,7 @@ function ApplicationsPage({ applications, programs, user, runAction }) {
   return (
     <div className="page-stack">
       <div className="page-intro">
-        <div><p className="eyebrow">APPLICATION CENTRE</p><h2>My Applications</h2></div>
+        <div><p className="eyebrow">{applications.length} active {applications.length === 1 ? "application" : "applications"} · 2026 Intake</p></div>
         <span className="count-pill">{applications.length} {applications.length === 1 ? "application" : "applications"}</span>
       </div>
       {applications.map((application) => {
@@ -1688,21 +1877,27 @@ function OfferDocumentView({
             <Readback label="Payment method" value={offer?.paymentMethodLabel || "Contact admissions"} />
           </div>
           {offer?.paymentInstructions && <div className="offer-document-legal-note"><strong>Payment instructions</strong><p>{offer.paymentInstructions}</p></div>}
-          {aidSummary.length > 0 && (
-            <div className="offer-document-aid-table">
-              <strong>Approved financial aid</strong>
-              <table>
-                <thead><tr><th>Award</th><th>Amount</th><th>Term</th></tr></thead>
-                <tbody>{aidSummary.map((aid, index) => (
-                  <tr key={`${aid.awardType}-${index}`}>
-                    <td>{aid.terms}</td>
-                    <td>{formatMoney(aid.amount)}</td>
-                    <td>{aid.months ? `${aid.months} month(s)` : "Once-off"}</td>
-                  </tr>
-                ))}</tbody>
-              </table>
-            </div>
-          )}
+          <div className="offer-document-aid-table">
+            <strong>Financial aid award schedule</strong>
+            <table>
+              <thead><tr><th>Award granted</th><th>Award type</th><th>Amount applied</th><th>Terms</th></tr></thead>
+              <tbody>{aidSummary.length ? aidSummary.map((aid, index) => (
+                <tr key={`${aid.awardType}-${index}`}>
+                  <td><input aria-label={`${aid.terms} granted`} type="checkbox" checked disabled /></td>
+                  <td>{aid.terms}</td>
+                  <td>{formatMoney(aid.amount)}</td>
+                  <td>{aid.months ? `Monthly · ${aid.months} month(s)` : "Once-off"}</td>
+                </tr>
+              )) : (
+                <tr>
+                  <td><input aria-label="Financial aid not granted" type="checkbox" checked={false} disabled /></td>
+                  <td>No financial-aid award granted</td>
+                  <td>{formatMoney(0)}</td>
+                  <td>No aid terms apply; full fees remain payable</td>
+                </tr>
+              )}</tbody>
+            </table>
+          </div>
           {Array.isArray(offer?.paymentSchedule) && offer.paymentSchedule.length > 0 && (
             <div className="offer-document-payment-table">
               <strong>Payment schedule</strong>
@@ -1942,28 +2137,13 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
       <ProgrammeChoicesNotice application={application} choices={linkedProgrammeChoices} primaryChoice={primaryChoice} />
       <div className="application-progress">
         {STAGE_ORDER.map((stage, index) => (
-          <div className={`step-node ${index <= stageIndex ? "done" : ""} ${index === stageIndex ? "current" : ""}`} key={stage}>
+          <button type="button" className={`step-node ${index <= stageIndex ? "done" : ""} ${index === stageIndex ? "current" : ""}`} key={stage} onClick={() => index <= stageIndex ? setFocusedStage(stage) : undefined} disabled={index > stageIndex}>
             <span>{index < stageIndex ? <Check size={13} /> : index + 1}</span>
             <small>{APPLICATION_STAGE_LABELS[stage]}</small>
-          </div>
+          </button>
         ))}
       </div>
-      {availableStages.length > 1 && (
-        <div className="application-stage-tabs" role="tablist" aria-label="Application stage views">
-          {availableStages.map((stage) => (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeStage === stage}
-              className={activeStage === stage ? "active" : ""}
-              key={stage}
-              onClick={() => setFocusedStage(stage)}
-            >
-              {APPLICATION_STAGE_LABELS[stage]}
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="stage-context-note"><Activity size={15} /> Viewing {APPLICATION_STAGE_LABELS[activeStage] || "application progress"}. Select a completed step above to review its record.</div>
       {activeStage === "screening" && (
         <div className="soft-note"><Activity size={17} /> Your application is in the initial review stage. The admissions team will open the next step when ready.</div>
       )}
@@ -2183,6 +2363,16 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
             {activityCenterOpen ? <X size={15} /> : <ArrowRight size={15} />}
           </button>
         </div>
+        {!activityCenterOpen && timeline.length > 0 && (
+          <div className="activity-preview" aria-label="Recent application activity">
+            {timeline.slice(-3).reverse().map((event) => (
+              <div className="activity-preview-item" key={event.id}>
+                <span className="event-marker"><Activity size={12} /></span>
+                <span><strong>{event.summary || event.action}</strong><small>{formatDate(event.createdAt)}</small></span>
+              </div>
+            ))}
+          </div>
+        )}
         {activityCenterOpen && (
           <div className="application-activity-center-view" role="region" aria-label="Detailed application activity">
             <div className="application-activity-center-meta">
@@ -2262,7 +2452,7 @@ function PaymentsPage({ application, program, payments, user, runAction, downloa
 
   return (
     <div className="page-stack">
-      <div className="page-intro"><div><p className="eyebrow">FEES & PAYMENT PLAN</p><h2>Payments</h2></div><button type="button" className="button button-outline" disabled={!offerAccepted} title={!offerAccepted ? "A fee statement is available after you accept an offer." : undefined} onClick={() => downloadStatement({ application, payments: applicationPayments, totalCost, offer })}><ArrowDownToLine size={17} /> {offerAccepted ? "Download statement" : "Statement after offer acceptance"}</button></div>
+      <div className="page-intro"><div><p className="eyebrow">ESTIMATE ONLY · CONFIRMED AFTER OFFER ACCEPTANCE</p></div><button type="button" className="button button-outline" disabled={!offerAccepted} title={!offerAccepted ? "Official downloadable fee statements become available once you accept an offer of study." : undefined} onClick={() => downloadStatement({ application, payments: applicationPayments, totalCost, offer })}><ArrowDownToLine size={17} /> {offerAccepted ? "Download statement" : "🔒 Statement after offer acceptance"}</button></div>
       <div className="payment-summary-grid">
         <StatCard label={offer?.status === "presented" ? "Offer total" : "Estimated programme cost"} value={totalCostLabel} icon={GraduationCap} tone="green" />
         <StatCard label="Verified payments" value={offerAccepted ? formatMoney(totalPaid) : "Not started"} icon={CheckCircle2} tone="blue" />
@@ -2308,7 +2498,7 @@ function PaymentsPage({ application, program, payments, user, runAction, downloa
             <label>Proof of payment <span className="optional">(optional)</span><input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={attachPaymentProof} disabled={uploadingProof} /><span className="field-note">{uploadingProof ? "Uploading..." : form.proofFileName || "PDF, JPG or PNG · up to 3 MB"}</span></label>
             <button type="submit" className="button button-primary">Submit for verification <ArrowRight size={17} /></button>
           </form>
-            : <div className="soft-note"><CircleHelp size={17} /> Payment submission opens after you accept the offer of study. Until then, no payment is due and the figures shown are estimates.</div>}
+            : <div className="locked-payment-preview"><span className="status-pill status-pending">Unlocks after offer acceptance</span><h3>How payment submission will work</h3><ol><li><strong>Accept your offer</strong><span>Unlock verified banking details and your unique payment reference.</span></li><li><strong>Make payment safely</strong><span>Use only verified Azania Paragon accounts or the confirmed in-person channel.</span></li><li><strong>Upload proof here</strong><span>Staff verification is typically reflected within 1–2 business days.</span></li></ol></div>}
         </section>
       </div>
       <section className="panel">
@@ -2324,8 +2514,8 @@ function FinancialAidPage({ requests, applications, selectedApplication, form, s
   const applicationInterestOnly = selectedApplication?.financialAidRequested === true && !selectedApplicationHasRequest;
   return (
     <div className="page-stack">
-      <div className="page-intro"><div><p className="eyebrow">SUPPORT OPTIONS</p><h2>Financial Aid</h2><p>Tell us what support you need. The admissions team will assess your request against programme criteria.</p></div></div>
-      <section className="panel financial-aid-hero"><div className="aid-icon"><HandCoins size={27} /></div><div><h3>Explore financial support</h3><p>Financial aid is reviewed individually and is not guaranteed. You can follow each request here.</p></div></section>
+      <div className="page-intro"><div><p className="eyebrow">SUPPORT OPTIONS</p><p>Tell us what support you need. The admissions team will assess your request against programme criteria.</p></div></div>
+      <section className="panel financial-aid-hero"><div className="aid-icon"><HandCoins size={27} /></div><div><h3>Explore financial support</h3><p>Reviewed individually within 3–5 business days · decisions are communicated by email.</p></div></section>
       <div className="content-grid">
         <section className="panel">
           <PanelHeading eyebrow="NEW REQUEST" title="Request financial aid" />
@@ -2333,8 +2523,8 @@ function FinancialAidPage({ requests, applications, selectedApplication, form, s
           {!hasApplication ? <p className="muted">A linked application is required before requesting aid.</p> : !canApply ? <div className="soft-note"><CircleHelp size={17} /> Financial aid requests open after the initial screening step.</div> : (
             <form className="form-stack" onSubmit={onSubmit}>
               {applications.length > 1 && <label>Programme application<select required value={form.applicationId || selectedApplication?.id || ""} onChange={(event) => setForm({ ...form, applicationId: event.target.value })}>{applications.map((application) => <option value={application.id} key={application.id}>{application.programName}</option>)}</select></label>}
-              <label>Amount requested (ZAR)<input type="number" min="1" step="50" required value={form.requestedAmount} onChange={(event) => setForm({ ...form, requestedAmount: event.target.value })} /></label>
-              <label>Why are you requesting support?<textarea required minLength={20} maxLength={1200} rows="5" value={form.reason} onChange={(event) => setForm({ ...form, reason: event.target.value })} /></label>
+              <label>Amount requested (ZAR)<div className="currency-input"><span>R</span><input type="number" min="1" step="50" placeholder="e.g. 1500" required value={form.requestedAmount} onChange={(event) => setForm({ ...form, requestedAmount: event.target.value })} /></div><span className="field-note">Indicative total: R 2 850,00</span><div className="quick-amounts">{[25, 50, 100].map((percent) => <button type="button" key={percent} onClick={() => setForm({ ...form, requestedAmount: String(Math.round(2850 * percent / 100)) })}>{percent === 100 ? "Full tuition" : `${percent}%`}</button>)}</div></label>
+              <label>Why are you requesting support?<textarea required minLength={20} maxLength={1200} rows="5" value={form.reason} onChange={(event) => setForm({ ...form, reason: event.target.value })} /><span className="character-count">{form.reason.length}/1200</span><span className="field-note">Current employment, household circumstances and your motivation help the team review fairly.</span></label>
               <div className="info-callout"><FileCheck2 size={17} /> Admissions may request supporting proof depending on your circumstances.</div>
               <button className="button button-primary" type="submit">Submit request <ArrowRight size={17} /></button>
             </form>
@@ -2357,6 +2547,7 @@ function FinancialAidPage({ requests, applications, selectedApplication, form, s
 }
 
 function HelpPage({ tickets, form, setForm, onSubmit }) {
+  const [faqQuery, setFaqQuery] = useState("");
   const [selectedTicketId, setSelectedTicketId] = useState("");
   const selectedTicket = tickets.find((ticket) => ticket.id === selectedTicketId);
   const replies = useLiveCollection("supportTickets", selectedTicketId, "replies");
@@ -2392,18 +2583,18 @@ function HelpPage({ tickets, form, setForm, onSubmit }) {
 
   return (
     <div className="page-stack">
-      <div className="page-intro"><div><p className="eyebrow">WE’RE HERE TO HELP</p><h2>Help & support</h2></div></div>
+      <div className="page-intro"><div><p className="eyebrow">WE’RE HERE TO HELP</p><p>Admissions support · Typical response under 24 hours (Mon–Fri)</p></div></div>
       <section className="panel faq-panel">
-        <PanelHeading eyebrow="QUICK ANSWERS" title="Frequently asked questions" />
-        <div className="faq-grid">{FAQS.map((faq) => <details className="faq-item" key={faq.question}><summary>{faq.question}<ChevronDown size={16} /></summary><p>{faq.answer}</p></details>)}</div>
+        <div className="panel-heading"><div><p className="eyebrow">QUICK ANSWERS</p><h3>Frequently asked questions</h3></div><div className="faq-search"><Search size={14} /><input value={faqQuery} onChange={(event) => setFaqQuery(event.target.value)} placeholder="Search FAQs…" aria-label="Search frequently asked questions" /></div></div>
+        <div className="faq-grid">{FAQS.filter((faq) => `${faq.question} ${faq.answer}`.toLowerCase().includes(faqQuery.toLowerCase())).map((faq) => <details className="faq-item" key={faq.question}><summary>{faq.question}<ChevronDown size={16} /></summary><p>{faq.answer}</p></details>)}</div>
       </section>
       <div className="content-grid">
         <section className="panel">
           <PanelHeading eyebrow="CONTACT ADMISSIONS" title="Create a support ticket" />
           <form className="form-stack" onSubmit={onSubmit}>
-            <label>Topic<select value={form.category || "other"} onChange={(event) => setForm({ ...form, category: event.target.value })}><option value="admissions">Admissions</option><option value="portal-account">Portal access</option><option value="application">Application progress</option><option value="payments">Fees and payments</option><option value="financial-aid">Financial aid</option><option value="technical">Website or technical issue</option><option value="other">Something else</option></select></label>
-            <label>Subject<input required maxLength={120} value={form.subject} onChange={(event) => setForm({ ...form, subject: event.target.value })} placeholder="What do you need help with?" /></label>
-            <label>Message<textarea required minLength={10} maxLength={2000} rows="5" value={form.message} onChange={(event) => setForm({ ...form, message: event.target.value })} placeholder="Describe your question or issue..." /></label>
+            <label>Topic<select value={form.category || ""} onChange={(event) => setForm({ ...form, category: event.target.value })}><option value="" disabled>Select a topic</option><option value="application">Application status</option><option value="payments">Payments & fees</option><option value="financial-aid">Financial aid</option><option value="assessment">Entrance assessment</option><option value="technical">Technical issue</option><option value="other">Something else</option></select></label>
+            <label>Subject<input required maxLength={120} value={form.subject} onChange={(event) => setForm({ ...form, subject: event.target.value })} placeholder="What do you need help with?" /><span className="field-note">A specific subject helps us route your request faster.</span></label>
+            <label>Message<textarea required minLength={10} maxLength={2000} rows="5" value={form.message} onChange={(event) => setForm({ ...form, message: event.target.value })} placeholder="Describe your question or issue..." /><span className="character-count">{form.message.length}/2000</span></label>
             <button className="button button-primary" type="submit">Send to admissions <Send size={16} /></button>
           </form>
           <p className="page-footnote top-space">Keep follow-ups about the same issue on one ticket. This helps the team respond without splitting the conversation.</p>
@@ -2628,7 +2819,7 @@ function PortalSupportAssistant({ user, profile, application, activeTab, onOpenH
   );
 }
 
-function ProfilePage({ user, profile, applications, theme, setTheme, runAction }) {
+function ProfilePage({ user, profile, applications, runAction }) {
   const [summaryDraft, setSummaryDraft] = useState({ uid: "", value: "" });
   const summary = summaryDraft.uid === user.uid ? summaryDraft.value : profile?.profileSummary || "";
   const [socialDraft, setSocialDraft] = useState({ uid: "", value: null });
@@ -2685,7 +2876,7 @@ function ProfilePage({ user, profile, applications, theme, setTheme, runAction }
 
   return (
     <div className="page-stack">
-      <div className="page-intro"><div><p className="eyebrow">YOUR DETAILS</p><h2>Profile</h2><p>Application details are read-only. You can update your introduction, profile picture and optional social links.</p></div></div>
+      <div className="page-intro"><div><p className="eyebrow">YOUR DETAILS</p><p>Official application details are verified and read-only. Update your introduction, picture and optional social links.</p></div></div>
       <div className="content-grid profile-grid">
         <section className="panel profile-card">
           <div className="profile-identity">
@@ -2697,7 +2888,7 @@ function ProfilePage({ user, profile, applications, theme, setTheme, runAction }
           <div className="readback-grid profile-data">
             <Readback label="Applicant name" value={application?.applicantName || profile?.fullName || user.displayName} />
             <Readback label="Application email" value={application?.applicantEmail || user.email} />
-            <Readback label="Student / applicant ID" value={application?.studentId || "Assigned by admissions"} />
+            <div className="readback"><span>Student / applicant ID <small className="verified-label">Verified · read-only</small></span><strong className="copy-value">{application?.studentId || "Assigned by admissions"} {application?.studentId && <CopyButton value={application.studentId} />}</strong></div>
             <Readback label="Faculty" value={application?.faculty} />
             <Readback label="Programme" value={application?.programName} />
             <Readback label="Application status" value={humanize(application?.status || "Awaiting link")} />
@@ -2729,21 +2920,70 @@ function ProfilePage({ user, profile, applications, theme, setTheme, runAction }
             <p className="page-footnote">Links must use HTTPS and go directly to the matching social platform. Profile links are optional.</p>
             <button className="button button-primary" type="submit">Save profile details <Check size={16} /></button>
           </form>
-          <div className="profile-theme">
-            <div><strong>Appearance</strong><span>Choose a comfortable reading theme.</span></div>
-            <button type="button" className="button button-outline" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}{theme === "dark" ? "Light" : "Dark"} mode</button>
-          </div>
         </section>
       </div>
     </div>
   );
 }
 
-function AdminWorkspace({ tab, setAdminTab, applications, programs, websiteCatalogue, payments, tickets, aidRequests, user, adminProfile, runAction, downloadPrivateFile }) {
-  const [selectedApplicationId, setSelectedApplicationId] = useState("");
+function CommandPalette({ open, query, results, onQueryChange, onSelect, onClose }) {
+  const inputRef = useRef(null);
+  useEffect(() => {
+    if (open) inputRef.current?.focus();
+  }, [open]);
+  if (!open) return null;
+
+  return (
+    <div className="command-backdrop" onMouseDown={(event) => {
+      if (event.target === event.currentTarget) onClose();
+    }}>
+      <section className="command-palette" role="dialog" aria-modal="true" aria-label="Search and navigate">
+        <div className="command-search">
+          <Search size={19} />
+          <input
+            ref={inputRef}
+            autoComplete="off"
+            value={query}
+            onChange={(event) => onQueryChange(event.target.value)}
+            placeholder="Search applicants, IDs, programmes, tickets..."
+            aria-label="Search applicants, programmes, tickets, and workspace"
+          />
+          <button type="button" className="command-close" onClick={onClose} aria-label="Close search">Esc</button>
+        </div>
+        <div className="command-results" role="listbox" aria-label="Search results">
+          {results.length === 0 ? (
+            <p className="command-empty">No matching records or workspace actions.</p>
+          ) : results.map((result, index) => (
+            <button
+              type="button"
+              role="option"
+              aria-selected="false"
+              className="command-result"
+              key={`${result.kind}-${result.recordId || result.tab}-${index}`}
+              onClick={() => onSelect(result)}
+            >
+              <span className="command-result-icon">{result.kind === "navigation" ? <ArrowRight size={16} /> : <Search size={16} />}</span>
+              <span className="command-result-copy"><strong>{result.label}</strong><small>{result.detail}</small></span>
+              <span className="command-result-kind">{result.kind === "navigation" ? "Workspace" : result.kind}</span>
+            </button>
+          ))}
+        </div>
+        <footer className="command-footer"><span>Jump to an item</span><span><kbd>Ctrl</kbd> + <kbd>K</kbd> to search</span></footer>
+      </section>
+    </div>
+  );
+}
+
+function AdminWorkspace({ tab, setAdminTab, applications, programs, websiteCatalogue, payments, tickets, aidRequests, user, adminProfile, isMasterAdmin, theme, setTheme, offerTermsTemplate, offerTermsTemplateStored, offerTermsTemplateLoaded, runAction, downloadPrivateFile, navigationRequest }) {
+  const [selectedApplicationId, setSelectedApplicationId] = useState(
+    navigationRequest?.kind === "application" ? navigationRequest.recordId : "",
+  );
   const assessmentNavigation = { requestId: 0, applicationId: "", sessionId: "" };
   const [assessmentSettingsTarget, setAssessmentSettingsTarget] = useState(null);
-  const [applicationNavigation, setApplicationNavigation] = useState({ requestId: 0, stageId: "" });
+  const [applicationNavigation, setApplicationNavigation] = useState(() => ({
+    requestId: navigationRequest?.kind === "application" ? navigationRequest.requestId : 0,
+    stageId: navigationRequest?.kind === "application" ? navigationRequest.stageId || "all" : "",
+  }));
 
   const openAssessmentSettings = (applicationId, sessionId = "") => {
     setSelectedApplicationId(applicationId);
@@ -2764,14 +3004,19 @@ function AdminWorkspace({ tab, setAdminTab, applications, programs, websiteCatal
     setAdminTab("applications");
   };
 
+  if (tab === "master-settings") {
+    return isMasterAdmin
+      ? <AdminMasterSettings user={user} runAction={runAction} setAdminTab={setAdminTab} theme={theme} setTheme={setTheme} offerTermsTemplate={offerTermsTemplate} offerTermsTemplateStored={offerTermsTemplateStored} offerTermsTemplateLoaded={offerTermsTemplateLoaded} />
+      : <AccessDeniedScreen email={user.email} onSignOut={() => signOut(auth)} />;
+  }
   if (tab === "profile") {
     return <AdminProfilePage user={user} profile={adminProfile} />;
   }
   if (tab === "applicants") {
-    return <AdminApplicants applications={applications} programs={programs} websiteCatalogue={websiteCatalogue} user={user} runAction={runAction} />;
+    return <AdminApplicants applications={applications} programs={programs} websiteCatalogue={websiteCatalogue} user={user} runAction={runAction} onOpenApplicationStage={openApplicationStage} />;
   }
   if (tab === "programs") {
-    return <AdminPrograms programs={programs} websiteCatalogue={websiteCatalogue} user={user} runAction={runAction} />;
+    return <AdminPrograms programs={programs} websiteCatalogue={websiteCatalogue} user={user} runAction={runAction} navigationTarget={navigationRequest} />;
   }
   if (tab === "applications") {
     return (
@@ -2781,6 +3026,8 @@ function AdminWorkspace({ tab, setAdminTab, applications, programs, websiteCatal
             key={applicationNavigation.requestId}
             applications={applications}
             programs={programs}
+            websiteCatalogue={websiteCatalogue}
+            offerTermsTemplate={offerTermsTemplate}
             selectedApplicationId={selectedApplicationId}
             setSelectedApplicationId={setSelectedApplicationId}
             navigationTarget={applicationNavigation}
@@ -2810,10 +3057,12 @@ function AdminWorkspace({ tab, setAdminTab, applications, programs, websiteCatal
   if (tab === "assessments") {
     return <AdminAssessmentsPage applications={applications} programs={programs} navigationTarget={assessmentNavigation} onOpenApplicationStage={openApplicationStage} user={user} runAction={runAction} />;
   }
-  if (tab === "payments") return <AdminPayments payments={payments} applications={applications} runAction={runAction} downloadPrivateFile={downloadPrivateFile} />;
+  if (tab === "registration") return <AdminRegistration applications={applications} programs={programs} onOpenApplicationStage={openApplicationStage} />;
+  if (tab === "closed") return <AdminClosedOutcomes applications={applications} programs={programs} onOpenApplicationStage={openApplicationStage} />;
+  if (tab === "payments") return <AdminPayments payments={payments} applications={applications} user={user} runAction={runAction} downloadPrivateFile={downloadPrivateFile} />;
   if (tab === "aid") return <AdminAidRequests requests={aidRequests} applications={applications} runAction={runAction} />;
-  if (tab === "support") return <AdminSupportQueue tickets={tickets} user={user} runAction={runAction} />;
-  return <AdminOverview applications={applications} programs={programs} websiteCatalogue={websiteCatalogue} payments={payments} tickets={tickets} aidRequests={aidRequests} user={user} />;
+  if (tab === "support") return <AdminSupportQueue tickets={tickets} user={user} runAction={runAction} navigationTarget={navigationRequest} />;
+  return <AdminOverview applications={applications} programs={programs} websiteCatalogue={websiteCatalogue} payments={payments} tickets={tickets} aidRequests={aidRequests} user={user} onOpenApplicationStage={openApplicationStage} setAdminTab={setAdminTab} />;
 }
 
 function AdminAssessmentsPage({ applications, programs, navigationTarget, focusedApplicationId = "", onCloseFocusedView, onOpenApplicationStage, user, runAction }) {
@@ -3621,7 +3870,7 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
   );
 }
 
-function AdminOverview({ applications, programs, websiteCatalogue, payments, tickets, aidRequests, user }) {
+function AdminOverview({ applications, programs, websiteCatalogue, payments, tickets, aidRequests, user, onOpenApplicationStage, setAdminTab }) {
   const [diagnostics, setDiagnostics] = useState(null);
   const [diagnosticsBusy, setDiagnosticsBusy] = useState(false);
   const websiteOpenPrograms = websiteCatalogue.programs.filter((program) => program.status === "open");
@@ -3694,9 +3943,9 @@ function AdminOverview({ applications, programs, websiteCatalogue, payments, tic
         throw new Error("The system diagnostic service returned an unreadable response.");
       }
       if (!response.ok) throw new Error(result.error || "System connections could not be checked.");
-      setDiagnostics(result);
+      setDiagnostics({ ...result, checkedAt: Date.now() });
     } catch (error) {
-      setDiagnostics({ error: error.message || "System connections could not be checked." });
+      setDiagnostics({ error: error.message || "System connections could not be checked.", checkedAt: Date.now() });
     } finally {
       setDiagnosticsBusy(false);
     }
@@ -3711,10 +3960,10 @@ function AdminOverview({ applications, programs, websiteCatalogue, payments, tic
     <div className="page-stack">
       <div className="page-intro"><div><p className="eyebrow">OPERATIONS SNAPSHOT</p><h2>Admissions overview</h2><p>Live workload from applications, payment submissions and learner support.</p></div></div>
       <div className="stat-grid admin-stat-grid">
-        <StatCard label="Applicant records" value={String(applications.length)} icon={Users} tone="green" />
-        <StatCard label="New · last 30 days" value={String(newApplications)} icon={Activity} tone="blue" />
-        <StatCard label="Active journeys" value={String(inProgress)} icon={ClipboardList} tone="lavender" />
-        <StatCard label="Awaiting first review" value={String(waiting)} icon={Search} tone="gold" />
+        <StatCard label="Applicant records" value={String(applications.length)} icon={Users} tone="green" onClick={() => setAdminTab("applicants")} />
+        <StatCard label="New · last 30 days" value={String(newApplications)} icon={Activity} tone="blue" onClick={() => setAdminTab("applicants")} />
+        <StatCard label="Active journeys" value={String(inProgress)} icon={ClipboardList} tone="lavender" onClick={() => onOpenApplicationStage("", "all")} />
+        <StatCard label="Awaiting first review" value={String(waiting)} icon={Search} tone="gold" onClick={() => onOpenApplicationStage("", "screening")} />
       </div>
       <section className="panel system-diagnostics">
         <div className="system-diagnostics-heading">
@@ -3727,6 +3976,7 @@ function AdminOverview({ applications, programs, websiteCatalogue, payments, tic
             {diagnosticsBusy ? "Checking connections…" : "Check connections"}
           </button>
         </div>
+        {diagnostics?.checkedAt && <p className="diagnostics-checked-at">Last checked {new Date(diagnostics.checkedAt).toLocaleTimeString()}</p>}
         {diagnostics?.error && <p className="system-diagnostics-error" role="alert">{diagnostics.error}</p>}
         {diagnostics && !diagnostics.error && (
           <div className="system-diagnostics-grid" aria-live="polite">
@@ -3765,12 +4015,12 @@ function AdminOverview({ applications, programs, websiteCatalogue, payments, tic
               .map((row) => {
                 const share = applications.length ? Math.round((row.count / applications.length) * 100) : 0;
                 return (
-                  <div className="pipeline-row" key={row.id} title={`${row.count} of ${applications.length} applications · ${share}%`}>
+                  <button type="button" className="pipeline-row" key={row.id} title={`${row.count} of ${applications.length} applications · ${share}%`} onClick={() => onOpenApplicationStage("", row.id)}>
                     <span>{row.label}</span>
                     <strong>{row.count}</strong>
                     <div className="pipeline-bar"><span style={{ width: `${share}%` }} /></div>
                     <small>{share}%</small>
-                  </div>
+                  </button>
                 );
               })}
           </div>
@@ -3778,17 +4028,17 @@ function AdminOverview({ applications, programs, websiteCatalogue, payments, tic
         </section>
         <section className="panel">
           <PanelHeading eyebrow="NEEDS ATTENTION" title="Staff queues" />
-          <QueueLine icon={Search} label="Applications awaiting first review" value={waiting} />
-          <QueueLine icon={Activity} label="Active cases with no update for 7+ days" value={staleCases.length} />
-          <QueueLine icon={CreditCard} label="Payment submissions awaiting verification" value={paymentReview} />
-          <QueueLine icon={Headphones} label="Open learner support tickets" value={openTickets} />
-          <QueueLine icon={TicketCheck} label="Unclaimed support tickets" value={unclaimedTickets} />
-          <QueueLine icon={HandCoins} label="Financial aid requests pending review" value={pendingAid} />
+          <QueueLine icon={Search} label="Applications awaiting first review" value={waiting} onClick={() => onOpenApplicationStage("", "screening")} />
+          <QueueLine icon={Activity} label="Active cases with no update for 7+ days" value={staleCases.length} onClick={() => onOpenApplicationStage(staleCase?.id || "", staleCase?.workflowStage || "all")} />
+          <QueueLine icon={CreditCard} label="Payment submissions awaiting verification" value={paymentReview} onClick={() => setAdminTab("payments")} />
+          <QueueLine icon={Headphones} label="Open learner support tickets" value={openTickets} onClick={() => setAdminTab("support")} />
+          <QueueLine icon={TicketCheck} label="Unclaimed support tickets" value={unclaimedTickets} onClick={() => setAdminTab("support")} />
+          <QueueLine icon={HandCoins} label="Financial aid requests pending review" value={pendingAid} onClick={() => setAdminTab("aid")} />
           {staleCase && (
-            <div className="overview-attention-note">
+            <button type="button" className="overview-attention-note" onClick={() => onOpenApplicationStage(staleCase.id, staleCase.workflowStage || "all")}>
               <strong>Longest-waiting active case</strong>
               <span>{staleCase.applicantName || staleCase.applicantEmail || "Applicant"} · {staleCase.programName || "Programme"} · {Math.floor((Date.now() - staleCase.lastActivityAt) / (24 * 60 * 60 * 1000))} days without an update</span>
-            </div>
+            </button>
           )}
           <div className="info-callout top-space"><ShieldCheck size={17} /> Admin access is managed through the protected Firebase <code>admins</code> collection.</div>
         </section>
@@ -3797,10 +4047,10 @@ function AdminOverview({ applications, programs, websiteCatalogue, payments, tic
         <PanelHeading eyebrow="MEASURED FROM PORTAL RECORDS" title="Operational insights" />
         <p className="muted overview-data-note">These are descriptive signals from current application, payment, support and aid records—not forecasts or automated decisions.</p>
         <div className="overview-insight-grid">
-          <div className="overview-insight-card"><span>Verified payments recorded</span><strong>{formatMoney(verifiedPaymentTotal)}</strong><small>{verifiedPayments.length} verified submissions · submitted receipts are excluded</small></div>
-          <div className="overview-insight-card"><span>Support feedback</span><strong>{averageSupportRating}{averageSupportRating !== "—" ? " / 5" : ""}</strong><small>{ratedTickets.length} applicant ratings recorded</small></div>
-          <div className="overview-insight-card"><span>Most applied programme</span><strong>{topProgramme?.label || "No applications yet"}</strong><small>{topProgramme ? `${topProgramme.count} linked application records` : "Will populate from synchronized applications"}</small></div>
-          <div className="overview-insight-card"><span>Funding review queue</span><strong>{pendingAid}</strong><small>Applicant funding requests currently marked pending</small></div>
+          <button type="button" className="overview-insight-card" onClick={() => setAdminTab("payments")}><span>Verified payments recorded</span><strong>{formatMoney(verifiedPaymentTotal)}</strong><small>{verifiedPayments.length} verified submissions · submitted receipts are excluded</small><span className="insight-progress"><span style={{ width: `${payments.length ? Math.round((verifiedPayments.length / payments.length) * 100) : 0}%` }} /></span><small>{verifiedPayments.length} verified of {payments.length} payment records</small></button>
+          <button type="button" className="overview-insight-card" onClick={() => setAdminTab("support")}><span>Support feedback</span><strong>{averageSupportRating}{averageSupportRating !== "—" ? " / 5" : ""}</strong><small>{ratedTickets.length} applicant ratings recorded</small></button>
+          <button type="button" className="overview-insight-card" onClick={() => setAdminTab("applications")}><span>Most applied programme</span><strong>{topProgramme?.label || "No applications yet"}</strong><small>{topProgramme ? `${topProgramme.count} linked application records` : "Will populate from synchronized applications"}</small></button>
+          <button type="button" className="overview-insight-card" onClick={() => setAdminTab("aid")}><span>Funding review queue</span><strong>{pendingAid}</strong><small>Applicant funding requests currently marked pending</small></button>
         </div>
       </section>
       <section className="panel">
@@ -3811,6 +4061,7 @@ function AdminOverview({ applications, programs, websiteCatalogue, payments, tic
         {websiteCatalogue.status === "ready" ? (
           <>
             <p className="muted">Live public catalogue from the website. Programme-specific listings and closing dates are authoritative; portal pricing/review setup remains in Programs & criteria.</p>
+            {websiteCatalogue.syncedAt && <small className="catalogue-sync-note">Last catalogue refresh: {new Date(websiteCatalogue.syncedAt).toLocaleTimeString()}</small>}
             <div className="program-mini-grid">
               {websiteFaculties.map((faculty) => (
                 <div className="program-mini" key={faculty.id}>
@@ -3858,6 +4109,228 @@ function AdminOverview({ applications, programs, websiteCatalogue, payments, tic
   );
 }
 
+function AdminMasterSettings({ user, runAction, setAdminTab, theme, setTheme, offerTermsTemplate, offerTermsTemplateStored, offerTermsTemplateLoaded }) {
+  const [adminRecords, setAdminRecords] = useState([]);
+  const [profiles, setProfiles] = useState([]);
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [settingsAuditLogs, setSettingsAuditLogs] = useState([]);
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [savingUid, setSavingUid] = useState("");
+  const [templateDraft, setTemplateDraft] = useState(offerTermsTemplate);
+  const [templateSaving, setTemplateSaving] = useState(false);
+
+  useEffect(() => setTemplateDraft(offerTermsTemplate), [offerTermsTemplate]);
+
+  useEffect(() => {
+    let active = true;
+    let adminRecordsReady = false;
+    let profilesReady = false;
+    const setReady = () => {
+      if (active && adminRecordsReady && profilesReady) setLoading(false);
+    };
+    const unsubscribeAdmins = onSnapshot(collection(db, "admins"), (snapshot) => {
+      if (!active) return;
+      setAdminRecords(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
+      adminRecordsReady = true;
+      setReady();
+    }, (snapshotError) => {
+      if (!active) return;
+      setError(`Administrator access records could not be loaded: ${snapshotError.message}`);
+      setLoading(false);
+    });
+    const unsubscribeProfiles = onSnapshot(collection(db, "adminProfiles"), (snapshot) => {
+      if (!active) return;
+      setProfiles(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
+      profilesReady = true;
+      setReady();
+    }, (snapshotError) => {
+      if (!active) return;
+      setError(`Staff profiles could not be loaded: ${snapshotError.message}`);
+      setLoading(false);
+    });
+    const auditQuery = query(collection(db, "adminAuditLogs"), orderBy("createdAt", "desc"), limit(20));
+    const unsubscribeAudit = onSnapshot(auditQuery, (snapshot) => {
+      if (active) setAuditLogs(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
+    }, (snapshotError) => {
+      if (active) setError(`Master-admin audit history could not be loaded: ${snapshotError.message}`);
+    });
+    const settingsAuditQuery = query(collection(db, "masterSettingsAudit"), orderBy("createdAt", "desc"), limit(20));
+    const unsubscribeSettingsAudit = onSnapshot(settingsAuditQuery, (snapshot) => {
+      if (active) setSettingsAuditLogs(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
+    }, (snapshotError) => {
+      if (active) setError(`Master-settings audit history could not be loaded: ${snapshotError.message}`);
+    });
+    return () => {
+      active = false;
+      unsubscribeAdmins();
+      unsubscribeProfiles();
+      unsubscribeAudit();
+      unsubscribeSettingsAudit();
+    };
+  }, []);
+
+  const profileByUid = new Map(profiles.map((profile) => [profile.id, profile]));
+  const accounts = adminRecords.map((record) => {
+    const profile = profileByUid.get(record.id);
+    const identityEmail = profile?.email || record.email || "";
+    const email = normalizeEmail(identityEmail);
+    return {
+      uid: record.id,
+      email,
+      identityEmail,
+      fullName: profile?.fullName || record.fullName || record.email || record.id,
+      enabled: record.enabled === true,
+      isMaster: email === MASTER_ADMIN_EMAIL,
+    };
+  }).sort((left, right) => Number(right.isMaster) - Number(left.isMaster) || left.fullName.localeCompare(right.fullName));
+  const filteredAccounts = accounts.filter((account) => (
+    `${account.fullName} ${account.email} ${account.uid}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
+  ));
+  const updateAccess = (account) => {
+    if (account.uid === user.uid || account.isMaster) return;
+    const enabled = !account.enabled;
+    if (!enabled && !window.confirm(`Disable admissions access for ${account.email}?`)) return;
+    setSavingUid(account.uid);
+    return (async () => {
+      try {
+        await runAction(async () => {
+          const batch = writeBatch(db);
+          const auditRef = doc(collection(db, "adminAuditLogs"));
+          batch.update(doc(db, "admins", account.uid), {
+            enabled,
+            lastAccessChangeId: auditRef.id,
+            updatedAt: serverTimestamp(),
+          });
+          batch.set(auditRef, {
+            actorUid: user.uid,
+            actorEmail: user.email,
+            action: "administrator-access-updated",
+            targetUid: account.uid,
+            targetEmail: account.identityEmail,
+            enabled,
+            createdAt: serverTimestamp(),
+          });
+          await batch.commit();
+        }, enabled ? `Admissions access enabled for ${account.email}.` : `Admissions access disabled for ${account.email}.`);
+      } finally {
+        setSavingUid("");
+      }
+    })();
+  };
+  const saveOfferTemplate = () => {
+    if (!offerTermsTemplateLoaded) return;
+    const terms = templateDraft.trim();
+    if (terms.length < 30 || terms.length > 4000) {
+      setError("The offer template must contain between 30 and 4,000 characters.");
+      return;
+    }
+    setTemplateSaving(true);
+    setError("");
+    return (async () => {
+      try {
+        await runAction(async () => {
+          const batch = writeBatch(db);
+          const auditRef = doc(collection(db, "masterSettingsAudit"));
+          batch.set(doc(db, "portalSettings", "offerTemplate"), {
+            terms,
+            updatedBy: user.uid,
+            updatedAt: serverTimestamp(),
+            lastAuditId: auditRef.id,
+          });
+          batch.set(auditRef, {
+            actorUid: user.uid,
+            actorEmail: user.email,
+            action: "offer-terms-template-updated",
+            settingId: "offerTemplate",
+            previousValue: offerTermsTemplateStored ? offerTermsTemplate : "",
+            nextValue: terms,
+            createdAt: serverTimestamp(),
+          });
+          await batch.commit();
+        }, "The master offer terms template has been saved. New offer drafts will use it.");
+      } finally {
+        setTemplateSaving(false);
+      }
+    })();
+  };
+  const settingsHistory = [
+    ...auditLogs.map((entry) => ({
+      id: `access-${entry.id}`,
+      action: `Staff access ${entry.enabled ? "enabled" : "disabled"}`,
+      target: entry.targetEmail || entry.targetUid,
+      actor: entry.actorEmail,
+      createdAt: entry.createdAt,
+    })),
+    ...settingsAuditLogs.map((entry) => ({
+      id: `settings-${entry.id}`,
+      action: "Offer terms template updated",
+      target: "Offer template",
+      actor: entry.actorEmail,
+      createdAt: entry.createdAt,
+    })),
+  ].sort((left, right) => timestampMillis(right.createdAt) - timestampMillis(left.createdAt)).slice(0, 20);
+
+  return (
+    <div className="page-stack">
+      <div className="page-intro"><div><p className="eyebrow">PROTECTED CONTROLS</p><h2>Master settings</h2><p>Manage existing staff access. The bootstrap master account is fixed to {MASTER_ADMIN_EMAIL}; it cannot be disabled from this page.</p></div></div>
+      <div className="info-callout"><ShieldCheck size={17} /><span>Master access requires a verified email, the enabled Firebase admin record, and completed staff setup. Access changes and configuration edits are constrained by Firestore rules and recorded in an append-only audit log.</span></div>
+      {error && <div className="notice notice-error" role="alert">{error}</div>}
+      <div className="content-grid">
+        <section className="panel">
+          <PanelHeading eyebrow="WORKFLOW POLICY" title="Programme-level controls" />
+          <p>Intake availability, five weighted screening criteria, continuation thresholds, pricing, proof requirements and retake policy are configured on each programme record to avoid a second global source of truth.</p>
+          <button type="button" className="button button-outline top-space" onClick={() => setAdminTab("programs")}>Open programme governance <ArrowRight size={15} /></button>
+        </section>
+        <section className="panel">
+          <PanelHeading eyebrow="INTEGRATIONS" title="Connection diagnostics" />
+          <p>Website catalogue, admissions API, secure files, assessment services and support integrations remain server-managed. Secret credentials are not exposed in this client.</p>
+          <button type="button" className="button button-outline top-space" onClick={() => setAdminTab("overview")}>Open operational diagnostics <ArrowRight size={15} /></button>
+        </section>
+        <section className="panel">
+          <PanelHeading eyebrow="ACCESSIBILITY" title="Display preference" />
+          <p>The administrator's light or dark display preference is stored locally and does not change applicant or staff data.</p>
+          <button type="button" className="button button-outline top-space" onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={15} /> : <Moon size={15} />} Switch to {theme === "dark" ? "light" : "dark"} mode</button>
+        </section>
+      </div>
+      <section className="panel">
+        <PanelHeading eyebrow="OFFER DOCUMENT TEMPLATE" title="Default legal terms" />
+        <p>New offer drafts use this approved starting text. Saving a new version does not alter offers already prepared, issued or accepted.</p>
+        <label className="stage-review-evaluation">Default offer terms
+          <textarea value={templateDraft} onChange={(event) => setTemplateDraft(event.target.value)} minLength={30} maxLength={4000} rows="10" disabled={!offerTermsTemplateLoaded || templateSaving} aria-label="Default offer terms template" />
+          <small>{offerTermsTemplateLoaded ? `${templateDraft.length}/4000 characters · ${offerTermsTemplateStored ? "Saved template" : "Using built-in template"}` : "Loading saved template…"}</small>
+        </label>
+        <button type="button" className="button button-primary top-space" disabled={!offerTermsTemplateLoaded || templateSaving || templateDraft.trim() === offerTermsTemplate || templateDraft.trim().length < 30 || templateDraft.trim().length > 4000} onClick={saveOfferTemplate}>{templateSaving ? "Saving template…" : "Save template"} <Check size={15} /></button>
+      </section>
+      <section className="panel table-panel">
+        <div className="table-toolbar"><PanelHeading eyebrow="ADMINISTRATOR ACCESS" title={`${accounts.filter((account) => account.enabled).length} enabled`} /><label className="search-field"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search staff name, email or UID" aria-label="Search administrator accounts" /></label></div>
+        {loading ? <p className="muted">Loading protected administrator records…</p> : (
+          <div className="table-scroll"><table><thead><tr><th>Staff member</th><th>Role</th><th>Access</th><th>Action</th></tr></thead><tbody>
+            {filteredAccounts.map((account) => <tr key={account.uid}>
+              <td><strong>{account.fullName}</strong><small>{account.email || account.uid}</small></td>
+              <td>{account.isMaster ? "Master administrator" : "Admissions administrator"}</td>
+              <td><span className={`status-pill status-${account.enabled ? "approved" : "neutral"}`}>{account.enabled ? "Enabled" : "Disabled"}</span></td>
+              <td>{account.isMaster || account.uid === user.uid
+                ? <span className="page-footnote">Protected</span>
+                : <button type="button" className={`mini-action ${account.enabled ? "reject" : "approve"}`} disabled={savingUid === account.uid} onClick={() => updateAccess(account)}>{savingUid === account.uid ? "Saving…" : account.enabled ? "Disable access" : "Enable access"}</button>}</td>
+            </tr>)}
+            {!filteredAccounts.length && <tr><td colSpan="4" className="empty-table">{accounts.length ? "No staff accounts match this search." : "No administrator records are configured."}</td></tr>}
+          </tbody></table></div>
+        )}
+      </section>
+      <section className="panel table-panel">
+        <PanelHeading eyebrow="IMMUTABLE MASTER AUDIT" title="Recent administrator changes" />
+        <div className="table-scroll"><table><thead><tr><th>Action</th><th>Target</th><th>Changed by</th><th>Time</th></tr></thead><tbody>
+          {settingsHistory.map((entry) => <tr key={entry.id}><td>{entry.action}</td><td>{entry.target}</td><td>{entry.actor}</td><td>{formatDate(entry.createdAt)}</td></tr>)}
+          {!settingsHistory.length && <tr><td colSpan="4" className="empty-table">No master-settings changes have been recorded.</td></tr>}
+        </tbody></table></div>
+      </section>
+      <p className="page-footnote">This page changes access for existing Firebase Auth accounts only. New staff onboarding remains a separate, verified invitation process.</p>
+    </div>
+  );
+}
+
 function AdminProfilePage({ user, profile }) {
   return (
     <div className="page-stack">
@@ -3883,9 +4356,11 @@ function AdminProfilePage({ user, profile }) {
   );
 }
 
-function AdminApplicants({ applications, programs, websiteCatalogue, user, runAction }) {
+function AdminApplicants({ applications, programs, websiteCatalogue, user, runAction, onOpenApplicationStage }) {
   const [search, setSearch] = useState("");
   const [cohortFilter, setCohortFilter] = useState("");
+  const [stageFilter, setStageFilter] = useState("all");
+  const [timeWindowReference] = useState(() => Date.now());
   const [showForm, setShowForm] = useState(false);
   const [syncBusy, setSyncBusy] = useState(false);
   const [form, setForm] = useState({ applicantName: "", applicantEmail: "", studentId: "", programId: "" });
@@ -3894,11 +4369,40 @@ function AdminApplicants({ applications, programs, websiteCatalogue, user, runAc
     ...applications.map((application) => cohortForApplication(application, programs)),
     ...programs.map((program) => program.cohort || ""),
   ].filter(Boolean))].sort();
-  const filtered = applications.filter((application) => (
-    (!cohortFilter || cohortForApplication(application, programs) === cohortFilter)
-      && `${application.applicantName} ${application.applicantEmail} ${application.studentId} ${application.programName} ${cohortForApplication(application, programs)}`.toLowerCase().includes(search.toLowerCase())
-  ));
+  const searchValue = search.trim().toLocaleLowerCase();
+  const filtered = applications.filter((application) => {
+    const searchableValues = [
+      application.id,
+      application.reference,
+      application.studentId,
+      application.applicantUid,
+      application.applicantName,
+      application.applicantEmail,
+      application.programName,
+      application.programId,
+      application.faculty,
+      application.status,
+      application.workflowStage,
+      cohortForApplication(application, programs),
+    ];
+    const matchesStage = stageFilter === "all" || application.workflowStage === stageFilter
+      || (stageFilter === "closed" && ["unsuccessful", "forfeited", "declined"].includes(application.workflowStage));
+    return (!cohortFilter || cohortForApplication(application, programs) === cohortFilter)
+      && matchesStage
+      && (!searchValue || searchableValues.some((value) => String(value || "").toLocaleLowerCase().includes(searchValue)));
+  });
   const acceptingPrograms = programs.filter((program) => isProgrammeAcceptingApplications(program, websiteCatalogue));
+  const activeCount = applications.filter((application) => !["enrolled", "unsuccessful", "forfeited", "declined"].includes(application.workflowStage)).length;
+  const unassignedCount = applications.filter((application) => isUnassignedApplication(application, programs)).length;
+  const newCount = applications.filter((application) => {
+    const createdAt = timestampMillis(application.createdAt);
+    return createdAt && createdAt >= timeWindowReference - 30 * 24 * 60 * 60 * 1000;
+  }).length;
+  const applicationStageFilter = (application) => (
+    STAGE_ORDER.includes(application.workflowStage)
+      ? application.workflowStage
+      : ["unsuccessful", "forfeited", "declined"].includes(application.workflowStage) ? "closed" : "all"
+  );
 
   const syncSpreadsheet = () => {
     setSyncBusy(true);
@@ -3924,7 +4428,10 @@ function AdminApplicants({ applications, programs, websiteCatalogue, user, runAc
     const program = programs.find((item) => item.id === form.programId);
     if (!program) return;
     await runAction(async () => {
-      const application = await addDoc(collection(db, "applications"), {
+      const applicationRef = doc(collection(db, "applications"));
+      const timelineRef = doc(collection(db, "applications", applicationRef.id, "timeline"));
+      const batch = writeBatch(db);
+      batch.set(applicationRef, {
         applicantUid: null,
         applicantName: form.applicantName.trim(),
         applicantEmail: normalizeEmail(form.applicantEmail),
@@ -3941,13 +4448,14 @@ function AdminApplicants({ applications, programs, websiteCatalogue, user, runAc
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-      await addTimelineEvent({
-        applicationId: application.id,
+      batch.set(timelineRef, {
         actorUid: user.uid,
         actorName: user.displayName || user.email,
         action: "application-record-created",
         summary: "Applicant record created by admissions",
+        createdAt: serverTimestamp(),
       });
+      await batch.commit();
       setForm({ applicantName: "", applicantEmail: "", studentId: "", programId: "" });
       setShowForm(false);
     }, "Applicant record created. Send access details through the approved admissions email process.");
@@ -3963,6 +4471,12 @@ function AdminApplicants({ applications, programs, websiteCatalogue, user, runAc
         </div>
       </div>
       {syncSummary && <p className="sync-summary" role="status">Last sync: {syncSummary}</p>}
+      <div className="stat-grid admin-stat-grid">
+        <StatCard label="Applicant records" value={String(applications.length)} icon={Users} tone="green" />
+        <StatCard label="New · last 30 days" value={String(newCount)} icon={Activity} tone="blue" />
+        <StatCard label="Active journeys" value={String(activeCount)} icon={ClipboardList} tone="lavender" />
+        <StatCard label="Unassigned programme links" value={String(unassignedCount)} icon={CircleHelp} tone="gold" />
+      </div>
       {showForm && (
         <section className="panel">
           <PanelHeading eyebrow="NEW APPLICANT RECORD" title="Create an application record" />
@@ -3980,10 +4494,10 @@ function AdminApplicants({ applications, programs, websiteCatalogue, user, runAc
         </section>
       )}
       <section className="panel table-panel">
-        <div className="table-toolbar"><PanelHeading eyebrow="ALL RECORDS" title={`${filtered.length} applicants`} /><div className="inline-actions"><label className="search-field"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search applicants" /></label><label className="search-field"><span className="sr-only">Filter by cohort</span><select value={cohortFilter} onChange={(event) => setCohortFilter(event.target.value)}><option value="">All cohorts</option>{cohorts.map((cohort) => <option value={cohort} key={cohort}>{cohort}</option>)}</select></label></div></div>
-        <div className="table-scroll"><table><thead><tr><th>Applicant</th><th>Programme</th><th>Cohort</th><th>Stage</th><th>Screening score</th><th>Standing</th></tr></thead><tbody>
-          {filtered.map((application) => <tr key={application.id}><td><strong>{application.applicantName}</strong><small>{application.applicantEmail}</small></td><td>{application.programName}</td><td>{cohortForApplication(application, programs) || "—"}</td><td>{APPLICATION_STAGE_LABELS[application.workflowStage] || "Initial screening"}</td><td>{application.screeningScore ?? 0}/100</td><td><span className={`status-pill status-${statusClass(application.status)}`}>{humanize(application.status || "Awaiting review")}</span></td></tr>)}
-          {!filtered.length && <tr><td colSpan="6" className="empty-table">No applicant records match this search.</td></tr>}
+        <div className="table-toolbar"><PanelHeading eyebrow="ALL RECORDS" title={`${filtered.length} of ${applications.length} applicants`} /><div className="inline-actions"><label className="search-field"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name, email, ID or programme" aria-label="Search applicant records" /></label><label className="search-field"><span className="sr-only">Filter by cohort</span><select value={cohortFilter} onChange={(event) => setCohortFilter(event.target.value)}><option value="">All cohorts</option>{cohorts.map((cohort) => <option value={cohort} key={cohort}>{cohort}</option>)}</select></label><label className="search-field"><span className="sr-only">Filter by stage</span><select value={stageFilter} onChange={(event) => setStageFilter(event.target.value)}><option value="all">All stages</option>{STAGE_ORDER.map((stage) => <option value={stage} key={stage}>{APPLICATION_STAGE_LABELS[stage]}</option>)}<option value="closed">Closed outcomes</option></select></label></div></div>
+        <div className="table-scroll"><table><thead><tr><th>Applicant</th><th>Programme</th><th>Cohort</th><th>Stage</th><th>Screening score</th><th>Standing</th><th>Record</th></tr></thead><tbody>
+          {filtered.map((application) => <tr key={application.id}><td><strong>{application.applicantName || "Name not provided"}</strong><small>{application.applicantEmail || "Email not provided"} · {application.reference || application.id}</small></td><td>{application.programName || "Programme to be matched"}</td><td>{cohortForApplication(application, programs) || "—"}</td><td>{APPLICATION_STAGE_LABELS[application.workflowStage] || "Initial screening"}</td><td>{application.screeningScore ?? 0}/100</td><td><span className={`status-pill status-${statusClass(application.status)}`}>{humanize(application.status || "Awaiting review")}</span></td><td><button type="button" className="table-link" onClick={() => onOpenApplicationStage(application.id, applicationStageFilter(application))}>Open case <ArrowRight size={13} /></button></td></tr>)}
+          {!filtered.length && <tr><td colSpan="7" className="empty-table">No applicant records match these filters.</td></tr>}
         </tbody></table></div>
       </section>
       <p className="page-footnote">Sync imports current applications from the website’s Admissions sheet. Waitlist rows are excluded; existing admissions decisions and applicant progress are preserved.</p>
@@ -3991,7 +4505,9 @@ function AdminApplicants({ applications, programs, websiteCatalogue, user, runAc
   );
 }
 
-function AdminPrograms({ programs, websiteCatalogue, user, runAction }) {
+function AdminPrograms({ programs, websiteCatalogue, user, runAction, navigationTarget }) {
+  const [search, setSearch] = useState("");
+  const [availabilityFilter, setAvailabilityFilter] = useState("all");
   const [editingProgramId, setEditingProgramId] = useState("");
   const [form, setForm] = useState({
     name: "", faculty: "", cohort: "", programCost: "", registrationFee: "", monthlyInstallment: "",
@@ -4063,18 +4579,48 @@ function AdminPrograms({ programs, websiteCatalogue, user, runAction }) {
     availabilityOverride: status,
     updatedAt: serverTimestamp(),
   }), status === "open" ? "Portal availability override set to open." : "Portal availability override set to closed.");
+  const filteredPrograms = programs.filter((program) => {
+    const availability = getProgrammeAvailability(program, websiteCatalogue);
+    const queryValue = search.trim().toLocaleLowerCase();
+    const matchesSearch = !queryValue || [
+      program.id,
+      program.name,
+      program.faculty,
+      program.cohort,
+      availability.status,
+      availability.source,
+    ].some((value) => String(value || "").toLocaleLowerCase().includes(queryValue));
+    return matchesSearch && (availabilityFilter === "all" || availability.status === availabilityFilter);
+  });
+  const programmeAvailabilityCounts = programs.reduce((counts, program) => {
+    const status = getProgrammeAvailability(program, websiteCatalogue).status;
+    counts[status] = (counts[status] || 0) + 1;
+    return counts;
+  }, {});
+  useEffect(() => {
+    if (navigationTarget?.kind !== "program" || !navigationTarget.recordId) return;
+    window.requestAnimationFrame(() => {
+      document.getElementById(`program-row-${navigationTarget.recordId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  }, [navigationTarget?.requestId, navigationTarget?.kind, navigationTarget?.recordId]);
 
   return (
     <div className="page-stack">
       <div className="page-intro"><div><p className="eyebrow">PROGRAMME GOVERNANCE</p><h2>Programs & criteria</h2><p>Only open programmes can be attached to a new applicant record. Screening is a staff aid, not an automatic decision.</p></div></div>
+      <div className="stat-grid admin-stat-grid">
+        <StatCard label="Configured programmes" value={String(programs.length)} icon={BookOpen} tone="green" />
+        <StatCard label="Open in admissions" value={String(programmeAvailabilityCounts.open || 0)} icon={CheckCircle2} tone="blue" />
+        <StatCard label="Waitlist" value={String(programmeAvailabilityCounts.waitlist || 0)} icon={Activity} tone="gold" />
+        <StatCard label="Closed / unavailable" value={String(programmeAvailabilityCounts.closed || 0)} icon={CircleHelp} tone="lavender" />
+      </div>
       <section className="panel">
-        <PanelHeading eyebrow="CURRENT CATALOGUE" title="Programme availability" />
-        <div className="program-list">{programs.map((program) => {
+        <div className="table-toolbar"><PanelHeading eyebrow="CURRENT CATALOGUE" title={`Programme availability · ${filteredPrograms.length} of ${programs.length}`} /><div className="inline-actions"><label className="search-field"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search programmes" aria-label="Search programmes" /></label><label className="search-field"><span className="sr-only">Filter by availability</span><select value={availabilityFilter} onChange={(event) => setAvailabilityFilter(event.target.value)}><option value="all">All availability</option><option value="open">Open</option><option value="waitlist">Waitlist</option><option value="closed">Closed</option></select></label></div></div>
+        <div className="program-list">{filteredPrograms.map((program) => {
           const durationMonths = getProgramDurationMonths(program);
           const availability = getProgrammeAvailability(program, websiteCatalogue);
           const websiteRecord = getWebsiteProgrammeRecord(program, websiteCatalogue);
           return (
-            <div className="program-row" key={program.id}>
+            <div className={`program-row ${navigationTarget?.kind === "program" && navigationTarget.recordId === program.id ? "program-row-focused" : ""}`} id={`program-row-${program.id}`} key={program.id}>
               <div>
                 <strong>{program.name}</strong>
                 <span>{program.faculty} · {program.cohort || "Cohort not set"} · {formatMoney(program.programCost)} · {durationMonths ? `${durationMonths} months` : "Duration to be confirmed"}</span>
@@ -4092,10 +4638,11 @@ function AdminPrograms({ programs, websiteCatalogue, user, runAction }) {
             </div>
           );
         })}
-          {!programs.length && <p className="muted">Add programmes below. No programme is assumed to be open by default.</p>}</div>
+          {!programs.length && <p className="muted">Add programmes below. No programme is assumed to be open by default.</p>}
+          {programs.length > 0 && !filteredPrograms.length && <p className="muted">No programmes match these filters.</p>}</div>
       </section>
       <section className="panel">
-        <PanelHeading eyebrow="CONFIGURE" title="Add a programme" />
+        <PanelHeading eyebrow="CONFIGURE" title={editingProgramId ? "Edit programme and criteria" : "Add a programme"} />
         <form className="form-grid" onSubmit={createProgram}>
           <label>Programme name<input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
           <label>Faculty / pathway<input required value={form.faculty} onChange={(event) => setForm({ ...form, faculty: event.target.value })} /></label>
@@ -4125,7 +4672,7 @@ function AdminPrograms({ programs, websiteCatalogue, user, runAction }) {
   );
 }
 
-function AdminApplicationProgress({ applications, programs, websiteCatalogue, selectedApplicationId, setSelectedApplicationId, navigationTarget, onOpenAssessmentSettings, aidRequests, user, runAction, downloadPrivateFile }) {
+function AdminApplicationProgress({ applications, programs, websiteCatalogue, offerTermsTemplate, selectedApplicationId, setSelectedApplicationId, navigationTarget, onOpenAssessmentSettings, aidRequests, user, runAction, downloadPrivateFile }) {
   const [invitationBusy, setInvitationBusy] = useState(false);
   const [invitationFeedback, setInvitationFeedback] = useState({ applicationId: "", message: "" });
   const [ticketBusy, setTicketBusy] = useState(false);
@@ -4138,6 +4685,7 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, se
   const [assessmentBandDraft, setAssessmentBandDraft] = useState({ applicationId: "", value: "" });
   const [assessmentFormDraft, setAssessmentFormDraft] = useState({ applicationId: "", values: {} });
   const [offerFormDraft, setOfferFormDraft] = useState({ applicationId: "", values: {} });
+  const [offerSubjectDraft, setOfferSubjectDraft] = useState({ applicationId: "", values: [] });
   const [offerPreviewDraft, setOfferPreviewDraft] = useState({
     applicationId: "",
     open: false,
@@ -4198,7 +4746,7 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, se
     ? offerFormDraft.values
     : {
       validUntil: "",
-      terms: DEFAULT_OFFER_TERMS,
+      terms: offerTermsTemplate || DEFAULT_OFFER_TERMS,
       decision: selectedApplication?.offerDecision || "selected",
     };
   const setOfferForm = (values) => {
@@ -4321,16 +4869,29 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, se
   const affordabilityReady = affordabilitySubmitted && (!proofRequired || Boolean(finance.proofPath)) && stageReviewApproved;
   const assessmentFinal = assessmentReview?.reviewStatus === "final";
   const assessmentPassed = assessmentFinal && assessmentReview.result === "pass";
+  const requestedMajorSubjects = offerSubjectDraft.applicationId === selectedApplication?.id
+    ? offerSubjectDraft.values
+    : [];
+  const schoolSubjectSelection = getSchoolSubjectSelection(
+    selectedApplication?.sourceFields || {},
+    requestedMajorSubjects,
+  );
+  const setSelectedMajorSubjects = (values) => setOfferSubjectDraft({
+    applicationId: selectedApplication?.id || "",
+    values,
+  });
   const offerEligibilitySummary = getOfferEligibilitySummary(
     selectedApplication,
     assessmentReview,
     program,
     websiteCatalogue,
+    schoolSubjectSelection.selectedMajorSubjects,
   );
   const offerEligibilityDisplay = getOfferEligibilityDisplaySummary(
     offerEligibilitySummary,
     program,
     websiteCatalogue,
+    selectedApplication,
   );
   const offerFinancialPreview = program ? calculateOfferFinancials(program, linkedAidRequests) : null;
   const offerAidSummary = summarizeAppliedAid(offerFinancialPreview || {});
@@ -4420,7 +4981,7 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, se
     !program && "configured programme pricing",
     !offerEligibilitySummary.requirementAvailable && "published grade requirement and applicant grade",
     offerEligibilitySummary.requirementAvailable && !offerEligibilitySummary.requirementMet && "programme grade eligibility",
-    offerEligibilitySummary.compositeScore == null && "five school results and three assessment section scores",
+    offerEligibilitySummary.compositeScore == null && "English, Mathematics/Maths Literacy, three selected major subjects and three assessment section scores",
   ].filter(Boolean);
   const offerCanPreview = offerPreparationAllowed
     && /^\d{4}-\d{2}-\d{2}$/.test(offerForm.validUntil)
@@ -5420,6 +5981,7 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, se
           assessmentReview,
           currentProgram,
           websiteCatalogue,
+          schoolSubjectSelection.selectedMajorSubjects,
         );
         const currentPreviewSignature = JSON.stringify({
           offer: {
@@ -5617,6 +6179,10 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, se
           <OfferEligibilityAnalysis
             program={program}
             eligibility={offerEligibilityDisplay}
+            schoolSubjects={schoolSubjectSelection}
+            selectedMajorSubjects={schoolSubjectSelection.selectedMajorSubjects}
+            onMajorSubjectsChange={setSelectedMajorSubjects}
+            financialAidRequested={selectedApplication?.financialAidRequested === true}
             assessmentReview={assessmentReview}
             reviewApproved={applicationReviewApproved}
             assessmentPassed={assessmentPassed}
@@ -6156,6 +6722,10 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, se
 function OfferEligibilityAnalysis({
   program,
   eligibility,
+  schoolSubjects,
+  selectedMajorSubjects,
+  onMajorSubjectsChange,
+  financialAidRequested,
   assessmentReview,
   reviewApproved,
   assessmentPassed,
@@ -6163,18 +6733,22 @@ function OfferEligibilityAnalysis({
   aidSummary,
 }) {
   const schoolRecordsComplete = eligibility.schoolRecords.length === 5 && eligibility.schoolScore != null;
+  const majorSelectionComplete = selectedMajorSubjects.length === 3;
+  const coreSubjectsComplete = schoolSubjects.hasEnglish && schoolSubjects.hasMathematics;
   const assessmentSectionsComplete = eligibility.assessmentSections.length === 3 && eligibility.assessmentScore != null;
   const checks = [
     { label: "Application review signed off", complete: reviewApproved },
     { label: "Entrance assessment finalized with a pass", complete: assessmentPassed },
     { label: "Published programme grade requirement met", complete: eligibility.requirementAvailable && eligibility.requirementMet },
-    { label: "Five valid school results available", complete: schoolRecordsComplete },
+    { label: "English and Mathematics / Maths Literacy available", complete: coreSubjectsComplete },
+    { label: "Three declared major subjects selected", complete: majorSelectionComplete },
+    { label: "Five selected school results calculated", complete: schoolRecordsComplete },
     { label: "Three scored entrance-assessment sections available", complete: assessmentSectionsComplete },
     { label: "Composite score calculated", complete: eligibility.compositeScore != null },
   ];
   const aidHasApprovedRequest = aidRequests.some((request) => (
     ["approved", "partially-approved"].includes(request.status)
-    && Number(request.approvedAmount) > 0
+    && Number(request.approvedAmount ?? (request.status === "approved" ? request.requestedAmount : 0)) > 0
   ));
   const gradeBand = eligibility.requiredGrade == null
     ? "Not published"
@@ -6203,7 +6777,7 @@ function OfferEligibilityAnalysis({
         <article>
           <span>School mark</span>
           <strong>{eligibility.schoolScore == null ? "Incomplete" : `${eligibility.schoolScore.toFixed(2)} / 100`}</strong>
-          <small>{schoolRecordsComplete ? "Sum of five school results ÷ 5" : `Requires 5 valid results; found ${eligibility.schoolRecords.length}`}</small>
+          <small>{schoolRecordsComplete ? "English + Maths/MATLit + selected 3 majors ÷ 5" : `Core subjects plus 3 selected majors · ${selectedMajorSubjects.length}/3 selected`}</small>
         </article>
         <article>
           <span>Entrance assessment</span>
@@ -6216,6 +6790,42 @@ function OfferEligibilityAnalysis({
           <small>(School mark + assessment mark) ÷ 2</small>
         </article>
       </div>
+      <fieldset className="offer-major-subjects">
+        <legend>Select three additional declared major subjects</legend>
+        <p>English and Mathematics/Maths Literacy are included automatically. Choose exactly three other subjects from the applicant’s submitted learning record.</p>
+        <div className="offer-core-subjects">
+          <span className={schoolSubjects.hasEnglish ? "available" : "missing"}>{schoolSubjects.hasEnglish ? "✓" : "!"} English {schoolSubjects.englishRecord?.learningArea || "not found"}</span>
+          <span className={schoolSubjects.hasMathematics ? "available" : "missing"}>{schoolSubjects.hasMathematics ? "✓" : "!"} Mathematics / Maths Literacy {schoolSubjects.mathematicsRecord?.learningArea || "not found"}</span>
+        </div>
+        {schoolSubjects.majorCandidates.length ? (
+          <div className="offer-major-options">
+            {schoolSubjects.majorCandidates.map((subject) => {
+              const checked = selectedMajorSubjects.includes(subject.learningArea);
+              return (
+                <label key={`${subject.learningArea}-${subject.result}`} className={checked ? "selected" : ""}>
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={schoolSubjects.majorCandidates.length === 3 || (!checked && selectedMajorSubjects.length >= 3)}
+                    onChange={(event) => onMajorSubjectsChange(
+                      event.target.checked
+                        ? [...selectedMajorSubjects, subject.learningArea]
+                        : selectedMajorSubjects.filter((name) => name !== subject.learningArea),
+                    )}
+                  />
+                  <span>{subject.learningArea}</span>
+                  <strong>{subject.result}%</strong>
+                </label>
+              );
+            })}
+          </div>
+        ) : <div className="case-reconciliation-note">No additional valid subjects were found in the submitted learning record.</div>}
+        <small className="field-note">
+          {schoolSubjects.hasEnglish && schoolSubjects.hasMathematics
+            ? `${selectedMajorSubjects.length} of 3 additional subjects selected. The school score and composite update from the five included results.`
+            : "The submitted learning record must include English and Mathematics or Maths Literacy before the five-area calculation can be completed."}
+        </small>
+      </fieldset>
       <div className="offer-eligibility-tables">
         <div className="table-scroll">
           <table>
@@ -6249,30 +6859,42 @@ function OfferEligibilityAnalysis({
         </ul>
       </div>
       <div className="offer-aid-review">
-        <h4>Financial-aid record</h4>
-        {aidRequests.length ? (
-          <div className="table-scroll">
-            <table>
-              <thead><tr><th>Award type</th><th>Decision</th><th>Approved amount</th><th>Terms</th></tr></thead>
-              <tbody>
-                {aidRequests.map((request) => {
-                  const amount = Math.max(0, Number(request.approvedAmount) || 0);
-                  const terms = request.awardType === "monthly-tuition-support"
-                    ? `Monthly support${request.approvedMonths ? ` · ${request.approvedMonths} months` : ""}`
-                    : request.awardType === "registration-waiver"
-                      ? "Registration fee waiver"
-                      : "Once-off tuition support";
-                  return <tr key={request.id}>
-                    <td>{humanize(request.awardType || "aid request")}</td>
-                    <td>{humanize(request.status || "pending")}</td>
-                    <td>{amount > 0 ? formatMoney(amount) : "R0.00"}</td>
-                    <td>{amount > 0 ? terms : "No approved award"}</td>
-                  </tr>;
-                })}
-              </tbody>
-            </table>
-          </div>
-        ) : <p>No financial-aid request is recorded for this application.</p>}
+        <h4>Financial-aid award record</h4>
+        <p>Read-only status: a checked box means an approved award is recorded. Grant decisions are made in Financial Aid; applicant interest alone does not award support.</p>
+        <div className="table-scroll">
+          <table>
+            <thead><tr><th>Award granted</th><th>Award type</th><th>Approved amount</th><th>Award terms</th><th>Request status</th></tr></thead>
+            <tbody>{aidRequests.length ? aidRequests.map((request) => {
+              const isApproved = ["approved", "partially-approved"].includes(request.status);
+              const amount = isApproved
+                ? Math.max(0, Number(request.approvedAmount ?? (request.status === "approved" ? request.requestedAmount : 0)) || 0)
+                : 0;
+              const terms = request.awardType === "monthly-tuition-support"
+                ? `Monthly support${request.approvedMonths ? ` · ${request.approvedMonths} months` : ""}`
+                : request.awardType === "registration-waiver"
+                  ? "Registration fee waiver"
+                  : "Once-off tuition support";
+              return <tr key={request.id}>
+                <td><input aria-label={`${humanize(request.awardType || "aid")} granted`} type="checkbox" checked={isApproved && amount > 0} disabled /></td>
+                <td>{humanize(request.awardType || "aid request")}</td>
+                <td>{amount > 0 ? formatMoney(amount) : "—"}</td>
+                <td>{amount > 0 ? terms : "No awarded terms"}</td>
+                <td>{humanize(request.status || "pending")}</td>
+              </tr>;
+            }) : (
+              <tr>
+                <td><input aria-label="Financial aid not granted" type="checkbox" checked={false} disabled /></td>
+                <td>{financialAidRequested ? "Expression of interest only" : "No formal request"}</td>
+                <td>—</td>
+                <td>No award recorded</td>
+                <td>{financialAidRequested ? "Formal request needed" : "Not requested"}</td>
+              </tr>
+            )}</tbody>
+          </table>
+        </div>
+        {!aidRequests.length && <p>{financialAidRequested
+          ? "The application records an interest in financial aid, but no formal amount request or approved award is linked. No aid is included in this offer calculation."
+          : "No formal financial-aid request or award is linked. No aid is included in this offer calculation."}</p>}
         {aidHasApprovedRequest && aidSummary.length > 0
           ? <p className="case-reconciliation-note">Approved awards shown above will be deducted from the corresponding tuition or registration balance in the offer calculation.</p>
           : aidRequests.length > 0 && <p className="case-reconciliation-note">No approved aid amount is applied to the offer. Pending or declined requests do not reduce fees.</p>}
@@ -6533,20 +7155,148 @@ function HistoricalStageReviewView({ application, stageId, review }) {
   );
 }
 
-function AdminPayments({ payments, applications, runAction, downloadPrivateFile }) {
+function AdminClosedOutcomes({ applications, programs, onOpenApplicationStage }) {
+  const [search, setSearch] = useState("");
+  const [outcomeFilter, setOutcomeFilter] = useState("all");
+  const closedApplications = applications.filter((application) => isClosedOutcome(application));
+  const filteredApplications = closedApplications.filter((application) => {
+    const outcome = getClosedOutcomeLabel(application);
+    const programme = getProgrammeForApplication(application, programs);
+    const matchesOutcome = outcomeFilter === "all" || outcome === outcomeFilter;
+    const searchValue = [
+      application.id,
+      application.programName,
+      programme?.name,
+      application.cohort,
+      programme?.cohort,
+      outcome,
+    ].join(" ").toLocaleLowerCase();
+    return matchesOutcome && searchValue.includes(search.trim().toLocaleLowerCase());
+  });
+  const exportRows = getClosedOutcomeExportRows(filteredApplications, programs);
+  const exportCsv = () => {
+    const headers = ["Case ID", "Programme", "Cohort", "Outcome", "Last updated"];
+    const csv = [headers, ...exportRows.map((row) => [
+      row.caseId,
+      row.programme,
+      row.cohort,
+      row.outcome,
+      row.lastUpdated,
+    ])]
+      .map((row) => row.map((value) => `"${String(value ?? "").replaceAll('"', '""')}"`).join(","))
+      .join("\r\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `azania-closed-outcomes-${new Date().toISOString().slice(0, 10)}.csv`;
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const outcomeCounts = {
+    unsuccessful: closedApplications.filter((application) => getClosedOutcomeLabel(application) === "Unsuccessful").length,
+    declined: closedApplications.filter((application) => getClosedOutcomeLabel(application) === "Offer declined").length,
+    forfeited: closedApplications.filter((application) => getClosedOutcomeLabel(application) === "Forfeited").length,
+  };
+
+  return (
+    <div className="page-stack">
+      <div className="page-intro"><div><p className="eyebrow">READ-ONLY CASE REGISTER</p><h2>Closed outcomes</h2><p>Search finalized unsuccessful, declined and forfeited programme choices. This archive does not reopen or edit closed admissions decisions.</p></div><button type="button" className="button button-outline" onClick={exportCsv} disabled={!exportRows.length}><ArrowDownToLine size={16} /> Export filtered register</button></div>
+      <div className="stat-grid admin-stat-grid">
+        <StatCard label="Closed programme choices" value={String(closedApplications.length)} icon={FileCheck2} tone="blue" />
+        <StatCard label="Unsuccessful" value={String(outcomeCounts.unsuccessful)} icon={X} tone="gold" />
+        <StatCard label="Offer declined" value={String(outcomeCounts.declined)} icon={ArrowLeft} tone="lavender" />
+        <StatCard label="Forfeited alternatives" value={String(outcomeCounts.forfeited)} icon={CheckCircle2} tone="green" />
+      </div>
+      <section className="panel table-panel">
+        <div className="table-toolbar">
+          <PanelHeading eyebrow="FINALIZED DISPOSITIONS" title={`${filteredApplications.length} of ${closedApplications.length} cases`} />
+          <div className="inline-actions">
+            <label className="search-field"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Case ID, programme or cohort" aria-label="Search closed outcomes" /></label>
+            <label className="search-field"><span className="sr-only">Filter closed outcomes</span><select value={outcomeFilter} onChange={(event) => setOutcomeFilter(event.target.value)}><option value="all">All outcomes</option><option value="Unsuccessful">Unsuccessful</option><option value="Offer declined">Offer declined</option><option value="Forfeited">Forfeited</option></select></label>
+          </div>
+        </div>
+        <div className="table-scroll"><table><thead><tr><th>Application ID</th><th>Programme</th><th>Cohort</th><th>Outcome</th><th>Last updated</th><th>Record</th></tr></thead><tbody>
+          {filteredApplications.map((application) => {
+            const programme = getProgrammeForApplication(application, programs);
+            return <tr key={application.id}>
+              <td><strong>{application.id}</strong></td>
+              <td>{programme?.name || application.programName || "Unlinked programme"}</td>
+              <td>{application.cohort || programme?.cohort || "—"}</td>
+              <td><span className="status-pill status-neutral">{getClosedOutcomeLabel(application)}</span></td>
+              <td>{formatDate(application.updatedAt)}</td>
+              <td><button type="button" className="table-link" onClick={() => onOpenApplicationStage(application.id, "closed")}>View case <ArrowRight size={13} /></button></td>
+            </tr>;
+          })}
+          {!filteredApplications.length && <tr><td colSpan="6" className="empty-table">{closedApplications.length ? "No closed outcomes match these filters." : "No finalized outcomes have been recorded."}</td></tr>}
+        </tbody></table></div>
+      </section>
+      <p className="page-footnote">The CSV export is intentionally limited to case ID, programme, cohort, outcome and last-updated date. It excludes names, email addresses, source form fields, reviewer notes, assessment responses and private documents.</p>
+    </div>
+  );
+}
+
+function AdminRegistration({ applications, programs, onOpenApplicationStage }) {
+  const [search, setSearch] = useState("");
+  const registrationCases = applications
+    .filter((application) => application.workflowStage === "enrolled")
+    .filter((application) => [
+      application.id,
+      application.applicantName,
+      application.applicantEmail,
+      application.programName,
+      application.status,
+    ].some((value) => String(value || "").toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())));
+  const activeCount = applications.filter((application) => application.workflowStage === "enrolled").length;
+  const stageCounts = countApplicationQueueStages(applications);
+  return (
+    <div className="page-stack">
+      <div className="page-intro"><div><p className="eyebrow">ENROLMENT HANDOFF</p><h2>Registration</h2><p>Track cases whose accepted offer has moved into the registration stage. Registration and orientation details remain managed through the current institute process.</p></div><span className="count-pill">{activeCount} in progress</span></div>
+      <div className="stat-grid admin-stat-grid">
+        <StatCard label="Registration in progress" value={String(activeCount)} icon={BadgeCheck} tone="green" />
+        <StatCard label="Applications at offer stage" value={String(stageCounts.offer)} icon={Activity} tone="gold" />
+        <StatCard label="Closed admission cases" value={String(stageCounts.closed)} icon={CheckCircle2} tone="blue" />
+        <StatCard label="Current workflow" value="Offer → Registration" icon={ClipboardList} tone="lavender" />
+      </div>
+      <section className="panel table-panel">
+        <div className="table-toolbar"><PanelHeading eyebrow="ACTIVE REGISTRATION CASES" title={`${registrationCases.length} of ${activeCount} registrations`} /><label className="search-field"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search learner or programme" aria-label="Search registration cases" /></label></div>
+        <div className="table-scroll"><table><thead><tr><th>Learner</th><th>Programme</th><th>Cohort</th><th>Registration status</th><th>Last updated</th><th>Case</th></tr></thead><tbody>
+          {registrationCases.map((application) => <tr key={application.id}><td><strong>{application.applicantName || "Name not provided"}</strong><small>{application.applicantEmail || application.id}</small></td><td>{application.programName || programs.find((program) => program.id === application.programId)?.name || "Programme to be matched"}</td><td>{cohortForApplication(application, programs) || "—"}</td><td><span className={`status-pill status-${statusClass(application.status)}`}>{humanize(application.status || "Registration in progress")}</span></td><td>{formatDate(application.updatedAt)}</td><td><button type="button" className="table-link" onClick={() => onOpenApplicationStage(application.id, "enrolled")}>Open case <ArrowRight size={13} /></button></td></tr>)}
+          {!registrationCases.length && <tr><td colSpan="6" className="empty-table">{activeCount ? "No registration cases match this search." : "No accepted offers have entered registration yet."}</td></tr>}
+        </tbody></table></div>
+      </section>
+      <p className="page-footnote">The registration queue is a read-only view over the existing application stage. Opening a case continues the established application timeline without creating duplicate records.</p>
+    </div>
+  );
+}
+
+function AdminPayments({ payments, applications, user, runAction, downloadPrivateFile }) {
   const updatePayment = (payment, status) => runAction(async () => {
-    await updateDoc(doc(db, "payments", payment.id), {
-      status,
-      reviewedAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    const application = applications.find((item) => item.id === payment.applicationId);
-    if (application) await addTimelineEvent({
-      applicationId: application.id,
-      actorUid: auth.currentUser.uid,
-      actorName: auth.currentUser.displayName || auth.currentUser.email,
-      action: `payment-${status}`,
-      summary: `Payment ${formatMoney(payment.amount)} marked ${status}`,
+    if (!["verified", "rejected"].includes(status)) throw new Error("Choose a supported payment review decision.");
+    if (!payment.applicationId) throw new Error("This payment is not linked to an application and cannot be reviewed.");
+    const paymentRef = doc(db, "payments", payment.id);
+    const applicationRef = doc(db, "applications", payment.applicationId);
+    const timelineRef = doc(collection(db, "applications", payment.applicationId, "timeline"));
+    await runTransaction(db, async (transaction) => {
+      const [paymentSnapshot, applicationSnapshot] = await Promise.all([
+        transaction.get(paymentRef),
+        transaction.get(applicationRef),
+      ]);
+      if (!paymentSnapshot.exists() || paymentSnapshot.data().status !== "submitted") {
+        throw new Error("This payment was already reviewed. Refresh the queue before making another decision.");
+      }
+      if (!applicationSnapshot.exists()) throw new Error("The linked application no longer exists.");
+      transaction.update(paymentRef, {
+        status,
+        reviewedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      transaction.set(timelineRef, {
+        actorUid: user.uid,
+        actorName: user.displayName || user.email,
+        action: `payment-${status}`,
+        summary: `Payment ${formatMoney(paymentSnapshot.data().amount)} marked ${status}`,
+        createdAt: serverTimestamp(),
+      });
     });
   }, `Payment marked ${status}.`);
   const submitted = payments.filter((payment) => payment.status === "submitted");
@@ -6684,8 +7434,10 @@ function AdminAidRequests({ requests, applications, runAction }) {
   );
 }
 
-function AdminSupportQueue({ tickets, user, runAction }) {
-  const [selectedId, setSelectedId] = useState("");
+function AdminSupportQueue({ tickets, user, runAction, navigationTarget }) {
+  const [selectedId, setSelectedId] = useState(
+    navigationTarget?.kind === "ticket" ? navigationTarget.recordId : "",
+  );
   const selected = tickets.find((ticket) => ticket.id === selectedId);
   const replies = useLiveCollection("supportTickets", selectedId, "replies");
   const [message, setMessage] = useState("");
@@ -7132,9 +7884,13 @@ function AccessDeniedScreen({ email, onSignOut }) {
   );
 }
 
-function StatCard({ label, value, icon: Icon, tone }) {
+function StatCard({ label, value, icon: Icon, tone, onClick }) {
   const IconComponent = Icon;
-  return <div className={`stat-card tone-${tone}`}><span className="stat-icon"><IconComponent size={19} /></span><span className="stat-label">{label}</span><strong>{value}</strong></div>;
+  const className = `stat-card tone-${tone}${onClick ? " stat-card-action" : ""}`;
+  const content = <><span className="stat-icon"><IconComponent size={19} /></span><span className="stat-label">{label}</span><strong>{value}</strong>{onClick && <span className="stat-card-hint">Open queue <ArrowRight size={13} /></span>}</>;
+  return onClick
+    ? <button type="button" className={className} onClick={onClick}>{content}</button>
+    : <div className={className}>{content}</div>;
 }
 
 function PanelHeading({ eyebrow, title, action, onAction }) {
@@ -7149,9 +7905,12 @@ function Readback({ label, value }) {
   return <div className="readback"><span>{label}</span><strong>{value || "Not provided"}</strong></div>;
 }
 
-function QueueLine({ icon: Icon, label, value }) {
+function QueueLine({ icon: Icon, label, value, onClick }) {
   const IconComponent = Icon;
-  return <div className="queue-line"><span className="queue-icon"><IconComponent size={17} /></span><span>{label}</span><strong>{value}</strong></div>;
+  const content = <><span className="queue-icon"><IconComponent size={17} /></span><span>{label}</span><strong>{value}</strong>{onClick && <ArrowRight className="queue-arrow" size={14} />}</>;
+  return onClick
+    ? <button type="button" className="queue-line queue-line-action" onClick={onClick}>{content}</button>
+    : <div className="queue-line">{content}</div>;
 }
 
 function Avatar({ src, name, large = false }) {
