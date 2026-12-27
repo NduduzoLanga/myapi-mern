@@ -141,6 +141,36 @@ service cloud.firestore {
         && getAfter(claimedApplicationPath).data.invitationStatus == 'claimed';
     }
 
+    function invitedLinkedSiblingClaimed(applicationId, uid, email) {
+      let profilePath = /databases/$(database)/documents/users/$(uid);
+      let profile = getAfter(profilePath).data;
+      let invitation = getAfter(invitationPath(profile.invitationId)).data;
+      let invitedApplication = getAfter(applicationPath(invitation.applicationId)).data;
+      return verified()
+        && existsAfter(profilePath)
+        && profile.uid == uid
+        && profile.email == email
+        && profile.portalAccess == true
+        && profile.invitationId is string
+        && invitedAccountClaimed(profile.invitationId, uid, email)
+        && invitation.applicationId != applicationId
+        && invitation.applicationGroupId == resource.data.applicationGroupId
+        && invitation.applicationIdsToClaim.hasAny([applicationId])
+        && resource.data.applicantUid == null
+        && resource.data.applicantEmail == email
+        && resource.data.workflowStage == 'affordability'
+        && resource.data.relatedApplicationIds.hasAll([applicationId, invitation.applicationId])
+        && invitedApplication.applicationGroupId == resource.data.applicationGroupId
+        && invitedApplication.relatedApplicationIds.hasAll([applicationId])
+        && request.resource.data.applicantUid == uid
+        && request.resource.data.claimedAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'applicantUid', 'claimedAt', 'updatedAt'
+        ])
+        && validApplication(request.resource.data);
+    }
+
     function hasParticipantAccess(uid) {
       let profilePath = /databases/$(database)/documents/users/$(uid);
       let profile = get(profilePath).data;
@@ -383,7 +413,10 @@ service cloud.firestore {
           'screeningScores', 'screeningScore', 'source', 'reference',
           'financialProofRequired', 'claimedAt', 'invitationId', 'invitationStatus',
           'assessmentDefinitionId', 'sourceFields', 'offerDecision',
-          'offerDecisionAt', 'offerDecisionBy', 'createdAt', 'updatedAt'
+          'offerDecisionAt', 'offerDecisionBy', 'offerDecisionFeedback',
+          'offerOutcomeEmailStatus', 'offerOutcomeEmailAttemptAt', 'offerOutcomeEmailSentAt',
+          'lastActiveStage', 'registrationPathway', 'lmsAccessEnabled', 'rewardsCenterEnabled',
+          'createdAt', 'updatedAt'
         ])
         && (data.applicantUid == null || data.applicantUid is string)
         && data.applicantName is string
@@ -464,6 +497,19 @@ service cloud.firestore {
         && (!('offerDecisionAt' in data) || data.offerDecisionAt is timestamp)
         && (!('offerDecisionBy' in data)
           || (data.offerDecisionBy is string && data.offerDecisionBy.size() <= 128))
+        && (!('offerDecisionFeedback' in data)
+          || (data.offerDecisionFeedback is string && data.offerDecisionFeedback.size() <= 240))
+        && (!('offerOutcomeEmailStatus' in data)
+          || data.offerOutcomeEmailStatus in ['pending', 'sending', 'sent', 'failed'])
+        && (!('offerOutcomeEmailAttemptAt' in data) || data.offerOutcomeEmailAttemptAt is timestamp)
+        && (!('offerOutcomeEmailSentAt' in data) || data.offerOutcomeEmailSentAt is timestamp)
+        && (!('lastActiveStage' in data)
+          || data.lastActiveStage in [
+            'screening', 'affordability', 'assessment', 'review', 'offer', 'enrolled'
+          ])
+        && (!('registrationPathway' in data) || validRegistrationPathway(data.registrationPathway))
+        && (!('lmsAccessEnabled' in data) || data.lmsAccessEnabled is bool)
+        && (!('rewardsCenterEnabled' in data) || data.rewardsCenterEnabled is bool)
         && (!('sourceFields' in data)
           || (data.sourceFields is map && data.sourceFields.size() <= 50))
         && data.createdAt is timestamp
@@ -478,7 +524,8 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'applicationId', 'targetEmail', 'applicantName', 'status',
           'expiresAt', 'createdBy', 'createdAt', 'updatedAt',
-          'sentAt', 'claimedUid', 'claimedAt', 'decision', 'resendOf'
+          'sentAt', 'claimedUid', 'claimedAt', 'decision', 'resendOf',
+          'applicationGroupId', 'applicationIdsToClaim'
         ])
         && data.applicationId is string
         && data.applicationId.size() > 0
@@ -496,6 +543,16 @@ service cloud.firestore {
         && data.updatedAt is timestamp
         && (!('sentAt' in data) || data.sentAt is timestamp)
         && (!('decision' in data) || data.decision in ['approved', 'waitlisted'])
+        && (!('applicationGroupId' in data)
+          || (data.applicationGroupId is string && data.applicationGroupId.size() <= 128))
+        && (!('applicationIdsToClaim' in data)
+          || (data.applicationIdsToClaim is list
+            && data.applicationIdsToClaim.size() >= 2
+            && data.applicationIdsToClaim.size() <= 2
+            && data.applicationIdsToClaim[0] is string
+            && data.applicationIdsToClaim[1] is string
+            && data.applicationIdsToClaim.hasAll([data.applicationId])
+            && data.applicationGroupId is string))
         && (!('resendOf' in data)
           || (data.resendOf is string
             && data.resendOf.matches('^[A-Za-z0-9_-]{32,64}$')))
@@ -520,6 +577,12 @@ service cloud.firestore {
         && linkedApplication.applicantUid == null
         && linkedApplication.applicantEmail == data.targetEmail
         && linkedApplication.invitationId == invitationId
+        && (!('applicationIdsToClaim' in data)
+          || (data.applicationGroupId == linkedApplication.applicationGroupId
+            && linkedApplication.relatedApplicationIds is list
+            && linkedApplication.relatedApplicationIds.size() == data.applicationIdsToClaim.size()
+            && linkedApplication.relatedApplicationIds.hasAll(data.applicationIdsToClaim)
+            && data.applicationIdsToClaim.hasAll(linkedApplication.relatedApplicationIds)))
         && ((linkedApplication.workflowStage == 'screening'
             && linkedApplication.screeningScores.size() == 5
             && !('resendOf' in data))
@@ -609,11 +672,14 @@ service cloud.firestore {
           || (data.sectionFeedback is list
             && data.sectionFeedback.size() == 3
             && validAssessmentFeedbackSection(data.sectionFeedback[0])
-            && data.sectionFeedback[0].title == 'Systems & Spatial Abstraction'
             && validAssessmentFeedbackSection(data.sectionFeedback[1])
-            && data.sectionFeedback[1].title == 'Quantitative & Data Sensemaking'
             && validAssessmentFeedbackSection(data.sectionFeedback[2])
-            && data.sectionFeedback[2].title == 'Algorithmic & Programmatic Logic'))
+            && ((data.sectionFeedback[0].title == 'Mathematics & Patterns'
+                  && data.sectionFeedback[1].title == 'Language & Comprehension'
+                  && data.sectionFeedback[2].title == 'Cognition & Problem-Solving')
+              || (data.sectionFeedback[0].title == 'Systems & Spatial Abstraction'
+                  && data.sectionFeedback[1].title == 'Quantitative & Data Sensemaking'
+                  && data.sectionFeedback[2].title == 'Algorithmic & Programmatic Logic'))))
         && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128))
         && (!('requestedAt' in data) || data.requestedAt is timestamp)
         && (!('completedAt' in data) || data.completedAt is timestamp)
@@ -624,6 +690,20 @@ service cloud.firestore {
           || (data.sharedAssessmentApplicationId is string
             && data.sharedAssessmentApplicationId.matches('^[A-Za-z0-9_-]{1,128}$')))
         && data.updatedAt is timestamp;
+    }
+
+    function validAssessmentRetakeRequest(data) {
+      return data.keys().hasAll(['status', 'updatedAt'])
+        && data.keys().hasOnly([
+          'mode', 'date', 'time', 'venue', 'status', 'requestedAt',
+          'gradeAggregate', 'result', 'updatedBy', 'updatedAt', 'completedAt', 'submittedAt',
+          'resultPublished', 'retakeRequested', 'retakeRequestedAt',
+          'sharedAssessmentApplicationId', 'sectionFeedback'
+        ])
+        && data.status == 'retake-available'
+        && data.retakeRequested == true
+        && data.updatedAt is timestamp
+        && (!('retakeRequestedAt' in data) || data.retakeRequestedAt is timestamp);
     }
 
     function validAssessmentReview(data) {
@@ -780,6 +860,46 @@ service cloud.firestore {
         && data.acknowledgements[3] == true;
     }
 
+    function validRegistrationPathwayEntry(entry) {
+      return entry is map
+        && entry.keys().hasAll(['status', 'programmeOrReason', 'confirmedBy', 'confirmedAt'])
+        && entry.keys().hasOnly(['status', 'programmeOrReason', 'confirmedBy', 'confirmedAt'])
+        && entry.status in ['pending', 'confirmed', 'not-required']
+        && entry.programmeOrReason is string
+        && entry.programmeOrReason.size() <= 160
+        && entry.confirmedBy is string
+        && entry.confirmedBy.size() <= 128
+        && ((entry.status == 'pending'
+            && entry.confirmedBy == ''
+            && entry.confirmedAt == null)
+          || (entry.status in ['confirmed', 'not-required']
+            && entry.programmeOrReason.size() > 0
+            && entry.confirmedBy.size() > 0
+            && entry.confirmedAt is timestamp));
+    }
+
+    function validRegistrationPathway(data) {
+      return data is map
+        && data.keys().hasAll([
+          'foundation', 'mainSpecialization', 'specializationFoundation'
+        ])
+        && data.keys().hasOnly([
+          'foundation', 'mainSpecialization', 'specializationFoundation'
+        ])
+        && validRegistrationPathwayEntry(data.foundation)
+        && validRegistrationPathwayEntry(data.mainSpecialization)
+        && validRegistrationPathwayEntry(data.specializationFoundation);
+    }
+
+    function registrationPathwayReady(applicationId, data) {
+      return data.workflowStage == 'enrolled'
+        && hasAcceptedOffer(applicationId)
+        && 'registrationPathway' in data
+        && data.registrationPathway.foundation.status in ['confirmed', 'not-required']
+        && data.registrationPathway.mainSpecialization.status in ['confirmed', 'not-required']
+        && data.registrationPathway.specializationFoundation.status in ['confirmed', 'not-required'];
+    }
+
     function validOffer(data) {
       return data.keys().hasAll([
           'totalProgramCost', 'registrationFee', 'monthlyInstallment',
@@ -795,7 +915,8 @@ service cloud.firestore {
           'monthlySupportAmount', 'monthlySupportMonths', 'paymentSchedule',
           'aidSummary', 'eligibilitySummary', 'offerDecision', 'offerEmailStatus',
           'offerEmailSentAt', 'applicantSignature', 'acknowledgements',
-          'paymentDueDay', 'paymentMethodLabel', 'paymentInstructions'
+          'paymentDueDay', 'paymentMethodLabel', 'paymentInstructions',
+          'registrationPaid', 'registrationPaidAt'
         ])
         && data.totalProgramCost is number
         && data.totalProgramCost >= 0
@@ -819,6 +940,8 @@ service cloud.firestore {
           || (data.paymentMethodLabel is string && data.paymentMethodLabel.size() <= 120))
         && (!('paymentInstructions' in data)
           || (data.paymentInstructions is string && data.paymentInstructions.size() <= 1000))
+        && (!('registrationPaid' in data) || data.registrationPaid is bool)
+        && (!('registrationPaidAt' in data) || data.registrationPaidAt is timestamp)
         && (!('applicantSignature' in data)
           || (data.applicantSignature is string
             && data.applicantSignature.size() >= 3
@@ -892,7 +1015,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'applicantUid', 'applicationId', 'applicantEmail', 'amount',
           'method', 'reference', 'description', 'status', 'createdAt',
-          'proofPath', 'proofFileName', 'reviewedAt', 'updatedAt'
+          'proofPath', 'proofFileName', 'reviewedAt', 'updatedAt', 'paymentPurpose'
         ])
         && data.applicantUid is string
         && data.applicationId is string
@@ -907,11 +1030,46 @@ service cloud.firestore {
         && data.description is string
         && data.description.size() <= 120
         && data.status in ['submitted', 'verified', 'rejected']
+        && (!('paymentPurpose' in data)
+          || data.paymentPurpose in ['registration', 'registration-and-first-tuition', 'tuition'])
         && data.createdAt is timestamp
         && (!('proofPath' in data) || (data.proofPath is string && data.proofPath.size() <= 500))
         && (!('proofFileName' in data) || (data.proofFileName is string && data.proofFileName.size() <= 255))
         && (!('reviewedAt' in data) || data.reviewedAt is timestamp)
         && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function validNewPaymentPurpose(applicationId, data) {
+      let offerPath = /databases/$(database)/documents/applications/$(applicationId)/participant/offer;
+      let offer = get(offerPath).data;
+      let registrationUnpaid = !('registrationPaid' in offer) || offer.registrationPaid == false;
+      return exists(offerPath)
+        && offer.accepted == true
+        && data.paymentPurpose is string
+        && ((offer.registrationPaid == true
+             && data.paymentPurpose == 'tuition')
+         || (registrationUnpaid
+             && offer.registrationFee == 0
+             && data.paymentPurpose == 'tuition')
+         || (registrationUnpaid
+             && offer.registrationFee > 0
+             && data.paymentPurpose == 'registration'
+             && data.amount == offer.registrationFee)
+         || (registrationUnpaid
+             && offer.registrationFee > 0
+             && data.paymentPurpose == 'registration-and-first-tuition'
+             && offer.paymentSchedule is list
+             && offer.paymentSchedule.size() > 0
+             && offer.paymentSchedule[0] is map
+             && offer.paymentSchedule[0].amount is number
+             && data.amount == offer.registrationFee + offer.paymentSchedule[0].amount)
+         || (registrationUnpaid
+             && offer.registrationFee > 0
+             && data.paymentPurpose == 'registration-and-first-tuition'
+             && (!('paymentSchedule' in offer)
+               || !(offer.paymentSchedule is list)
+               || offer.paymentSchedule.size() == 0)
+             && data.amount == offer.registrationFee + offer.monthlyInstallment));
     }
 
     function validTicket(data) {
@@ -1308,9 +1466,20 @@ service cloud.firestore {
         || (verified()
           && hasParticipantAccess(request.auth.uid)
           && resource.data.applicantUid == request.auth.uid);
-      allow create: if isAdmin() && validApplication(request.resource.data);
+      allow create: if isAdmin()
+        && validApplication(request.resource.data)
+        && (!('lmsAccessEnabled' in request.resource.data)
+          || request.resource.data.lmsAccessEnabled == false)
+        && (!('rewardsCenterEnabled' in request.resource.data)
+          || request.resource.data.rewardsCenterEnabled == false);
       allow update: if (isAdmin()
           && validApplication(request.resource.data)
+          && (!('lmsAccessEnabled' in request.resource.data)
+            || request.resource.data.lmsAccessEnabled != true
+            || registrationPathwayReady(applicationId, request.resource.data))
+          && (!('rewardsCenterEnabled' in request.resource.data)
+            || request.resource.data.rewardsCenterEnabled != true
+            || registrationPathwayReady(applicationId, request.resource.data))
           && request.resource.data.createdAt == resource.data.createdAt)
         || (verified()
           && resource.data.applicantUid == null
@@ -1323,6 +1492,7 @@ service cloud.firestore {
           ])
           && validApplication(request.resource.data)
           && invitedAccountClaimed(resource.data.invitationId, request.auth.uid, request.auth.token.email))
+        || invitedLinkedSiblingClaimed(applicationId, request.auth.uid, request.auth.token.email)
         || (verified()
           && ownsApplication(applicationId)
           && validApplication(request.resource.data)
@@ -1392,15 +1562,17 @@ service cloud.firestore {
         allow update: if section == 'assessment'
           && ownsApplication(applicationId)
           && applicationAtStage(applicationId, ['assessment'])
-          && validAssessment(request.resource.data)
           && ((resource.data.status == 'requested'
               && request.resource.data.status == 'requested'
+              && validAssessment(request.resource.data)
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
                 'mode', 'date', 'time', 'venue', 'updatedAt'
               ]))
             || (resource.data.status == 'retake-available'
               && request.resource.data.status == 'retake-available'
-              && resource.data.retakeRequested != true
+              && validAssessmentRetakeRequest(request.resource.data)
+              && (!('retakeRequested' in resource.data)
+                || resource.data.retakeRequested != true)
               && request.resource.data.retakeRequested == true
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
                 'retakeRequested', 'retakeRequestedAt'
@@ -1506,6 +1678,7 @@ service cloud.firestore {
         && request.resource.data.applicantEmail == request.auth.token.email
         && request.resource.data.status == 'submitted'
         && applicationAtStage(request.resource.data.applicationId, ['offer', 'enrolled'])
+        && validNewPaymentPurpose(request.resource.data.applicationId, request.resource.data)
         && hasAcceptedOffer(request.resource.data.applicationId);
       allow update: if isAdmin()
         && validPayment(request.resource.data)

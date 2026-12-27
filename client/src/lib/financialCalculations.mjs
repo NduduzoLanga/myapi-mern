@@ -2,6 +2,95 @@ const money = (value) => Math.round((Number(value) || 0) * 100) / 100;
 const cents = (value) => Math.round((Number(value) || 0) * 100);
 const AID_TYPES = new Set(["tuition-once-off", "monthly-tuition-support", "registration-waiver"]);
 
+export function prepareOfferAidDecisions(requests = [], drafts = {}, program = {}) {
+  const errors = [];
+  const preparedRequests = requests.map((request) => {
+    const draft = drafts[request.id] || {};
+    const previousDecision = ["approved", "partially-approved"].includes(request.status)
+      ? "approve"
+      : request.status === "declined"
+        ? "decline"
+        : "";
+    const decision = draft.decision || previousDecision;
+    const awardType = draft.type || request.awardType || "tuition-once-off";
+    const requestedCents = cents(request.requestedAmount);
+    const amountCents = cents(draft.amount ?? request.approvedAmount ?? (
+      request.status === "approved" ? request.requestedAmount : 0
+    ));
+    const approvedMonths = Number(draft.months ?? request.approvedMonths);
+
+    if (!decision) {
+      errors.push(`Choose approve or decline for aid request ${request.id}.`);
+      return { ...request };
+    }
+    if (!["approve", "decline"].includes(decision)) {
+      errors.push(`Choose a valid decision for aid request ${request.id}.`);
+      return { ...request };
+    }
+    if (!AID_TYPES.has(awardType)) {
+      errors.push(`Choose a valid award type for aid request ${request.id}.`);
+      return { ...request };
+    }
+    if (!Number.isFinite(requestedCents) || requestedCents <= 0) {
+      errors.push(`Aid request ${request.id} has an invalid requested amount.`);
+      return { ...request };
+    }
+    if (decision === "decline") {
+      return {
+        ...request,
+        decision,
+        status: "declined",
+        approvedAmount: 0,
+        awardType,
+        approvedMonths: null,
+      };
+    }
+    if (!Number.isFinite(amountCents) || amountCents <= 0 || amountCents > requestedCents) {
+      errors.push(`The award for aid request ${request.id} must be greater than zero and no more than the amount requested.`);
+      return { ...request };
+    }
+    if (awardType === "monthly-tuition-support"
+      && (!Number.isInteger(approvedMonths) || approvedMonths < 1 || approvedMonths > 36)) {
+      errors.push(`Monthly support for aid request ${request.id} must cover 1 to 36 months.`);
+    }
+    if (awardType === "monthly-tuition-support" && Number(program.monthlyInstallment) <= 0) {
+      errors.push("Monthly tuition support requires a positive catalogue monthly instalment.");
+    }
+    return {
+      ...request,
+      decision,
+      status: amountCents === requestedCents ? "approved" : "partially-approved",
+      approvedAmount: money(amountCents / 100),
+      awardType,
+      approvedMonths: awardType === "monthly-tuition-support" ? approvedMonths : null,
+    };
+  });
+
+  const tuitionSupportCents = preparedRequests.reduce((sum, request) => (
+    request.status === "approved" || request.status === "partially-approved"
+      ? request.awardType === "registration-waiver"
+        ? sum
+        : sum + cents(request.approvedAmount)
+      : sum
+  ), 0);
+  const registrationSupportCents = preparedRequests.reduce((sum, request) => (
+    request.status === "approved" || request.status === "partially-approved"
+      ? request.awardType === "registration-waiver"
+        ? sum + cents(request.approvedAmount)
+        : sum
+      : sum
+  ), 0);
+
+  if (tuitionSupportCents > cents(program.programCost)) {
+    errors.push("Combined tuition support cannot exceed catalogue tuition.");
+  }
+  if (registrationSupportCents > cents(program.registrationFee)) {
+    errors.push("Combined registration support cannot exceed the catalogue registration fee.");
+  }
+
+  return { requests: preparedRequests, errors };
+}
+
 function getApprovedRequestAmount(request) {
   if (!["approved", "partially-approved"].includes(request.status)) return 0;
   const amount = request.status === "approved" && request.approvedAmount == null
@@ -115,6 +204,19 @@ export function getOfferTotalPayable(offer) {
     ? Math.max(0, Number(offer.netTuition))
     : Math.max(0, (Number(offer?.totalProgramCost) || 0) - (Number(offer?.approvedSupportAmount) || 0));
   return money(netTuition + (Number(offer?.registrationFee) || 0));
+}
+
+export function getUpfrontPaymentOptions(offer = {}) {
+  const registrationCents = Math.max(0, cents(offer.registrationFee));
+  const firstScheduleAmount = Array.isArray(offer.paymentSchedule) && offer.paymentSchedule.length
+    ? offer.paymentSchedule[0]?.amount
+    : offer.monthlyInstallment;
+  const firstTuitionCents = Math.max(0, cents(firstScheduleAmount));
+  return {
+    registrationDue: money(registrationCents / 100),
+    firstTuitionDue: money(firstTuitionCents / 100),
+    combinedDue: money((registrationCents + firstTuitionCents) / 100),
+  };
 }
 
 export function getApplicationOutstandingBalance(applicationId, totalPayable, payments = []) {

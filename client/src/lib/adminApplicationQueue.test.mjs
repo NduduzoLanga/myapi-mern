@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  bundleApplicationCases,
   countApplicationQueueStages,
   filterApplicationQueue,
   getClosedOutcomeExportRows,
@@ -123,6 +124,57 @@ test("sorts the queue by application ID and derives names from source fields or 
   assert.deepEqual(getApplicantNameParts(queue[0]), { firstName: "Ada", surname: "Lovelace" });
   assert.deepEqual(getApplicantNameParts(queue[1]), { firstName: "Grace", surname: "Hopper" });
   assert.deepEqual(getApplicantNameParts(queue[2]), { firstName: "Grace", surname: "Hopper" });
+});
+
+test("bundles linked programme choices before offers and splits them at offer stage", () => {
+  const linkedChoices = [
+    {
+      id: "choice-api",
+      applicationGroupId: "group-1",
+      relatedApplicationIds: ["choice-labs", "choice-api"],
+      applicantEmail: "learner@example.test",
+      programName: "API Core",
+      programChoices: ["API Core", "Technology Labs"],
+      workflowStage: "review",
+    },
+    {
+      id: "choice-labs",
+      applicationGroupId: "group-1",
+      relatedApplicationIds: ["choice-labs", "choice-api"],
+      applicantEmail: "learner@example.test",
+      programName: "Technology Labs",
+      programChoices: ["API Core", "Technology Labs"],
+      workflowStage: "review",
+    },
+  ];
+
+  const bundled = bundleApplicationCases(linkedChoices, linkedChoices, "choice-labs");
+  assert.equal(bundled.length, 1);
+  assert.equal(bundled[0].id, "choice-labs");
+  assert.deepEqual(bundled[0].bundleApplicationIds, ["choice-api", "choice-labs"]);
+  assert.deepEqual(bundled[0].bundleProgrammeNames, ["API Core", "Technology Labs"]);
+  assert.deepEqual(
+    bundled[0].bundleProgrammeChoices.map(({ preferenceOrder, programName }) => [preferenceOrder, programName]),
+    [[1, "API Core"], [2, "Technology Labs"]],
+  );
+  const stageFiltered = bundleApplicationCases([linkedChoices[0]], linkedChoices);
+  assert.equal(stageFiltered.length, 1);
+  assert.deepEqual(stageFiltered[0].bundleProgrammeNames, ["API Core", "Technology Labs"]);
+  const outOfStep = bundleApplicationCases(
+    linkedChoices.map((choice) => ({
+      ...choice,
+      workflowStage: choice.id === "choice-api" ? "screening" : "review",
+    })),
+    linkedChoices.map((choice) => ({
+      ...choice,
+      workflowStage: choice.id === "choice-api" ? "screening" : "review",
+    })),
+  );
+  assert.equal(outOfStep[0].id, "choice-labs");
+  assert.equal(outOfStep[0].workflowStage, "review");
+
+  const offers = linkedChoices.map((choice) => ({ ...choice, workflowStage: "offer" }));
+  assert.deepEqual(bundleApplicationCases(offers, offers).map((choice) => choice.id), ["choice-api", "choice-labs"]);
 });
 
 test("uses website status and deadlines for matching programmes unless an admin override exists", () => {

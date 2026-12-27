@@ -40,13 +40,16 @@ import {
   CircleHelp,
   ClipboardList,
   CreditCard,
+  ExternalLink,
   FileCheck2,
   FileText,
+  Gift,
   GraduationCap,
   HandCoins,
   Headphones,
   LayoutDashboard,
   LoaderCircle,
+  LockKeyhole,
   LogOut,
   Moon,
   Plus,
@@ -81,6 +84,7 @@ import {
   stageProgress,
 } from "../lib/portal";
 import {
+  bundleApplicationCases,
   countApplicationQueueStages,
   filterApplicationQueue,
   getClosedOutcomeExportRows,
@@ -95,16 +99,28 @@ import {
   sortApplicationQueue,
 } from "../lib/adminApplicationQueue.mjs";
 import { getProgramDurationMonths } from "../lib/programDuration";
-import { getPrimaryChoiceApplicationId } from "../lib/primaryChoice";
 import {
   calculateOfferFinancials,
   getApplicationOutstandingBalance,
+  getUpfrontPaymentOptions,
+  prepareOfferAidDecisions,
 } from "../lib/financialCalculations.mjs";
 import {
   buildOfferEligibilitySummary,
+  getOfferPreparationGaps,
   getSchoolSubjectSelection,
   summarizeAppliedAid,
 } from "../lib/offerDetails.mjs";
+import {
+  getApplicationJourneyStage,
+  groupOfferStageChoices,
+} from "../lib/applicationJourney.mjs";
+import {
+  hasRegistrationFeatureAccess,
+  isRegistrationPathwayReady,
+  REGISTRATION_PATHWAY_STEPS,
+} from "../lib/registrationReadiness.mjs";
+import { readAssessmentApiResponse } from "../lib/assessmentApi.mjs";
 
 const PARTICIPANT_TABS = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -148,6 +164,17 @@ function getAidAwardDraft(request) {
       ? request.awardType
       : "tuition-once-off",
     months: String(Number(request.approvedMonths) || 1),
+  };
+}
+
+function getOfferAidAwardDraft(request) {
+  return {
+    ...getAidAwardDraft(request),
+    decision: ["approved", "partially-approved"].includes(request.status)
+      ? "approve"
+      : request.status === "declined"
+        ? "decline"
+        : "",
   };
 }
 
@@ -247,6 +274,7 @@ const ADMISSIONS_API_URL = "https://azania-paragon.vercel.app/api/admissions";
 const CATALOG_API_URL = "https://azania-paragon.institute/api/admissions/catalog";
 const SUPPORT_API_URL = "https://azania-paragon.vercel.app/api/support/tickets";
 const ASSESSMENT_API_URL = "https://azania-paragon.vercel.app/api/admissions/assessment-sessions";
+const LMS_PORTAL_URL = "https://e-skolo.azania-paragon.institute";
 const DRIVE_FILE_LIMIT = 3 * 1024 * 1024;
 const ADMIN_ACKNOWLEDGEMENT_VERSION = "azania-admin-access-v1";
 
@@ -355,14 +383,7 @@ async function requestAssessmentAction(action, payload, currentUser = auth.curre
     },
     body: JSON.stringify({ action, ...payload }),
   });
-  let result;
-  try {
-    result = await response.json();
-  } catch {
-    throw new Error("The assessment service returned an unreadable response.");
-  }
-  if (!response.ok) throw new Error(result.error || "The assessment action could not be completed.");
-  return result;
+  return readAssessmentApiResponse(response);
 }
 
 async function emailApplicantStageFeedback(applicationId, stageId, decision, feedback, currentUser = auth.currentUser) {
@@ -431,6 +452,26 @@ async function requestOfferEmail(applicationId, currentUser = auth.currentUser) 
     throw new Error("The offer email service returned an unreadable response.");
   }
   if (!response.ok) throw new Error(result.error || "The offer email could not be sent.");
+  return result;
+}
+
+async function requestOfferRejectionEmail(applicationId, resend = false, currentUser = auth.currentUser) {
+  if (!currentUser) throw new Error("Sign in again before sending the rejection email.");
+  const response = await fetch(`${ADMISSIONS_API_URL}/stage-feedback`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${await currentUser.getIdToken(true)}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ action: "offer-rejection-email", applicationId, resend }),
+  });
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error("The rejection email service returned an unreadable response.");
+  }
+  if (!response.ok) throw new Error(result.error || "The rejection email could not be sent.");
   return result;
 }
 
@@ -519,8 +560,32 @@ function PortalApp() {
   const hasPortalAccess = (isAdmin && adminProfile?.setupComplete === true)
     || profile?.portalAccess === true;
   const isMasterAdmin = isAdmin && normalizeEmail(user?.email) === MASTER_ADMIN_EMAIL;
-  const selectedTab = isAdmin ? adminTab : activeTab;
-  const setSelectedTab = isAdmin ? setAdminTab : setActiveTab;
+  const registrationApplications = applications.filter((application) => application.workflowStage === "enrolled");
+  const lmsRegistrationApplication = registrationApplications.find((application) => (
+    hasRegistrationFeatureAccess(application, "lms")
+  )) || registrationApplications[0] || null;
+  const rewardsRegistrationApplication = registrationApplications.find((application) => (
+    hasRegistrationFeatureAccess(application, "rewards")
+  )) || registrationApplications[0] || null;
+  const hasLmsAccess = registrationApplications.some((application) => (
+    hasRegistrationFeatureAccess(application, "lms")
+  ));
+  const hasRewardsAccess = registrationApplications.some((application) => (
+    hasRegistrationFeatureAccess(application, "rewards")
+  ));
+  const selectedTab = isAdmin
+    ? adminTab
+    : ((activeTab === "lms" && !hasLmsAccess)
+      || (activeTab === "rewards" && !hasRewardsAccess))
+      ? "dashboard"
+      : activeTab;
+  const setSelectedTab = isAdmin ? setAdminTab : (tab) => {
+    if ((tab === "lms" && !hasLmsAccess) || (tab === "rewards" && !hasRewardsAccess)) {
+      setActiveTab("dashboard");
+      return;
+    }
+    setActiveTab(tab);
+  };
   const linkedApplicationTargets = useMemo(() => {
     if (!user || isAdmin) return [];
     const ownedApplications = applications.filter((application) => application.applicantUid === user.uid);
@@ -870,6 +935,22 @@ function PortalApp() {
     }
   };
 
+  const previewPrivateFile = async (path) => {
+    if (typeof path !== "string" || !path.startsWith("drive:")) {
+      throw new Error("This file is not stored in the admissions Drive.");
+    }
+    const response = await fetch(`${ADMISSIONS_API_URL}/files`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${await auth.currentUser.getIdToken()}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ action: "download", fileId: path.slice("drive:".length) }),
+    });
+    if (!response.ok) throw new Error("The secure file could not be opened.");
+    return URL.createObjectURL(await response.blob());
+  };
+
   const handleSignIn = async ({ email, password }) => {
     setBusy(true);
     setAuthError("");
@@ -975,7 +1056,13 @@ function PortalApp() {
 
   const tabs = isAdmin
     ? ADMIN_TABS.filter((tab) => tab.id !== "master-settings" || isMasterAdmin)
-    : PARTICIPANT_TABS;
+    : [
+      ...PARTICIPANT_TABS,
+      ...(registrationApplications.length ? [
+        { id: "rewards", label: "Rewards Center", icon: Gift, disabled: !hasRewardsAccess },
+        { id: "lms", label: "e-Skolo learning", icon: GraduationCap, disabled: !hasLmsAccess },
+      ] : []),
+    ];
   const handleCommandSelection = (result) => {
     setAdminTab(result.tab);
     if (result.kind !== "navigation") {
@@ -1010,11 +1097,17 @@ function PortalApp() {
                 key={tab.id}
                 type="button"
                 className={`nav-item ${selectedTab === tab.id ? "active" : ""}`}
-                onClick={() => setSelectedTab(tab.id)}
+                onClick={() => {
+                  if (!tab.disabled) setSelectedTab(tab.id);
+                }}
+                disabled={Boolean(tab.disabled)}
+                aria-disabled={tab.disabled ? "true" : undefined}
                 aria-current={selectedTab === tab.id ? "page" : undefined}
+                title={tab.disabled ? "This feature is locked until admissions unlocks it." : undefined}
               >
                 <Icon size={18} />
                 <span>{tab.label}</span>
+                {tab.disabled && <LockKeyhole size={14} aria-hidden="true" />}
                 {count > 0 && (
                   <span className="nav-count" aria-label={`${count} items`}>{count > 99 ? "99+" : count}</span>
                 )}
@@ -1113,11 +1206,14 @@ function PortalApp() {
             programById={programById}
             currentApplication={currentApplication}
             currentProgram={currentProgram}
+            lmsRegistrationApplication={lmsRegistrationApplication}
+            rewardsRegistrationApplication={rewardsRegistrationApplication}
             payments={payments}
             tickets={tickets}
             aidRequests={aidRequests}
             runAction={runAction}
             downloadPrivateFile={downloadPrivateFile}
+            previewPrivateFile={previewPrivateFile}
           />
         )}
       </main>
@@ -1349,12 +1445,14 @@ function NotificationCenter({ items, userId, isAdmin, onNavigate }) {
 function ParticipantWorkspace(props) {
   const {
     tab, user, profile, applications, programs, currentApplication, currentProgram,
-    linkedApplications, payments, tickets, aidRequests, runAction, downloadPrivateFile,
+    linkedApplications, lmsRegistrationApplication, rewardsRegistrationApplication,
+    payments, tickets, aidRequests, runAction, downloadPrivateFile, previewPrivateFile,
   } = props;
   const visibleApplications = [
     ...applications,
     ...linkedApplications.filter((linked) => !applications.some((application) => application.id === linked.id)),
   ];
+  const aidApplications = bundleApplicationCases(visibleApplications, visibleApplications, currentApplication?.id);
   const [aidForm, setAidForm] = useState({ applicationId: "", requestedAmount: "", reason: "" });
   const [supportForm, setSupportForm] = useState({ subject: "", message: "" });
 
@@ -1376,7 +1474,7 @@ function ParticipantWorkspace(props) {
 
   const createAidRequest = async (event) => {
     event.preventDefault();
-    const aidApplication = applications.find((item) => item.id === aidForm.applicationId) || currentApplication;
+    const aidApplication = aidApplications.find((item) => item.id === aidForm.applicationId) || currentApplication;
     if (!aidApplication) return;
     await runAction(async () => {
       await addDoc(collection(db, "financialAidRequests"), {
@@ -1393,6 +1491,10 @@ function ParticipantWorkspace(props) {
   };
 
   switch (tab) {
+    case "lms":
+      return <RegistrationFeaturePage feature="lms" application={lmsRegistrationApplication} />;
+    case "rewards":
+      return <RegistrationFeaturePage feature="rewards" application={rewardsRegistrationApplication} />;
     case "applications":
       return (
         <ApplicationsPage
@@ -1400,6 +1502,8 @@ function ParticipantWorkspace(props) {
           programs={programs}
           user={user}
           runAction={runAction}
+          preferredApplicationId={currentApplication?.id}
+          previewPrivateFile={previewPrivateFile}
         />
       );
     case "payments":
@@ -1417,13 +1521,13 @@ function ParticipantWorkspace(props) {
       return (
         <FinancialAidPage
           requests={aidRequests}
-          applications={applications}
-          selectedApplication={applications.find((item) => item.id === aidForm.applicationId) || currentApplication}
+          applications={aidApplications}
+          selectedApplication={aidApplications.find((item) => item.id === aidForm.applicationId) || currentApplication}
           form={aidForm}
           setForm={setAidForm}
           onSubmit={createAidRequest}
           hasApplication={Boolean(currentApplication)}
-          canApply={(applications.find((item) => item.id === aidForm.applicationId) || currentApplication)?.workflowStage !== "screening"}
+          canApply={(aidApplications.find((item) => item.id === aidForm.applicationId) || currentApplication)?.workflowStage !== "screening"}
         />
       );
     case "help":
@@ -1462,7 +1566,87 @@ function ParticipantWorkspace(props) {
   }
 }
 
+function RegistrationFeaturePage({ feature, application }) {
+  const isLms = feature === "lms";
+  const enabled = hasRegistrationFeatureAccess(application, feature);
+  return (
+    <div className="page-stack registration-feature-page">
+      <div className="page-intro">
+        <div>
+          <p className="eyebrow">REGISTRATION BENEFIT</p>
+          <h2>{isLms ? "e-Skolo learning" : "Rewards Center"}</h2>
+          <p>{isLms
+            ? "Your learning space is available through the institute's e-Skolo platform."
+            : "Your learner rewards and recognition will be collected here."}</p>
+        </div>
+        <span className={`status-pill ${enabled ? "status-approved" : "status-neutral"}`}>
+          {enabled ? "Access unlocked" : "Locked by admissions"}
+        </span>
+      </div>
+      <section className="panel registration-feature-card">
+        <span className="registration-feature-icon">{isLms ? <GraduationCap size={24} /> : <Gift size={24} />}</span>
+        <div>
+          <p className="eyebrow">{application?.programName || "Registration record"}</p>
+          <h3>{isLms ? "Continue your learning journey" : "Recognition grows with your progress"}</h3>
+          <p>{enabled
+            ? isLms
+              ? "Your registration pathway is confirmed and admissions has unlocked the e-Skolo link."
+              : "Admissions has unlocked the Rewards Center for your registered learner profile."
+            : "Admissions will unlock this feature after confirming your registration pathway."}</p>
+          {isLms && enabled && (
+            <div className="registration-sso-note" role="note">
+              This opens the e-Skolo sign-in page. Seamless single sign-on requires the LMS identity handoff to be connected.
+            </div>
+          )}
+          {enabled && isLms && (
+            <a className="button button-primary" href={LMS_PORTAL_URL} target="_blank" rel="noreferrer">
+              Open e-Skolo <ExternalLink size={16} />
+            </a>
+          )}
+          {enabled && !isLms && (
+            <p className="field-note">The access gate is active. Rewards and eligibility content will appear here when the institute configures the catalogue.</p>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function getApplicantStanding(application, assessment, offerAccepted, affordabilitySubmitted = false) {
+  const stage = application?.workflowStage || "screening";
+  if (offerAccepted || stage === "enrolled") {
+    return humanize(application?.status || "Registration in progress");
+  }
+  if (stage === "affordability") {
+    return affordabilitySubmitted
+      ? "Affordability received · awaiting review"
+      : "Affordability declaration in progress";
+  }
+  if (stage === "assessment") {
+    if (assessment?.status === "scheduled") return "Assessment scheduled";
+    if (assessment?.status === "requested") return "Assessment booking requested";
+    if (assessment?.status === "submitted") return "Assessment submitted · awaiting feedback";
+    if (assessment?.status === "completed") {
+      return assessment.resultPublished
+        ? "Assessment decision recorded"
+        : "Assessment completed · awaiting feedback";
+    }
+    if (assessment?.status === "retake-available") {
+      return assessment.retakeRequested ? "Retake requested" : "Retake available";
+    }
+    return "Assessment booking available";
+  }
+  if (stage === "review") return "Application under review";
+  if (stage === "offer") {
+    if (application?.offerDecision === "waitlisted") return "Offer waitlist";
+    return assessment?.status === "completed" ? "Offer outcome pending" : "Application review complete";
+  }
+  if (stage === "screening") return "Initial screening in progress";
+  return humanize(application?.status || APPLICATION_STAGE_LABELS[stage] || "In progress");
+}
+
 function ApplicantDashboard({ user, profile, applications, programs, program, application, payments, tickets, aidRequests }) {
+  const applicationCases = bundleApplicationCases(applications, applications, application?.id);
   const offer = useLiveDoc("applications", application?.id, "participant", "offer");
   const affordability = useLiveDoc("applications", application?.id, "participant", "affordability");
   const assessment = useLiveDoc("applications", application?.id, "participant", "assessment");
@@ -1509,6 +1693,16 @@ function ApplicantDashboard({ user, profile, applications, programs, program, ap
       description: "Complete your affordability declaration and tell admissions who will be responsible for fees.",
       button: "Continue application",
     }
+    : stage === "assessment" && assessment?.status === "retake-available"
+      ? {
+        title: assessment.retakeRequested
+          ? "Your retake request is recorded"
+          : "A retake is available",
+        description: assessment.retakeRequested
+          ? "Admissions will confirm the new booking and email the access details."
+          : "Request the available retake in My Applications so admissions can confirm a new booking.",
+        button: "View retake status",
+      }
     : stage === "assessment" && assessment?.status === "scheduled"
       ? {
         title: "Entrance assessment scheduled",
@@ -1538,6 +1732,7 @@ function ApplicantDashboard({ user, profile, applications, programs, program, ap
         title: "Schedule your entrance assessment",
         description: "Choose an available assessment time and review the booking details.",
         button: "Schedule assessment",
+            cue: "Booking window open · choose a future date and time.",
       }
       : stage === "offer" && !offerAccepted
         ? {
@@ -1576,17 +1771,12 @@ function ApplicantDashboard({ user, profile, applications, programs, program, ap
                 description: "Review the latest standing and next steps for this application.",
                 button: "View application",
               };
-  const applicationStanding = offerAccepted || stage === "enrolled"
-    ? humanize(application.status || "Registration in progress")
-    : stage === "affordability" && affordability?.status === "submitted"
-      ? "Affordability received"
-      : stage === "review"
-        ? "Under review"
-        : stage === "offer" && application.offerDecision === "waitlisted"
-          ? "Waitlisted"
-          : stage === "offer"
-            ? offer?.status === "presented" ? "Offer issued" : "Outcome pending"
-            : humanize(application.status || APPLICATION_STAGE_LABELS[stage] || "In progress");
+  const applicationStanding = getApplicantStanding(
+    application,
+    assessment,
+    offerAccepted,
+    affordability?.status === "submitted",
+  );
 
   return (
     <div className="page-stack">
@@ -1599,7 +1789,12 @@ function ApplicantDashboard({ user, profile, applications, programs, program, ap
             <span>{isClosed ? "Application outcome recorded" : `Application journey · Step ${Math.max(1, STAGE_ORDER.indexOf(stage) + 1)} of ${STAGE_ORDER.length}`}</span>
             <strong>{progress}%</strong>
           </div>
-          <div className="progress-track"><span style={{ width: `${progress}%` }} /></div>
+          <div className="progress-momentum">
+            <div className="progress-ring" style={{ "--progress": `${progress * 3.6}deg` }} aria-label={`${progress}% complete`}>
+              <span>{progress}%</span>
+            </div>
+            <div className="progress-track"><span style={{ width: `${progress}%` }} /></div>
+          </div>
         </div>
         <div className="banner-art"><div className="banner-art-core"><GraduationCap size={42} /></div><div className="reviewer-badge"><strong>Admissions Team</strong><span>Avg response under 24h</span></div></div>
       </section>
@@ -1610,6 +1805,7 @@ function ApplicantDashboard({ user, profile, applications, programs, program, ap
           <span className="eyebrow">YOUR NEXT ACTION</span>
           <h3 id="dashboard-next-action-title">{nextAction.title}</h3>
           <p>{nextAction.description}</p>
+          {nextAction.cue && <span className="dashboard-next-action-cue"><CalendarDays size={13} /> {nextAction.cue}</span>}
         </div>
         <button
           type="button"
@@ -1621,10 +1817,10 @@ function ApplicantDashboard({ user, profile, applications, programs, program, ap
       </section>
 
       <div className="stat-grid">
-        <div className="status-stat-card"><StatCard label="Application standing" value={applicationStanding} icon={ClipboardList} tone="green" /><span className="stat-sub-label">{offerAccepted || stage === "enrolled" ? "Registration stage" : "Current workflow stage"}</span></div>
-        <StatCard label={offerAccepted ? "Outstanding balance" : "Fees payable"} value={offerAccepted ? formatMoney(balance) : "Not due yet"} icon={Wallet} tone="gold" />
+        <StatCard label="Application standing" value={applicationStanding} title={applicationStanding} icon={ClipboardList} tone="green" />
+        <StatCard label={offerAccepted ? "Outstanding balance" : "Fees payable"} value={offerAccepted ? formatMoney(balance) : "Not due yet"} icon={Wallet} tone="gold" onClick={() => document.dispatchEvent(new CustomEvent("navigate-tab", { detail: "payments" }))} />
         <StatCard label="Next payment due" value={offerAccepted ? (balance ? formatDate(dueDate) : "No balance due") : "After offer acceptance"} icon={CalendarDays} tone="blue" />
-        <StatCard label="Open support requests" value={String(openTickets)} icon={Headphones} tone="lavender" />
+        <StatCard label="Open support requests" value={String(openTickets)} icon={Headphones} tone="lavender" onClick={() => document.dispatchEvent(new CustomEvent("navigate-tab", { detail: "help" }))} />
       </div>
 
       <div className="content-grid">
@@ -1637,7 +1833,7 @@ function ApplicantDashboard({ user, profile, applications, programs, program, ap
           <div className="standing-detail">
             <span className="status-dot" />
             <div>
-              <strong>{stage === "affordability" && affordability?.status === "submitted" ? "Affordability received" : humanize(application.status || "In progress")}</strong>
+              <strong>{applicationStanding}</strong>
               <span>Current admissions standing</span>
             </div>
           </div>
@@ -1648,14 +1844,17 @@ function ApplicantDashboard({ user, profile, applications, programs, program, ap
           <div className="soft-note"><ShieldCheck size={16} /> {offerAccepted ? "Your accepted offer determines the payable balance." : "This programme estimate is not a fee due. Payment obligations begin only after you accept an offer."}</div>
         </section>
       </div>
-      {applications.length > 1 && (
+      {(applicationCases.length > 1 || applicationCases.some((item) => item.bundleApplicationIds?.length > 1)) && (
         <section className="panel linked-applications-panel">
-          <PanelHeading eyebrow="PROGRAMME CHOICES" title="All your applications" action="Review details" onAction={() => document.dispatchEvent(new CustomEvent("navigate-tab", { detail: "applications" }))} />
-          {applications.map((item) => {
+          <PanelHeading eyebrow="PROGRAMME CHOICES" title="Your application cases" action="Review details" onAction={() => document.dispatchEvent(new CustomEvent("navigate-tab", { detail: "applications" }))} />
+          {applicationCases.map((item) => {
             const linkedProgram = item.id === application.id ? program : null;
+            const choices = item.workflowStage === "offer"
+              ? [item.programName || linkedProgram?.name || "Programme choice"]
+              : item.bundleProgrammeNames || [item.programName || linkedProgram?.name || "Programme choice"];
             return (
               <div className="linked-application-row" key={item.id}>
-                <div><strong>{item.programName || linkedProgram?.name || "Programme application"}</strong><span>{cohortForApplication(item, programs) || "Cohort to be confirmed"} · {item.id === application.id && stage === "affordability" && affordability?.status === "submitted" ? "Affordability received · awaiting admissions review" : APPLICATION_STAGE_LABELS[item.workflowStage] || "Application update"}</span></div>
+                <div><strong>{choices.join(" · ")}</strong><span>{cohortForApplication(item, programs) || "Cohort to be confirmed"} · {item.workflowStage === "offer" ? "Separate programme offer" : "One bundled application"} · {item.id === application.id && stage === "affordability" && affordability?.status === "submitted" ? "Affordability received · awaiting admissions review" : APPLICATION_STAGE_LABELS[item.workflowStage] || "Application update"}</span></div>
                 <span className={`status-pill status-${statusClass(item.status)}`}>{humanize(item.status || "In progress")}</span>
               </div>
             );
@@ -1667,40 +1866,90 @@ function ApplicantDashboard({ user, profile, applications, programs, program, ap
   );
 }
 
-function ApplicationsPage({ applications, programs, user, runAction }) {
+function ApplicationsPage({ applications, programs, user, runAction, preferredApplicationId, previewPrivateFile }) {
   if (!applications.length) {
     return <EmptyState icon={ClipboardList} title="No linked application yet" body="Your application will appear after admissions links it to your verified email address." />;
   }
+  const applicationCases = bundleApplicationCases(applications, applications, preferredApplicationId);
+  const journeys = groupOfferStageChoices(applicationCases, STAGE_ORDER, preferredApplicationId);
+  const programmeChoiceCount = new Set(applicationCases.flatMap((application) => (
+    application.bundleApplicationIds || [application.id]
+  ))).size;
+  const bundleNotices = [];
+  const seenBundleIds = new Set();
+  applicationCases.forEach((application) => {
+    if (!application.applicationGroupId || seenBundleIds.has(application.applicationGroupId)) return;
+    const choices = getLinkedProgrammeChoices(application, applications);
+    if (!choices.length) return;
+    seenBundleIds.add(application.applicationGroupId);
+    bundleNotices.push({ application, choices });
+  });
+  const focusChoice = (applicationId) => {
+    const journey = journeys.find(({ application: candidate }) => (
+      candidate.id === applicationId || candidate.bundleApplicationIds?.includes(applicationId)
+    ));
+    const focusId = journey?.application.id || applicationId;
+    requestAnimationFrame(() => {
+      const target = document.getElementById(`application-case-${focusId}`);
+      target?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        block: "start",
+      });
+      target?.focus({ preventScroll: true });
+    });
+  };
+
   return (
     <div className="page-stack">
       <div className="page-intro">
-        <div><p className="eyebrow">{applications.length} active {applications.length === 1 ? "application" : "applications"} · 2026 Intake</p></div>
-        <span className="count-pill">{applications.length} {applications.length === 1 ? "application" : "applications"}</span>
+        <div><p className="eyebrow">{journeys.length} application {journeys.length === 1 ? "journey" : "journeys"} · {programmeChoiceCount} programme {programmeChoiceCount === 1 ? "choice" : "choices"}</p><p>Follow your progress one step at a time. If you chose two programmes, admissions will show a separate decision for each at the offer stage.</p></div>
+        <span className="count-pill">2026 Intake</span>
       </div>
-      {applications.map((application) => {
-        const linkedProgrammeChoices = getLinkedProgrammeChoices(application, applications);
-        return application.applicantUid === user.uid
-          ? <ApplicationDetail
-            key={application.id}
-            application={application}
-            programs={programs}
-            program={programs.find((item) => item.id === application.programId)}
-            user={user}
-            runAction={runAction}
-            linkedProgrammeChoices={linkedProgrammeChoices}
-          />
-          : <LinkedApplicationSummary
-            key={application.id}
-            application={application}
-            programs={programs}
-            linkedProgrammeChoices={linkedProgrammeChoices}
-          />;
-      })}
+      {bundleNotices.map(({ application, choices }) => (
+        <ProgrammeChoicesNotice
+          key={application.applicationGroupId}
+          application={application}
+          choices={choices}
+          onSelectChoice={focusChoice}
+        />
+      ))}
+      {journeys.map(({ application, additionalChoices }) => (
+        <div className="application-journey-group" key={application.id}>
+          {application.applicantUid === user.uid
+            ? <ApplicationDetail
+              application={application}
+              programs={programs}
+              program={programs.find((item) => item.id === application.programId)}
+              user={user}
+              runAction={runAction}
+              previewPrivateFile={previewPrivateFile}
+            />
+            : <LinkedApplicationSummary
+              application={application}
+              programs={programs}
+            />}
+          {additionalChoices.map((choice) => (
+            choice.applicantUid === user.uid
+              ? <ProgrammeOutcomeCard
+                key={choice.id}
+                application={choice}
+                program={programs.find((item) => item.id === choice.programId)}
+                user={user}
+                runAction={runAction}
+              />
+              : <LinkedApplicationSummary
+                key={choice.id}
+                application={choice}
+                programs={programs}
+              />
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
 
-function LinkedApplicationSummary({ application, programs, linkedProgrammeChoices }) {
+function LinkedApplicationSummary({ application, programs }) {
   const program = programs.find((item) => item.id === application.programId);
   const invitationWasSent = ["pending", "sending", "sent"].includes(application.invitationStatus);
   const message = invitationWasSent
@@ -1708,7 +1957,7 @@ function LinkedApplicationSummary({ application, programs, linkedProgrammeChoice
     : "This programme choice is linked to your original application and is still being reviewed. Its application steps will open if admissions sends a continuation invitation.";
 
   return (
-    <article className="panel application-card linked-application-card">
+    <article className="panel application-card linked-application-card" id={`application-case-${application.id}`} tabIndex="-1">
       <header className="application-card-header">
         <div>
           <span className="eyebrow">{application.reference || `APPLICATION ${application.id.slice(0, 8).toUpperCase()}`}</span>
@@ -1723,14 +1972,14 @@ function LinkedApplicationSummary({ application, programs, linkedProgrammeChoice
           <Readback label="Current stage" value={APPLICATION_STAGE_LABELS[application.workflowStage] || "Initial screening"} />
           <Readback label="Admissions standing" value={application.status} />
         </div>
-        <ProgrammeChoicesNotice application={application} choices={linkedProgrammeChoices} />
         <div className="soft-note"><CircleHelp size={17} /> {message}</div>
       </div>
     </article>
   );
 }
 
-function ProgrammeChoicesNotice({ application, choices, primaryChoice }) {
+function ProgrammeChoicesNotice({ application, choices, onSelectChoice }) {
+  const [activeChoice, setActiveChoice] = useState("");
   if (!application?.applicationGroupId || !choices?.length) return null;
   const groupedChoices = [application, ...choices];
   const namesFromSource = application.programChoices
@@ -1741,9 +1990,27 @@ function ProgrammeChoicesNotice({ application, choices, primaryChoice }) {
   const programmeNames = orderedChoices.map((choice) => choice.programName).filter(Boolean);
   if (programmeNames.length < 2) return null;
   return (
-    <div className="info-callout">
-      <BookOpen size={17} />
-      <span><strong>Programme choices:</strong> {programmeNames.join(" · ")}.{primaryChoice?.primaryProgramName ? ` Primary preference: ${primaryChoice.primaryProgramName}.` : ""} One grade-based assessment is shared; affordability and offer decisions are made separately. Accepting one offer closes the other choice.</span>
+    <div className="programme-choice-notice">
+      <div className="programme-choice-heading"><BookOpen size={17} /><div><span className="eyebrow">BUNDLED PROGRAMME CHOICES</span><strong>One application journey, two programme preferences</strong></div></div>
+      <div className="programme-choice-chips" role="group" aria-label="Programme choices">
+        {programmeNames.map((name, index) => (
+          <button
+            type="button"
+            key={name}
+            className={activeChoice === name ? "active" : ""}
+            aria-label={`${index === 0 ? "First" : "Second"} programme preference: ${name}`}
+            aria-pressed={activeChoice === name}
+            onClick={() => {
+              setActiveChoice(name);
+              onSelectChoice?.(orderedChoices.find((choice) => choice.programName === name)?.id);
+            }}
+          >
+            <span>{index + 1}</span><span className="preference-label">{index === 0 ? "First choice" : "Second choice"}</span>{name}
+          </button>
+        ))}
+      </div>
+      <p>These choices share screening, affordability and assessment. At the offer stage, each programme receives its own decision and fee breakdown.</p>
+      {activeChoice && <div className="programme-choice-detail" role="status"><strong>{activeChoice}</strong><span>Its current standing and next steps are shown below.</span></div>}
     </div>
   );
 }
@@ -1767,6 +2034,7 @@ function OfferDocumentView({
   );
   const eligibility = offer?.eligibilitySummary || eligibilitySummary || {};
   const aidSummary = Array.isArray(offer?.aidSummary) ? offer.aidSummary : [];
+  const upfrontPayments = getUpfrontPaymentOptions(offer);
   const accepted = offer?.accepted === true;
   const allAcknowledged = acknowledgements.length === 4
     && acknowledgements.every(Boolean);
@@ -1814,7 +2082,7 @@ function OfferDocumentView({
             <Readback label="Faculty" value={application?.faculty || program?.faculty} />
             <Readback label="Offer valid until" value={formatDate(offer?.validUntil)} />
           </div>
-          <div className="offer-document-legal-note">
+          <div className="offer-document-legal-note offer-upfront-note">
             <strong>Offer status</strong>
             <p>This offer is issued only for the selected learner and is subject to the conditions, payment terms and registration requirements stated in this document.</p>
           </div>
@@ -1875,6 +2143,16 @@ function OfferDocumentView({
             <Readback label="Monthly amount" value={formatMoney(offer?.monthlyInstallment)} />
             <Readback label="Monthly due day" value={offer?.paymentDueDay ? `Day ${offer.paymentDueDay} each month` : "To be confirmed"} />
             <Readback label="Payment method" value={offer?.paymentMethodLabel || "Contact admissions"} />
+          </div>
+          <div className="offer-document-legal-note">
+            <strong>Required upfront payment</strong>
+            {upfrontPayments.registrationDue > 0 && upfrontPayments.firstTuitionDue > 0
+              ? <p>Registration of {formatMoney(upfrontPayments.registrationDue)} is due upfront. Pay it separately, or combine it with the first tuition instalment for a total of {formatMoney(upfrontPayments.combinedDue)}. If paid separately, the first tuition instalment of {formatMoney(upfrontPayments.firstTuitionDue)} remains due by the monthly payment date (day {offer?.paymentDueDay || "to be confirmed"}).</p>
+              : upfrontPayments.registrationDue > 0
+                ? <p>Registration of {formatMoney(upfrontPayments.registrationDue)} is due upfront and may be paid separately. No monthly tuition instalment is currently configured in this offer.</p>
+                : upfrontPayments.firstTuitionDue > 0
+                  ? <p>No registration balance is due after the recorded waiver. The first tuition instalment of {formatMoney(upfrontPayments.firstTuitionDue)} is due by the monthly payment date (day {offer?.paymentDueDay || "to be confirmed"}).</p>
+                  : <p>No registration or monthly instalment is due upfront under this offer.</p>}
           </div>
           {offer?.paymentInstructions && <div className="offer-document-legal-note"><strong>Payment instructions</strong><p>{offer.paymentInstructions}</p></div>}
           <div className="offer-document-aid-table">
@@ -1968,36 +2246,135 @@ function OfferDocumentView({
   );
 }
 
-function ApplicationDetail({ application, programs, program, user, runAction, linkedProgrammeChoices }) {
+function ProgrammeOutcomeCard({ application, program, user, runAction }) {
+  const offer = useLiveDoc("applications", application.id, "participant", "offer");
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const rejected = application.offerDecision === "rejected"
+    || (application.workflowStage === "unsuccessful" && !offer?.accepted);
+  const forfeited = application.workflowStage === "forfeited";
+  const declined = offer?.declined === true || application.offerDecision === "declined";
+  const accepted = offer?.accepted === true;
+  const status = rejected
+    ? "Not selected"
+    : forfeited
+      ? "Choice closed"
+      : declined
+        ? "Offer declined"
+        : accepted
+          ? "Offer accepted"
+          : offer?.status === "presented"
+            ? "Offer ready"
+            : "Outcome being prepared";
+  const statusTone = rejected || declined
+    ? "status-rejected"
+    : accepted || forfeited
+      ? "status-approved"
+      : "status-pending";
+  const acceptOffer = (acceptance) => runAction(
+    () => requestOfferResponse(application.id, "accept", acceptance, user),
+    "Offer accepted. The admissions team will share registration details.",
+  );
+  const declineOffer = () => runAction(
+    () => requestOfferResponse(application.id, "decline", {}, user),
+    "Offer declined. Any other programme choices remain active.",
+  );
+
+  return (
+    <article className="panel programme-outcome-card" id={`application-case-${application.id}`} tabIndex="-1">
+      <button
+        type="button"
+        className="programme-outcome-toggle"
+        aria-expanded={detailsOpen}
+        aria-controls={`programme-outcome-details-${application.id}`}
+        onClick={() => setDetailsOpen((current) => !current)}
+      >
+        <span className="programme-outcome-symbol">
+          {rejected ? <X size={22} /> : accepted ? <CheckCircle2 size={22} /> : <FileText size={22} />}
+        </span>
+        <span className="programme-outcome-copy">
+          <span className="eyebrow">SEPARATE PROGRAMME DECISION</span>
+          <strong>{application.programName || program?.name || "Programme choice"}</strong>
+          <small>{rejected
+            ? "Admissions did not select this programme choice."
+            : forfeited
+              ? "This choice closed after another programme offer was accepted."
+              : declined
+                ? "You declined this programme offer."
+                : accepted
+                  ? "You accepted this programme offer."
+                  : offer?.status === "presented"
+                    ? "Your formal offer is ready to review."
+                    : "Admissions is preparing this programme outcome."}</small>
+        </span>
+        <span className={`status-pill ${statusTone}`}>{status}</span>
+        <ChevronDown className={detailsOpen ? "programme-outcome-chevron open" : "programme-outcome-chevron"} size={18} />
+      </button>
+      {detailsOpen && (
+        <div className="programme-outcome-details" id={`programme-outcome-details-${application.id}`}>
+          {rejected ? (
+            <div className="offer-outcome-record">
+              <h4>Decision details</h4>
+              <p>{application.offerDecisionFeedback || "Admissions completed its review and did not select this programme choice."}</p>
+              <div className="offer-outcome-email-status">
+                <span>Decision email</span>
+                <strong>{application.offerOutcomeEmailStatus === "sent"
+                  ? "Sent to the email address on your account"
+                  : application.offerOutcomeEmailStatus === "failed"
+                    ? "Delivery needs attention; the decision remains available here"
+                    : application.offerOutcomeEmailStatus === "sending"
+                      ? "Sending"
+                      : "Pending"}</strong>
+              </div>
+            </div>
+          ) : forfeited ? (
+            <div className="soft-note"><CheckCircle2 size={17} /> Your accepted programme choice remains active. This choice is closed and requires no further action.</div>
+          ) : declined ? (
+            <div className="soft-note"><CircleHelp size={17} /> Your decision to decline this offer is recorded. Any other programme choice remains separate.</div>
+          ) : offer?.status === "presented" || accepted ? (
+            <OfferDocumentView
+              offer={offer}
+              application={application}
+              program={program}
+              onAccept={acceptOffer}
+              onDecline={declineOffer}
+            />
+          ) : (
+            <div className="soft-note"><FileText size={17} /> The formal offer document is not available yet. Only an offer shown here can be accepted or used to make a payment.</div>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
+
+function ApplicationDetail({ application, programs, program, user, runAction, previewPrivateFile }) {
   const finance = useLiveDoc("applications", application.id, "participant", "affordability");
   const assessment = useLiveDoc("applications", application.id, "participant", "assessment");
-  const primaryChoiceApplicationId = getPrimaryChoiceApplicationId(
-    application,
-    linkedProgrammeChoices,
-    assessment?.sharedAssessmentApplicationId,
-  );
-  const primaryChoice = useLiveDoc("applications", primaryChoiceApplicationId, "participant", "primaryChoice");
   const offer = useLiveDoc("applications", application.id, "participant", "offer");
   const timeline = useLiveCollection("applications", application.id, "timeline");
+  const journeyStage = getApplicationJourneyStage(application, STAGE_ORDER);
   const [financeForm, setFinanceForm] = useState({ affordability: "", responsibleParty: "", preferredMethod: "", monthlyCapacity: "", notes: "" });
   const [bookingForm, setBookingForm] = useState({ mode: "in-person", date: "", time: "", venue: "" });
-  const [primaryChoiceDraft, setPrimaryChoiceDraft] = useState("");
-  const [focusedStage, setFocusedStage] = useState(application.workflowStage || "screening");
+  const [focusedStage, setFocusedStage] = useState(journeyStage);
   const [activityCenterOpen, setActivityCenterOpen] = useState(false);
   const [proofAttachment, setProofAttachment] = useState(null);
   const [proofUploading, setProofUploading] = useState(false);
+  const [proofPreviewUrl, setProofPreviewUrl] = useState("");
+  const [proofPreviewOpen, setProofPreviewOpen] = useState(false);
+  const [proofPreviewBusy, setProofPreviewBusy] = useState(false);
+  const [proofPreviewError, setProofPreviewError] = useState("");
+  const [retakeDrawerOpen, setRetakeDrawerOpen] = useState(false);
+  const [activityFilter, setActivityFilter] = useState("all");
   const proofRequired = application.financialProofRequired ?? program?.financialProofRequired;
-  const programChoices = [application, ...linkedProgrammeChoices].filter((choice) => choice.programId && choice.programName);
-  const requiresPrimaryChoice = linkedProgrammeChoices.length > 0;
   const assessmentSubmitted = assessment?.status === "submitted";
 
   useEffect(() => {
-    setPrimaryChoiceDraft(primaryChoice?.primaryApplicationId || "");
-  }, [primaryChoice?.primaryApplicationId]);
+    setFocusedStage(journeyStage);
+  }, [application.workflowStage, application.lastActiveStage, application.offerDecision, journeyStage]);
 
-  useEffect(() => {
-    setFocusedStage(application.workflowStage || "screening");
-  }, [application.workflowStage]);
+  useEffect(() => () => {
+    if (proofPreviewUrl) URL.revokeObjectURL(proofPreviewUrl);
+  }, [proofPreviewUrl]);
 
   const saveFinance = async (event) => {
     event.preventDefault();
@@ -2061,27 +2438,6 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
     }, "Assessment booking request sent.");
   };
 
-  const savePrimaryChoice = async (event) => {
-    event.preventDefault();
-    const selectedChoice = programChoices.find((choice) => choice.id === primaryChoiceDraft);
-    if (!selectedChoice || !assessmentSubmitted || !requiresPrimaryChoice) return;
-    await runAction(async () => {
-      await setDoc(doc(db, "applications", primaryChoiceApplicationId, "participant", "primaryChoice"), {
-        primaryApplicationId: selectedChoice.id,
-        primaryProgramId: selectedChoice.programId,
-        primaryProgramName: selectedChoice.programName,
-        updatedAt: serverTimestamp(),
-      });
-      await addTimelineEvent({
-        applicationId: application.id,
-        actorUid: user.uid,
-        actorName: user.displayName || user.email,
-        action: "primary-program-selected",
-        summary: `Primary programme preference recorded: ${selectedChoice.programName}`,
-      });
-    }, "Primary programme preference saved.");
-  };
-
   const requestRetake = () => runAction(async () => {
     await updateDoc(doc(db, "applications", application.id, "participant", "assessment"), {
       retakeRequested: true,
@@ -2094,7 +2450,47 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
       action: "assessment-retake-requested",
       summary: "Assessment retake requested",
     });
+    setRetakeDrawerOpen(false);
   }, "Retake request sent.");
+
+  const openProofPreview = async () => {
+    if (!finance?.proofPath) return;
+    setProofPreviewOpen(true);
+    setProofPreviewBusy(true);
+    setProofPreviewError("");
+    try {
+      const nextUrl = await previewPrivateFile(finance.proofPath);
+      setProofPreviewUrl((currentUrl) => {
+        if (currentUrl) URL.revokeObjectURL(currentUrl);
+        return nextUrl;
+      });
+    } catch (error) {
+      setProofPreviewError(error.message || "The proof could not be opened.");
+    } finally {
+      setProofPreviewBusy(false);
+    }
+  };
+
+  const openStageActivity = (stage) => {
+    const filter = stage === "assessment" ? "bookings" : "decisions";
+    setActivityFilter(filter);
+    setActivityCenterOpen(true);
+    requestAnimationFrame(() => {
+      document.querySelector(".application-activity-center")?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        block: "center",
+      });
+    });
+  };
+
+  const closeProofPreview = () => {
+    setProofPreviewOpen(false);
+    setProofPreviewError("");
+    setProofPreviewUrl((currentUrl) => {
+      if (currentUrl) URL.revokeObjectURL(currentUrl);
+      return "";
+    });
+  };
 
   const acceptOffer = (acceptance) => runAction(
     () => requestOfferResponse(application.id, "accept", acceptance, user),
@@ -2106,9 +2502,10 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
     "Offer declined. Any other programme applications remain active.",
   );
 
-  const stageIndex = Math.max(0, STAGE_ORDER.indexOf(application.workflowStage || "screening"));
+  const stageIndex = Math.max(0, STAGE_ORDER.indexOf(journeyStage));
   const availableStages = STAGE_ORDER.slice(0, stageIndex + 1);
-  const activeStage = availableStages.includes(focusedStage) ? focusedStage : application.workflowStage;
+  const activeStage = availableStages.includes(focusedStage) ? focusedStage : journeyStage;
+  const terminalJourney = ["unsuccessful", "forfeited"].includes(application.workflowStage);
   const showFinance = activeStage === "affordability";
   const showAssessment = activeStage === "assessment";
   const showOffer = activeStage === "offer" || activeStage === "enrolled";
@@ -2120,34 +2517,190 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
       : assessment?.status === "submitted"
         ? "Submitted · awaiting feedback"
       : humanize(assessment?.status || "Not scheduled");
-  const applicationStatus = application.workflowStage === "affordability" && affordabilitySubmitted
-    ? "Affordability received · awaiting review"
-    : humanize(application.status || "In progress");
+  const applicationStatus = getApplicantStanding(
+    application,
+    assessment,
+    offer?.accepted === true,
+    affordabilitySubmitted,
+  );
+  const jumpToStage = (stage, index) => {
+    if (index > stageIndex) return;
+    setFocusedStage(stage);
+    requestAnimationFrame(() => {
+      const target = document.getElementById(`stage-${stage}`);
+      target?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        block: "start",
+      });
+      target?.focus({ preventScroll: true });
+    });
+  };
+  const filteredTimeline = timeline.filter((event) => (
+    activityFilter === "all" || timelineCategory(event) === activityFilter
+  ));
+  const completedStageFrames = STAGE_ORDER.slice(0, stageIndex + (terminalJourney ? 1 : 0)).map((stage) => ({
+    stage,
+    title: terminalJourney && stage === journeyStage
+      ? application.offerDecision === "rejected"
+        ? "Programme outcome recorded"
+        : application.workflowStage === "forfeited"
+          ? "Programme choice closed"
+          : `${APPLICATION_STAGE_LABELS[stage]} outcome recorded`
+      : stage === "screening"
+      ? "Initial screening complete"
+      : stage === "affordability"
+        ? "Affordability declaration received"
+        : stage === "assessment"
+          ? "Entrance assessment complete"
+          : stage === "review"
+            ? "Application review complete"
+            : stage === "offer"
+              ? "Offer response recorded"
+              : "Registration stage reached",
+    message: terminalJourney && stage === journeyStage
+      ? application.offerDecision === "rejected"
+        ? "Admissions recorded that this programme choice was not selected."
+        : application.workflowStage === "forfeited"
+          ? "This choice closed after another programme offer was accepted."
+          : "Admissions closed this application after completing this stage."
+      : stage === "screening"
+      ? "Your application passed the initial review."
+      : stage === "affordability"
+        ? "Your fee plan and responsibility declaration were received."
+        : stage === "assessment"
+          ? "Your entrance assessment was submitted and is ready for the final review."
+          : stage === "review"
+            ? "Admissions completed the application review."
+            : stage === "offer"
+              ? "Your offer response is recorded."
+              : "Your registration handoff is in progress.",
+    nextStep: terminalJourney && stage === journeyStage
+      ? application.offerDecision === "rejected"
+        ? "Review the decision details and stage activity below. Contact admissions through Help if you need clarification."
+        : application.workflowStage === "forfeited"
+          ? "Your accepted programme choice remains active."
+          : "Review the recorded feedback or contact admissions through Help."
+      : stage === "screening"
+      ? "Next: complete the affordability declaration."
+      : stage === "affordability"
+        ? "Next: request and complete the entrance assessment."
+        : stage === "assessment"
+          ? "Next: admissions will finalize your assessment decision."
+          : stage === "review"
+            ? "Next: review the programme outcome."
+            : stage === "offer"
+              ? "Next: await registration and orientation details."
+              : "Next: follow the registration instructions.",
+  }));
+  const activeStageIndex = STAGE_ORDER.indexOf(activeStage);
+  const selectedStageCompleted = activeStageIndex >= 0
+    && (activeStageIndex < stageIndex || (terminalJourney && activeStageIndex === stageIndex));
+  let stageContextNote = `Viewing ${APPLICATION_STAGE_LABELS[activeStage] || "application progress"}.`;
+  if (activeStage === "screening") {
+    stageContextNote = selectedStageCompleted
+      ? "Initial screening is complete. Review the screening record or continue to the next completed stage."
+      : "Your application is in initial screening. Admissions will open the next stage when the review is complete.";
+  } else if (activeStage === "affordability") {
+    stageContextNote = affordabilitySubmitted
+      ? selectedStageCompleted
+        ? "Your affordability declaration was received and reviewed. Reopen it to review the submitted record."
+        : "Your affordability declaration was received. Admissions will review it before the assessment stage opens."
+      : "Complete the affordability declaration so admissions can review your payment plan and evidence.";
+  } else if (activeStage === "assessment") {
+    if (assessment?.status === "retake-available") {
+      stageContextNote = assessment.retakeRequested
+        ? "Your retake request is recorded. Admissions will confirm the new booking and email the access details."
+        : "A retake is available. Request it here so admissions can confirm a new booking.";
+    } else if (assessment?.status === "scheduled") {
+      stageContextNote = `Your assessment is scheduled for ${formatDate(assessment.date)} at ${assessment.time || "the confirmed time"}. Review the booking details below.`;
+    } else if (assessment?.status === "requested") {
+      stageContextNote = "Your booking request was sent. Admissions will confirm availability and email the final appointment details.";
+    } else if (assessment?.status === "submitted") {
+      stageContextNote = "Your assessment was submitted. Admissions is reviewing it and will communicate the next step.";
+    } else if (assessment?.status === "completed") {
+      stageContextNote = assessment.resultPublished
+        ? "Your assessment decision and section feedback are available below."
+        : "Your assessment is complete. Admissions is finalizing the recorded result.";
+    } else {
+      stageContextNote = "Choose your assessment format and submit a booking request to begin this stage.";
+    }
+  } else if (activeStage === "review") {
+    stageContextNote = selectedStageCompleted
+      ? "The application review is complete. Reopen this stage to review the recorded decision."
+      : "Your application is under review. Admissions will communicate the decision through the portal and email.";
+  } else if (activeStage === "offer") {
+    stageContextNote = application.offerDecision === "rejected"
+      ? "Admissions recorded an unsuccessful outcome for this programme choice. Review its details and activity below."
+      : offer?.accepted
+      ? "Your offer is accepted. Registration and orientation instructions will follow."
+      : offer?.declined
+        ? "You declined this offer. The recorded decision remains available here."
+        : offer?.status === "presented"
+          ? "Your offer is ready to review. Read the terms, acknowledge the conditions and accept or decline it."
+          : "Admissions is preparing your programme outcome. A formal offer will appear here when issued.";
+  } else if (activeStage === "enrolled") {
+    stageContextNote = "Registration is in progress. Await the registration and orientation instructions from admissions.";
+  }
+  const activeStageConfirmation = completedStageFrames.find((frame) => frame.stage === activeStage);
 
   return (
-    <article className="panel application-card">
+    <article className="panel application-card" id={`application-case-${application.id}`} tabIndex="-1">
       <header className="application-card-header">
         <div>
           <span className="eyebrow">{application.reference || `APPLICATION ${application.id.slice(0, 8).toUpperCase()}`}</span>
           <h3>{application.programName || program?.name || "Programme application"}</h3>
           <p>{application.faculty || program?.faculty || "Azania Paragon Institute"}{cohortForApplication(application, programs) ? ` · ${cohortForApplication(application, programs)}` : ""}</p>
         </div>
-        <span className={`status-pill status-${statusClass(applicationStatus)}`}>{applicationStatus}</span>
+        <span className={`status-pill status-${statusClass(applicationStatus)}`} title={applicationStatus}>{applicationStatus}</span>
       </header>
-      <ProgrammeChoicesNotice application={application} choices={linkedProgrammeChoices} primaryChoice={primaryChoice} />
       <div className="application-progress">
         {STAGE_ORDER.map((stage, index) => (
-          <button type="button" className={`step-node ${index <= stageIndex ? "done" : ""} ${index === stageIndex ? "current" : ""}`} key={stage} onClick={() => index <= stageIndex ? setFocusedStage(stage) : undefined} disabled={index > stageIndex}>
+          <button
+            type="button"
+            className={`step-node ${index <= stageIndex ? "done" : ""} ${index === stageIndex ? "current" : ""}`}
+            key={stage}
+            onClick={() => jumpToStage(stage, index)}
+            disabled={index > stageIndex}
+            aria-current={index === stageIndex ? "step" : undefined}
+          >
             <span>{index < stageIndex ? <Check size={13} /> : index + 1}</span>
             <small>{APPLICATION_STAGE_LABELS[stage]}</small>
           </button>
         ))}
       </div>
-      <div className="stage-context-note"><Activity size={15} /> Viewing {APPLICATION_STAGE_LABELS[activeStage] || "application progress"}. Select a completed step above to review its record.</div>
+      <section className={`stage-spotlight ${selectedStageCompleted ? "is-complete" : "is-current"}`} aria-live="polite">
+        <div className="stage-spotlight-status">
+          {selectedStageCompleted ? <CheckCircle2 size={38} /> : <Activity size={34} />}
+          <span>{selectedStageCompleted ? "STEP COMPLETE" : "CURRENT STEP"}</span>
+        </div>
+        <div className="stage-spotlight-copy">
+          <h4>{activeStageConfirmation?.title || `${APPLICATION_STAGE_LABELS[activeStage] || "Application step"} in progress`}</h4>
+          <p>{activeStageConfirmation?.message || stageContextNote}</p>
+          {activeStageConfirmation?.nextStep && <small>{activeStageConfirmation.nextStep}</small>}
+        </div>
+        <button
+          type="button"
+          className="button button-outline stage-spotlight-action"
+          aria-controls={`stage-${activeStage}`}
+          onClick={() => jumpToStage(activeStage, activeStageIndex)}
+        >
+          View step details <ArrowRight size={15} />
+        </button>
+      </section>
       {activeStage === "screening" && (
-        <div className="soft-note"><Activity size={17} /> Your application is in the initial review stage. The admissions team will open the next step when ready.</div>
+        <section id="stage-screening" tabIndex="-1" className="workflow-section">
+          <SectionTitle number="01" title="Initial screening" status={selectedStageCompleted ? "Complete" : "In progress"} />
+          <div className="readback-grid">
+            <Readback label="Application reference" value={application.reference || application.id} />
+            <Readback label="Screening status" value={selectedStageCompleted ? "Initial review complete" : "Admissions is reviewing your application"} />
+          </div>
+          <button type="button" className="text-link stage-history-link" onClick={() => openStageActivity("screening")}>
+            View screening updates <ArrowRight size={14} />
+          </button>
+        </section>
       )}
-      {application.workflowStage === "unsuccessful" && (
+      {application.workflowStage === "unsuccessful"
+        && !(application.offerDecision === "rejected" && activeStage === "offer") && (
         <div className="soft-note"><CircleHelp size={17} /> {application.offerDecision === "rejected"
           ? "Admissions has recorded a rejected outcome for this application. Contact admissions through Help if you need clarification."
           : "This application is closed. Contact admissions if you need clarification or believe a correction is required."}</div>
@@ -2156,17 +2709,29 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
         <div className="soft-note"><CheckCircle2 size={17} /> This programme choice was closed because you accepted another offer. Your accepted offer remains active.</div>
       )}
       {showFinance && (
-        <section className="workflow-section">
+        <section id="stage-affordability" tabIndex="-1" className="workflow-section">
           <SectionTitle number="01" title="Affordability & payment responsibility" status={affordabilitySubmitted ? "Submitted · review pending" : "Action needed"} />
           {finance?.status === "submitted" ? (
             <>
-              <div className="readback-grid">
-                <Readback label="Affordability" value={humanize(finance.affordability)} />
-                <Readback label="Fee responsibility" value={finance.responsibleParty} />
-                <Readback label="Preferred payment option" value={humanize(finance.preferredMethod)} />
-                <Readback label="Monthly capacity" value={formatMoney(finance.monthlyCapacity)} />
-                {finance.proofFileName && <Readback label="Uploaded proof" value={finance.proofFileName} />}
-                {finance.notes && <Readback label="Notes for admissions" value={finance.notes} />}
+              <div className="affordability-receipt">
+                <div className="receipt-ribbon"><CheckCircle2 size={16} /> Declaration received · Under review</div>
+                <div className="receipt-heading">
+                  <div><span>FEE RESPONSIBILITY SUMMARY</span><strong>{finance.responsibleParty || "Responsible person not recorded"}</strong></div>
+                  <span>{finance.updatedAt ? formatDate(finance.updatedAt) : "Date pending"}</span>
+                </div>
+                <div className="receipt-grid">
+                  <div><span>Support need</span><strong>{humanize(finance.affordability)}</strong></div>
+                  <div><span>Sponsor / payer</span><strong>{finance.responsibleParty || "Not provided"}</strong></div>
+                  <div><span>Preferred option</span><strong>{humanize(finance.preferredMethod)}</strong></div>
+                  <div><span>Monthly plan</span><strong>{formatMoney(finance.monthlyCapacity)}</strong></div>
+                  <div><span>Proof document</span><strong>{finance.proofFileName || "Not uploaded"}</strong></div>
+                  {finance.notes && <div className="receipt-note"><span>Notes for admissions</span><strong>{finance.notes}</strong></div>}
+                </div>
+                {finance.proofPath && (
+                  <button type="button" className="button button-outline" onClick={openProofPreview}>
+                    <FileText size={15} /> Open proof preview
+                  </button>
+                )}
               </div>
               <div className="success-callout workflow-confirmation">
                 <CheckCircle2 size={19} />
@@ -2209,7 +2774,7 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
       )}
 
       {showAssessment && (
-        <section className="workflow-section">
+        <section id="stage-assessment" tabIndex="-1" className="workflow-section">
           <SectionTitle number="02" title="Entrance assessment" status={assessmentStatusLabel} />
           {application.assessmentDefinitionId && (
             <div className="soft-note">
@@ -2230,7 +2795,7 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
                   ? "Submitted · awaiting feedback"
                   : humanize(assessment.status)}</strong>
                 {assessment.status === "retake-available" && !assessment.retakeRequested && (
-                  <button type="button" className="button button-outline" onClick={requestRetake}>Request available retake</button>
+                  <button type="button" className="button button-outline" onClick={() => setRetakeDrawerOpen(true)}>Request available retake</button>
                 )}
               </div>
               {assessment.resultPublished === true
@@ -2245,11 +2810,17 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
                   </div>
                   <div className="assessment-participant-feedback-list">
                     {assessment.sectionFeedback.map((section) => (
-                      <article key={section.title}>
+                      <article className="assessment-feedback-card" key={section.title}>
                         <div><h4>{section.title}</h4><span className={`assessment-competence assessment-competence-${section.competence}`}>
                           {section.competence === "competent" ? "Competent" : "Not Yet Competent"}
                         </span></div>
-                        <p>{section.lines.join(" ")}</p>
+                        <div className="assessment-feedback-meter" aria-label={`${section.competence === "competent" ? "Competent" : "Not yet competent"} section status`}>
+                          <span style={{ "--section-score": section.competence === "competent" ? "100%" : "45%" }} />
+                        </div>
+                        <details>
+                          <summary>View coaching tip</summary>
+                          <p>{section.lines.join(" ")}</p>
+                        </details>
                       </article>
                     ))}
                   </div>
@@ -2289,39 +2860,31 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
           {assessmentSubmitted && (
             <div className="success-callout workflow-confirmation">
               <CheckCircle2 size={19} />
-              <span><strong>Assessment submitted.</strong> Your responses are with admissions for review. Choose your primary programme below before staff finalize the result.</span>
+              <span><strong>Assessment submitted.</strong> Your responses are with admissions for review as part of your bundled programme application.</span>
             </div>
-          )}
-          {assessmentSubmitted && requiresPrimaryChoice && (
-            <form className="form-grid primary-program-choice" onSubmit={savePrimaryChoice}>
-              <div className="full-span">
-                <SectionTitle number="03" title="Confirm your primary programme" status={primaryChoice ? "Preference saved" : "Action needed"} />
-                <p className="field-note">Your assessment has been submitted. Before admissions finalizes the result, select which of your two applications is your primary choice. This records your preference; it does not guarantee an offer.</p>
-              </div>
-              <fieldset className="full-span primary-choice-options">
-                <legend className="sr-only">Choose your primary programme</legend>
-                {programChoices.map((choice) => (
-                  <label key={choice.id} className="primary-choice-option">
-                    <input
-                      type="radio"
-                      name={`primary-program-${application.id}`}
-                      value={choice.id}
-                      checked={primaryChoiceDraft === choice.id}
-                      onChange={(event) => setPrimaryChoiceDraft(event.target.value)}
-                      required
-                    />
-                    <span><strong>{choice.programName}</strong><small>{choice.id === primaryChoiceDraft ? "Selected as primary choice" : "Select as primary choice"}</small></span>
-                  </label>
-                ))}
-              </fieldset>
-              <div className="full-span"><button className="button button-primary" type="submit" disabled={!primaryChoiceDraft || primaryChoiceDraft === primaryChoice?.primaryApplicationId}>Save primary choice <Check size={16} /></button></div>
-            </form>
           )}
         </section>
       )}
 
+      {retakeDrawerOpen && (
+        <div className="retake-drawer-backdrop" role="presentation" onClick={() => setRetakeDrawerOpen(false)}>
+          <section className="retake-drawer" role="dialog" aria-modal="true" aria-labelledby="retake-drawer-title" onClick={(event) => event.stopPropagation()}>
+            <button type="button" className="retake-drawer-close" onClick={() => setRetakeDrawerOpen(false)} aria-label="Close retake request"><X size={18} /></button>
+            <span className="eyebrow">ASSESSMENT RETAKE</span>
+            <h4 id="retake-drawer-title">Request your available retake</h4>
+            <p>This records your request for admissions. The team will confirm a new booking and email the updated access details.</p>
+            <ol>
+              <li>Review the section feedback above.</li>
+              <li>Confirm that you want to request the retake.</li>
+              <li>Wait for admissions to confirm the new date and time.</li>
+            </ol>
+            <button type="button" className="button button-primary" onClick={requestRetake}>Confirm retake request <ArrowRight size={15} /></button>
+          </section>
+        </div>
+      )}
+
       {activeStage === "review" && (
-        <section className="workflow-section review-message">
+        <section id="stage-review" tabIndex="-1" className="workflow-section review-message">
           <BadgeCheck size={23} />
           <div><strong>{application.offerDecision === "waitlisted" ? "Your application is waitlisted." : "Thank you for completing your application."}</strong><p>{application.offerDecision === "waitlisted"
             ? "No offer has been issued. Admissions will contact you if your standing changes; continue to check your portal for updates."
@@ -2330,9 +2893,26 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
       )}
 
       {showOffer && (
-        <section className="workflow-section">
+        <section id="stage-offer" tabIndex="-1" className="workflow-section">
           <SectionTitle number="03" title="Offer of study" status={offer?.accepted ? "Accepted" : offer?.declined ? "Declined" : application.offerDecision === "waitlisted" ? "Waitlisted" : offer?.status === "presented" ? "Ready to review" : "Outcome preparation"} />
-          {offer?.status === "presented" ? (
+          {application.workflowStage === "unsuccessful" && application.offerDecision === "rejected" ? (
+            <div className="offer-outcome-record">
+              <span className="status-pill status-rejected">Not selected for this programme</span>
+              <h4>Programme outcome recorded</h4>
+              <p>{application.offerDecisionFeedback || "Admissions has completed its review and this programme choice was not selected."}</p>
+              <p>This decision applies only to this programme choice. Review the decision activity above or contact admissions through Help if you need clarification.</p>
+              <div className="offer-outcome-email-status">
+                <span>Decision email</span>
+                <strong>{application.offerOutcomeEmailStatus === "sent"
+                  ? "Sent to the email address on your account"
+                  : application.offerOutcomeEmailStatus === "failed"
+                    ? "Delivery needs attention; the portal outcome remains available here"
+                    : application.offerOutcomeEmailStatus === "sending"
+                      ? "Sending"
+                      : "Pending"}</strong>
+              </div>
+            </div>
+          ) : offer?.status === "presented" ? (
             <OfferDocumentView
               offer={offer}
               application={application}
@@ -2343,53 +2923,72 @@ function ApplicationDetail({ application, programs, program, user, runAction, li
           ) : (
             <div className="soft-note"><FileText size={17} /> {application.offerDecision === "waitlisted"
               ? "No formal offer has been issued. Admissions will contact you if your standing changes."
-              : "Admissions is finalizing your programme outcome. If an offer is approved, its official terms will appear here."}</div>
+              : "The formal offer document has not been issued yet. Only an offer shown here can be accepted or used to make a payment."}</div>
           )}
         </section>
       )}
-
       {activeStage === "enrolled" && (
-        <div className="success-callout"><GraduationCap size={20} /> Offer accepted. Await your registration email and orientation information, if applicable.</div>
+        <div id="stage-enrolled" tabIndex="-1" className="success-callout"><GraduationCap size={20} /> Offer accepted. Await your registration email and orientation information, if applicable.</div>
       )}
       <section className="workflow-section application-activity-center">
-        <div className="application-activity-center-heading">
-          <div>
-            <span className="eyebrow">APPLICATION ACTIVITY CENTRE</span>
-            <h4>Detailed updates and history</h4>
-            <p>Open a focused view of the actions, decisions and messages recorded for this application.</p>
-          </div>
-          <button type="button" className="button button-outline" onClick={() => setActivityCenterOpen((current) => !current)}>
-            {activityCenterOpen ? "Close activity centre" : `View ${timeline.length} update${timeline.length === 1 ? "" : "s"}`}
-            {activityCenterOpen ? <X size={15} /> : <ArrowRight size={15} />}
-          </button>
-        </div>
-        {!activityCenterOpen && timeline.length > 0 && (
-          <div className="activity-preview" aria-label="Recent application activity">
-            {timeline.slice(-3).reverse().map((event) => (
-              <div className="activity-preview-item" key={event.id}>
-                <span className="event-marker"><Activity size={12} /></span>
-                <span><strong>{event.summary || event.action}</strong><small>{formatDate(event.createdAt)}</small></span>
-              </div>
-            ))}
-          </div>
-        )}
+        <button
+          type="button"
+          className="application-options-trigger"
+          aria-expanded={activityCenterOpen}
+          aria-controls={`application-activity-${application.id}`}
+          onClick={() => setActivityCenterOpen((current) => !current)}
+        >
+          <Settings2 size={19} />
+          <span><strong>More options & activity</strong><small>View decisions, bookings, messages and the full history.</small></span>
+          <span className="application-options-count">{timeline.length} update{timeline.length === 1 ? "" : "s"}</span>
+          <ChevronDown className={activityCenterOpen ? "application-options-chevron open" : "application-options-chevron"} size={18} />
+        </button>
         {activityCenterOpen && (
-          <div className="application-activity-center-view" role="region" aria-label="Detailed application activity">
+          <div className="application-activity-center-view" id={`application-activity-${application.id}`} role="region" aria-label="Detailed application activity">
+            <div className="application-activity-center-heading">
+              <div>
+                <span className="eyebrow">APPLICATION HISTORY</span>
+                <h4>Updates from admissions</h4>
+                <p>Entries are shown newest first. Filter them by the kind of update you are looking for.</p>
+              </div>
+              <button type="button" className="button button-outline" onClick={() => setActivityCenterOpen(false)}>
+                Close <X size={15} />
+              </button>
+            </div>
             <div className="application-activity-center-meta">
               <span>{application.programName || program?.name || "Programme application"}</span>
-              <strong>{APPLICATION_STAGE_LABELS[application.workflowStage] || "Application update"}</strong>
+              <strong>{APPLICATION_STAGE_LABELS[journeyStage] || "Application update"}</strong>
             </div>
-            <TimelineEvents events={timeline} />
+            <div className="activity-filter-row" role="group" aria-label="Filter application activity">
+              {["all", "decisions", "bookings", "messages"].map((filter) => (
+                <button type="button" key={filter} className={activityFilter === filter ? "active" : ""} onClick={() => setActivityFilter(filter)}>
+                  {filter === "all" ? "All" : humanize(filter)}
+                </button>
+              ))}
+            </div>
+            <TimelineEvents events={filteredTimeline} filter="all" />
           </div>
         )}
       </section>
+      {proofPreviewOpen && (
+        <div className="proof-lightbox" role="dialog" aria-modal="true" aria-label="Proof document preview">
+          <button type="button" className="proof-lightbox-close" onClick={closeProofPreview} aria-label="Close proof preview"><X size={18} /></button>
+          <div className="proof-lightbox-body">
+            {proofPreviewBusy && <p className="muted">Opening secure proof…</p>}
+            {!proofPreviewBusy && proofPreviewError && <p className="form-error" role="alert">{proofPreviewError}</p>}
+            {!proofPreviewBusy && !proofPreviewError && proofPreviewUrl && (
+              <iframe title={finance?.proofFileName || "Proof document"} src={proofPreviewUrl} />
+            )}
+          </div>
+        </div>
+      )}
     </article>
   );
 }
 
 function PaymentsPage({ application, program, payments, user, runAction, downloadPrivateFile }) {
   const offer = useLiveDoc("applications", application?.id, "participant", "offer");
-  const [form, setForm] = useState({ amount: "", method: "bank-transfer", reference: "", description: "", proofPath: "", proofFileName: "" });
+  const [form, setForm] = useState({ amount: "", method: "bank-transfer", reference: "", description: "", paymentPurpose: "registration", proofPath: "", proofFileName: "" });
   const [uploadingProof, setUploadingProof] = useState(false);
   const applicationPayments = payments.filter((payment) => !application || payment.applicationId === application.id);
   const verified = applicationPayments.filter((payment) => payment.status === "verified");
@@ -2399,12 +2998,71 @@ function PaymentsPage({ application, program, payments, user, runAction, downloa
   const pricingAvailable = Boolean(program) || offer?.totalProgramCost != null;
   const programmeTuition = offer?.totalProgramCost ?? program?.programCost;
   const registrationFee = offer?.registrationFee ?? program?.registrationFee;
+  const upfrontPayments = getUpfrontPaymentOptions(offerAccepted ? offer : {});
+  const registrationCovered = offerAccepted && (
+    offer.registrationPaid === true
+    || (offer.registrationPaid == null && totalPaid >= upfrontPayments.registrationDue)
+  );
+  const registrationOutstanding = offerAccepted && !registrationCovered
+    ? upfrontPayments.registrationDue
+    : 0;
+  const tuitionPaidAfterRegistration = registrationCovered
+    ? Math.max(0, totalPaid - upfrontPayments.registrationDue)
+    : 0;
+  const firstTuitionOutstanding = Math.max(0, upfrontPayments.firstTuitionDue - tuitionPaidAfterRegistration);
+  const combinedUpfrontOutstanding = registrationOutstanding + firstTuitionOutstanding;
+  const paymentPurposeOptions = useMemo(() => (registrationOutstanding > 0
+    ? [
+      { id: "registration", label: "Registration fee only · required upfront" },
+      ...(firstTuitionOutstanding > 0 ? [{ id: "registration-and-first-tuition", label: "Registration + first tuition instalment" }] : []),
+    ]
+    : [{ id: "tuition", label: "Tuition instalment" }]), [registrationOutstanding, firstTuitionOutstanding]);
+  useEffect(() => {
+    if (!offerAccepted || paymentPurposeOptions.some((option) => option.id === form.paymentPurpose)) return;
+    setForm((current) => ({
+      ...current,
+      amount: "",
+      description: "",
+      paymentPurpose: paymentPurposeOptions[0].id,
+    }));
+  }, [offerAccepted, paymentPurposeOptions, form.paymentPurpose]);
   const totalCostLabel = pricingAvailable ? formatMoney(totalCost) : "To be confirmed";
   const balance = offerAccepted ? Math.max(0, totalCost - totalPaid) : null;
   const durationMonths = offer?.durationMonths || getProgramDurationMonths(program);
   const submitPayment = async (event) => {
     event.preventDefault();
     if (!application) return;
+    const paymentAmount = Number(form.amount);
+    if (!Number.isFinite(paymentAmount) || paymentAmount <= 0) {
+      window.alert("Enter a valid payment amount.");
+      return;
+    }
+    if (registrationOutstanding > 0 && paymentAmount < registrationOutstanding) {
+      window.alert(`The registration fee of ${formatMoney(registrationOutstanding)} is required upfront. Pay that amount separately or include it with the first tuition instalment.`);
+      return;
+    }
+    if (form.paymentPurpose === "registration" && paymentAmount !== registrationOutstanding) {
+      window.alert(`The registration-only payment amount must be ${formatMoney(registrationOutstanding)}.`);
+      return;
+    }
+    if (registrationOutstanding > 0
+      && form.paymentPurpose === "registration-and-first-tuition"
+      && paymentAmount !== combinedUpfrontOutstanding) {
+      window.alert(`The combined upfront payment amount must be ${formatMoney(combinedUpfrontOutstanding)}.`);
+      return;
+    }
+    if (registrationOutstanding > 0 && !["registration", "registration-and-first-tuition"].includes(form.paymentPurpose)) {
+      window.alert("Choose a registration-upfront payment option before submitting.");
+      return;
+    }
+    if (registrationOutstanding === 0 && form.paymentPurpose !== "tuition") {
+      window.alert("Registration is already covered. Select tuition as the payment purpose.");
+      return;
+    }
+    if (balance != null && paymentAmount > balance) {
+      window.alert("The payment amount cannot exceed the current payable balance.");
+      return;
+    }
     await runAction(async () => {
       await addDoc(collection(db, "payments"), {
         applicantUid: user.uid,
@@ -2412,6 +3070,7 @@ function PaymentsPage({ application, program, payments, user, runAction, downloa
         applicantEmail: normalizeEmail(user.email),
         amount: Number(form.amount),
         method: form.method,
+        paymentPurpose: form.paymentPurpose,
         reference: form.reference.trim(),
         ...(form.proofPath ? { proofPath: form.proofPath, proofFileName: form.proofFileName } : {}),
         description: form.description.trim() || "Programme fee payment",
@@ -2425,7 +3084,7 @@ function PaymentsPage({ application, program, payments, user, runAction, downloa
         action: "payment-submitted",
         summary: "Payment submitted for verification",
       });
-      setForm({ amount: "", method: "bank-transfer", reference: "", description: "", proofPath: "", proofFileName: "" });
+      setForm({ amount: "", method: "bank-transfer", reference: "", description: "", paymentPurpose: registrationOutstanding > 0 ? "registration" : "tuition", proofPath: "", proofFileName: "" });
     }, "Payment submitted for verification.");
   };
 
@@ -2457,7 +3116,7 @@ function PaymentsPage({ application, program, payments, user, runAction, downloa
         <StatCard label={offer?.status === "presented" ? "Offer total" : "Estimated programme cost"} value={totalCostLabel} icon={GraduationCap} tone="green" />
         <StatCard label="Verified payments" value={offerAccepted ? formatMoney(totalPaid) : "Not started"} icon={CheckCircle2} tone="blue" />
         <StatCard label="Payable balance" value={offerAccepted ? formatMoney(balance) : "Not due yet"} icon={Wallet} tone="gold" />
-        <StatCard label="Next instalment due" value={offerAccepted ? (balance ? formatDate(getNextDueDate(program?.monthlyDueDay)) : "No balance due") : "After offer acceptance"} icon={CalendarDays} tone="lavender" />
+        <StatCard label="Next instalment due" value={offerAccepted ? (balance ? formatDate(getNextDueDate(offer?.paymentDueDay ?? program?.monthlyDueDay)) : "No balance due") : "After offer acceptance"} icon={CalendarDays} tone="lavender" />
       </div>
       {!offerAccepted && <div className="info-callout"><ShieldCheck size={17} /> The programme price shown is an estimate, not a payment obligation. Your confirmed fees and schedule take effect only after you accept an offer of study.</div>}
       {!pricingAvailable && <div className="case-reconciliation-note" role="status">Admissions is matching your application to its configured programme and pricing record. Fees will appear when that link is confirmed.</div>}
@@ -2484,14 +3143,33 @@ function PaymentsPage({ application, program, payments, user, runAction, downloa
             <div className="detail-row"><span>Registration fee payable</span><strong>{registrationFee != null ? formatMoney(registrationFee) : "To be confirmed"}</strong></div>
             <div className="detail-row"><span>Estimated duration</span><strong>{durationMonths ? `${durationMonths} months` : "To be confirmed"}</strong></div>
             <div className="detail-row total-row"><span>Total programme cost</span><strong>{totalCostLabel}</strong></div>
-            <p className="page-footnote">{offerAccepted ? `Monthly due day: ${program?.monthlyDueDay || "To be confirmed"} · Monthly instalment: ${formatMoney(offer?.monthlyInstallment ?? program?.monthlyInstallment ?? 0)}${offer?.durationMonths ? ` · ${offer.durationMonths} instalments, with a final amount of ${formatMoney(offer.finalInstallment)}` : ""}` : "The offer will confirm the registration fee, any approved support, instalment amount and payment due dates."}</p>
+            <p className="page-footnote">{offerAccepted ? `Monthly due day: ${offer?.paymentDueDay || program?.monthlyDueDay || "To be confirmed"} · Monthly instalment: ${formatMoney(offer?.monthlyInstallment ?? program?.monthlyInstallment ?? 0)}${offer?.durationMonths ? ` · ${offer.durationMonths} instalments, with a final amount of ${formatMoney(offer.finalInstallment)}` : ""}` : "The offer will confirm the registration fee, any approved support, instalment amount and payment due dates."}</p>
           </div>
           {offerAccepted && Array.isArray(offer?.paymentSchedule) && offer.paymentSchedule.length > 0 && <details className="offer-payment-schedule"><summary>View support-adjusted monthly schedule</summary><div className="table-scroll"><table><thead><tr><th>Month</th><th>Tuition before aid</th><th>Monthly support</th><th>Amount due</th></tr></thead><tbody>{offer.paymentSchedule.map((installment) => <tr key={installment.month}><td>{installment.month}</td><td>{formatMoney(installment.grossAmount)}</td><td>{formatMoney(installment.supportAmount)}</td><td>{formatMoney(installment.amount)}</td></tr>)}</tbody></table></div></details>}
         </section>
         <section className="panel">
           <PanelHeading eyebrow="PAYMENT RECORD" title="Submit a payment" />
           {offerAccepted ? <form className="form-stack" onSubmit={submitPayment}>
-            <label>Amount paid (ZAR)<input type="number" min="1" max={balance || undefined} step="0.01" required value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })} /></label>
+            <div className="upfront-payment-guide" role="status">
+              <strong>{registrationOutstanding > 0 ? "Registration is required upfront" : upfrontPayments.registrationDue > 0 ? "Upfront registration requirement covered" : "No registration balance due"}</strong>
+              <p>{registrationOutstanding > 0
+                ? firstTuitionOutstanding > 0
+                  ? `You may pay registration separately (${formatMoney(registrationOutstanding)}) or combine registration and the first tuition instalment (${formatMoney(combinedUpfrontOutstanding)}). If paid separately, the first tuition amount of ${formatMoney(firstTuitionOutstanding)} remains due by day ${offer?.paymentDueDay || program?.monthlyDueDay || "to be confirmed"}.`
+                  : `Pay the registration fee of ${formatMoney(registrationOutstanding)} upfront. No monthly tuition instalment is currently configured in this offer.`
+                : upfrontPayments.registrationDue > 0
+                  ? `Verified payments cover the registration fee. Your first tuition amount is ${formatMoney(firstTuitionOutstanding)}; continue with the scheduled monthly plan.`
+                  : `The registration charge is fully covered or waived. Your first tuition amount is ${formatMoney(firstTuitionOutstanding)}; continue with the scheduled monthly plan.`}</p>
+              {registrationOutstanding > 0 ? (
+                <div className="upfront-payment-options">
+                  <button type="button" className="button button-outline" onClick={() => setForm((current) => ({ ...current, paymentPurpose: "registration", amount: String(registrationOutstanding), description: "Registration fee · required upfront" }))}>Registration only · {formatMoney(registrationOutstanding)}</button>
+                  {firstTuitionOutstanding > 0 && <button type="button" className="button button-outline" onClick={() => setForm((current) => ({ ...current, paymentPurpose: "registration-and-first-tuition", amount: String(combinedUpfrontOutstanding), description: "Registration + first tuition instalment" }))}>Registration + first month · {formatMoney(combinedUpfrontOutstanding)}</button>}
+                </div>
+              ) : firstTuitionOutstanding > 0 ? (
+                <div className="upfront-payment-options"><button type="button" className="button button-outline" onClick={() => setForm((current) => ({ ...current, paymentPurpose: "tuition", amount: String(firstTuitionOutstanding), description: "First tuition instalment" }))}>First tuition instalment · {formatMoney(firstTuitionOutstanding)}</button></div>
+              ) : null}
+            </div>
+            <label>Payment purpose<select value={form.paymentPurpose} onChange={(event) => setForm((current) => ({ ...current, paymentPurpose: event.target.value }))}>{paymentPurposeOptions.map((option) => <option value={option.id} key={option.id}>{option.label}</option>)}</select></label>
+            <label>Amount paid (ZAR)<input type="number" min={registrationOutstanding > 0 ? registrationOutstanding : 1} max={balance || undefined} step="0.01" required value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })} /></label>
             <label>Payment method<select value={form.method} onChange={(event) => setForm({ ...form, method: event.target.value })}><option value="bank-transfer">Bank transfer</option><option value="in-person">In-person payment</option><option value="sponsor">Sponsor / employer</option><option value="other">Other method</option></select></label>
             <label>Payment reference<input required maxLength={100} value={form.reference} onChange={(event) => setForm({ ...form, reference: event.target.value })} placeholder="Bank or receipt reference" /></label>
             <label>Description <span className="optional">(optional)</span><input maxLength={120} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="e.g. June tuition instalment" /></label>
@@ -3057,10 +3735,10 @@ function AdminWorkspace({ tab, setAdminTab, applications, programs, websiteCatal
   if (tab === "assessments") {
     return <AdminAssessmentsPage applications={applications} programs={programs} navigationTarget={assessmentNavigation} onOpenApplicationStage={openApplicationStage} user={user} runAction={runAction} />;
   }
-  if (tab === "registration") return <AdminRegistration applications={applications} programs={programs} onOpenApplicationStage={openApplicationStage} />;
-  if (tab === "closed") return <AdminClosedOutcomes applications={applications} programs={programs} onOpenApplicationStage={openApplicationStage} />;
+  if (tab === "registration") return <AdminRegistration applications={applications} programs={programs} onOpenApplicationStage={openApplicationStage} user={user} runAction={runAction} />;
+  if (tab === "closed") return <AdminClosedOutcomes applications={applications} programs={programs} onOpenApplicationStage={openApplicationStage} runAction={runAction} />;
   if (tab === "payments") return <AdminPayments payments={payments} applications={applications} user={user} runAction={runAction} downloadPrivateFile={downloadPrivateFile} />;
-  if (tab === "aid") return <AdminAidRequests requests={aidRequests} applications={applications} runAction={runAction} />;
+  if (tab === "aid") return <AdminAidRequests requests={aidRequests} applications={applications} runAction={runAction} onOpenApplicationStage={openApplicationStage} />;
   if (tab === "support") return <AdminSupportQueue tickets={tickets} user={user} runAction={runAction} navigationTarget={navigationRequest} />;
   return <AdminOverview applications={applications} programs={programs} websiteCatalogue={websiteCatalogue} payments={payments} tickets={tickets} aidRequests={aidRequests} user={user} onOpenApplicationStage={openApplicationStage} setAdminTab={setAdminTab} />;
 }
@@ -3148,18 +3826,7 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
   const sessionApplicationId = selected?.applicationId || resolvedApplicationId;
   const selectedProgram = programs.find((item) => item.id === application?.programId)
     || programs.find((item) => String(item.name || "").trim().toLowerCase() === String(application?.programName || "").trim().toLowerCase());
-  const applicationChoiceGroup = application
-    ? [application, ...getLinkedProgrammeChoices(application, applications)]
-    : [];
-  const requiresPrimaryChoice = applicationChoiceGroup.length > 1;
   const participantAssessment = useLiveDoc("applications", application?.id, "participant", "assessment");
-  const primaryChoiceOwnerId = getPrimaryChoiceApplicationId(
-    application,
-    applicationChoiceGroup.slice(1),
-    participantAssessment?.sharedAssessmentApplicationId,
-    selected?.applicationId,
-  );
-  const primaryChoice = useLiveDoc("applications", primaryChoiceOwnerId, "participant", "primaryChoice");
   const scopedSessions = isFocusedView ? targetedSessions : sessions;
   const reviewedSessions = scopedSessions.filter((session) => session.status === "submitted" && session.reviewStatus === "final");
   const pendingReviewSessions = scopedSessions.filter((session) => session.status === "submitted" && session.reviewStatus !== "final");
@@ -3361,31 +4028,40 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
     }
   };
 
-  const approveAiProposal = () => {
+  const approveAiProposal = async () => {
     if (!selected || !aiReviewNote.trim()) {
       setAiError("Add an internal review note before approving the AI scoring.");
       return;
     }
     setAiBusy(true);
     setAiError("");
-    return runAction(async () => {
-      const result = await requestAssessmentAction("admin-ai-approve", {
-        sessionId: selected.id,
-        applicationId: resolvedApplicationId,
-        scores: aiScores,
-        reviewNote: aiReviewNote.trim(),
-      }, user);
-      setAiScores(result.review.scores.map((item) => ({ ...item })));
-      setSessionDetail((current) => current?.id === selected.id
-        ? {
-          ...current,
-          aiScoringReview: result.review,
-          sectionAggregates: result.sectionAggregates,
-        }
-        : current);
-    }, "AI scoring reviewed and approved. A human pass/fail decision is still required.")
-      .catch((requestError) => setAiError(requestError.message))
-      .finally(() => setAiBusy(false));
+    try {
+      await runAction(async () => {
+        const result = await requestAssessmentAction("admin-ai-approve", {
+          sessionId: selected.id,
+          applicationId: resolvedApplicationId,
+          scores: aiScores,
+          reviewNote: aiReviewNote.trim(),
+        }, user);
+        setAiScores(result.review.scores.map((item) => ({ ...item })));
+        setSessionDetail((current) => current?.id === selected.id
+          ? {
+            ...current,
+            aiScoringReview: result.review,
+            sectionAggregates: result.sectionAggregates,
+          }
+          : current);
+      }, "AI scoring reviewed and approved. A human pass/fail decision is still required.", {
+        onError: (requestError) => {
+          const message = requestError instanceof Error && requestError.message.trim()
+            ? requestError.message
+            : "AI scoring approval failed. Refresh the assessment and try again.";
+          setAiError(message);
+        },
+      });
+    } finally {
+      setAiBusy(false);
+    }
   };
 
   const saveRescheduledAttempt = async (event) => {
@@ -3433,10 +4109,6 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
 
   const submitReview = (reviewStatus) => {
     if (!selected || selected.status !== "submitted") return;
-    if (reviewStatus === "final" && requiresPrimaryChoice && !primaryChoice?.primaryApplicationId) {
-      setError("The applicant must select a primary programme in their portal before the assessment result can be finalized.");
-      return;
-    }
     if (reviewStatus === "final" && !reportSession?.aiScoringReview) {
       setError("Review and approve the AI written-response scoring before finalizing the result.");
       return;
@@ -3843,20 +4515,12 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
                   </section>
                   <form className="panel-form assessment-review-form" onSubmit={(event) => { event.preventDefault(); submitReview("draft"); }}>
                     <h3>Human result review</h3>
-                    {requiresPrimaryChoice && (
-                      <div className="info-callout">
-                        <BookOpen size={17} />
-                        <span>{primaryChoice?.primaryProgramName
-                          ? <>Applicant primary programme preference: <strong>{primaryChoice.primaryProgramName}</strong>.</>
-                          : "Waiting for the applicant to choose a primary programme in the portal. Finalization will remain unavailable until they do."}</span>
-                      </div>
-                    )}
                     {reportSession?.reviewStatus === "final" ? <div className="info-callout"><CheckCircle2 size={17} /> Result finalized. Any re-review must be handled through the approved records process.</div> : (
                       <>
                         {!reportSession?.aiScoringReview && <div className="case-reconciliation-note" role="status">Generate and approve the AI written-response scoring before finalizing. AI does not determine the pass/fail outcome.</div>}
                         <label>Staff note / draft grade aggregate<input value={reviewForm.gradeAggregate} onChange={(event) => setReviewForm({ ...reviewForm, gradeAggregate: event.target.value })} maxLength={500} placeholder="Optional draft note; final aggregate is calculated from approved section scores." required /></label>
                         <p className="field-note">The system derives the final outcome from the reviewed aggregate at the {ASSESSMENT_PASS_MARK}% threshold. Review and refine the AI scores above before signing off.</p>
-                        <div className="action-row"><button type="submit" className="button button-outline" disabled={saving}>Save private draft</button><button type="button" className="button button-primary" disabled={saving || !reportSession?.aiScoringReview || reportSession?.sectionAggregates?.overall?.percentage == null || (requiresPrimaryChoice && !primaryChoice?.primaryApplicationId)} onClick={() => submitReview("final")}>Finalize and disclose</button></div>
+                        <div className="action-row"><button type="submit" className="button button-outline" disabled={saving}>Save private draft</button><button type="button" className="button button-primary" disabled={saving || !reportSession?.aiScoringReview || reportSession?.sectionAggregates?.overall?.percentage == null} onClick={() => submitReview("final")}>Finalize and disclose</button></div>
                       </>
                     )}
                   </form>
@@ -3873,6 +4537,10 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
 function AdminOverview({ applications, programs, websiteCatalogue, payments, tickets, aidRequests, user, onOpenApplicationStage, setAdminTab }) {
   const [diagnostics, setDiagnostics] = useState(null);
   const [diagnosticsBusy, setDiagnosticsBusy] = useState(false);
+  const applicationCases = bundleApplicationCases(applications, applications);
+  const choicesForCase = (application) => application.bundleProgrammeChoices
+    ?.map((choice) => applications.find((item) => item.id === choice.applicationId))
+    .filter(Boolean) || [application];
   const websiteOpenPrograms = websiteCatalogue.programs.filter((program) => program.status === "open");
   const websiteFaculties = websiteCatalogue.faculties.map((faculty) => {
     const cataloguePrograms = websiteCatalogue.programs.filter((program) => program.facultyId === faculty.id);
@@ -3883,24 +4551,21 @@ function AdminOverview({ applications, programs, websiteCatalogue, payments, tic
     };
   });
   const acceptingPrograms = programs.filter((program) => isProgrammeAcceptingApplications(program, websiteCatalogue));
-  const stageCounts = countApplicationQueueStages(applications);
-  const waiting = stageCounts.screening;
-  const closedApplications = applications.filter((application) => (
-    ["unsuccessful", "forfeited", "declined"].includes(application.workflowStage)
-      || (application.workflowStage === "offer" && String(application.status || "").toLowerCase().includes("declined"))
-  )).length;
-  const activeApplications = applications.length - closedApplications - stageCounts.enrolled;
-  const inProgress = Math.max(0, activeApplications);
+  const stageCounts = countApplicationQueueStages(applicationCases);
+  const waiting = applicationCases.filter((application) => choicesForCase(application)
+    .some((choice) => choice.workflowStage === "screening")).length;
+  const isActiveChoice = (application) => !["enrolled", "unsuccessful", "forfeited", "declined"].includes(application.workflowStage)
+    && !(application.workflowStage === "offer" && String(application.status || "").toLowerCase().includes("declined"));
+  const inProgress = applicationCases.filter((application) => choicesForCase(application)
+    .some(isActiveChoice)).length;
   const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
-  const newApplications = applications.filter((application) => timestampMillis(application.createdAt) >= thirtyDaysAgo).length;
-  const activeCases = applications.filter((application) => (
-    !["enrolled", "unsuccessful", "forfeited", "declined"].includes(application.workflowStage)
-      && !(application.workflowStage === "offer" && String(application.status || "").toLowerCase().includes("declined"))
-  ));
+  const newApplications = applicationCases.filter((application) => choicesForCase(application)
+    .some((choice) => timestampMillis(choice.createdAt) >= thirtyDaysAgo)).length;
+  const activeCases = applicationCases.filter((application) => choicesForCase(application).some(isActiveChoice));
   const staleCases = activeCases
     .map((application) => ({
       ...application,
-      lastActivityAt: timestampMillis(application.updatedAt || application.createdAt),
+      lastActivityAt: Math.max(...choicesForCase(application).map((choice) => timestampMillis(choice.updatedAt || choice.createdAt))),
     }))
     .filter((application) => application.lastActivityAt && Date.now() - application.lastActivityAt >= 7 * 24 * 60 * 60 * 1000)
     .sort((left, right) => left.lastActivityAt - right.lastActivityAt);
@@ -3960,7 +4625,7 @@ function AdminOverview({ applications, programs, websiteCatalogue, payments, tic
     <div className="page-stack">
       <div className="page-intro"><div><p className="eyebrow">OPERATIONS SNAPSHOT</p><h2>Admissions overview</h2><p>Live workload from applications, payment submissions and learner support.</p></div></div>
       <div className="stat-grid admin-stat-grid">
-        <StatCard label="Applicant records" value={String(applications.length)} icon={Users} tone="green" onClick={() => setAdminTab("applicants")} />
+        <StatCard label="Application cases" value={String(applicationCases.length)} icon={Users} tone="green" onClick={() => setAdminTab("applicants")} />
         <StatCard label="New · last 30 days" value={String(newApplications)} icon={Activity} tone="blue" onClick={() => setAdminTab("applicants")} />
         <StatCard label="Active journeys" value={String(inProgress)} icon={ClipboardList} tone="lavender" onClick={() => onOpenApplicationStage("", "all")} />
         <StatCard label="Awaiting first review" value={String(waiting)} icon={Search} tone="gold" onClick={() => onOpenApplicationStage("", "screening")} />
@@ -4365,12 +5030,20 @@ function AdminApplicants({ applications, programs, websiteCatalogue, user, runAc
   const [syncBusy, setSyncBusy] = useState(false);
   const [form, setForm] = useState({ applicantName: "", applicantEmail: "", studentId: "", programId: "" });
   const [syncSummary, setSyncSummary] = useState("");
+  const applicantCases = bundleApplicationCases(applications, applications);
+  const choicesForCase = (application) => application.bundleProgrammeChoices || [{
+    applicationId: application.id,
+    programName: application.programName,
+    workflowStage: application.workflowStage || "screening",
+    screeningScore: application.screeningScore ?? 0,
+  }];
   const cohorts = [...new Set([
     ...applications.map((application) => cohortForApplication(application, programs)),
     ...programs.map((program) => program.cohort || ""),
   ].filter(Boolean))].sort();
   const searchValue = search.trim().toLocaleLowerCase();
-  const filtered = applications.filter((application) => {
+  const filtered = applicantCases.filter((application) => {
+    const choices = choicesForCase(application);
     const searchableValues = [
       application.id,
       application.reference,
@@ -4384,17 +5057,24 @@ function AdminApplicants({ applications, programs, websiteCatalogue, user, runAc
       application.status,
       application.workflowStage,
       cohortForApplication(application, programs),
+      ...choices.flatMap((choice) => [choice.applicationId, choice.programName, choice.workflowStage]),
     ];
-    const matchesStage = stageFilter === "all" || application.workflowStage === stageFilter
-      || (stageFilter === "closed" && ["unsuccessful", "forfeited", "declined"].includes(application.workflowStage));
-    return (!cohortFilter || cohortForApplication(application, programs) === cohortFilter)
+    const matchesStage = stageFilter === "all" || choices.some((choice) => choice.workflowStage === stageFilter
+      || (stageFilter === "closed" && ["unsuccessful", "forfeited", "declined"].includes(choice.workflowStage)));
+    const matchesCohort = !cohortFilter || choices.some((choice) => {
+      const linkedApplication = applications.find((item) => item.id === choice.applicationId) || application;
+      return cohortForApplication(linkedApplication, programs) === cohortFilter;
+    });
+    return matchesCohort
       && matchesStage
       && (!searchValue || searchableValues.some((value) => String(value || "").toLocaleLowerCase().includes(searchValue)));
   });
   const acceptingPrograms = programs.filter((program) => isProgrammeAcceptingApplications(program, websiteCatalogue));
-  const activeCount = applications.filter((application) => !["enrolled", "unsuccessful", "forfeited", "declined"].includes(application.workflowStage)).length;
-  const unassignedCount = applications.filter((application) => isUnassignedApplication(application, programs)).length;
-  const newCount = applications.filter((application) => {
+  const activeCount = applicantCases.filter((application) => choicesForCase(application)
+    .some((choice) => !["enrolled", "unsuccessful", "forfeited", "declined"].includes(choice.workflowStage))).length;
+  const unassignedCount = applicantCases.filter((application) => choicesForCase(application)
+    .some((choice) => isUnassignedApplication(applications.find((item) => item.id === choice.applicationId) || application, programs))).length;
+  const newCount = applicantCases.filter((application) => {
     const createdAt = timestampMillis(application.createdAt);
     return createdAt && createdAt >= timeWindowReference - 30 * 24 * 60 * 60 * 1000;
   }).length;
@@ -4472,7 +5152,7 @@ function AdminApplicants({ applications, programs, websiteCatalogue, user, runAc
       </div>
       {syncSummary && <p className="sync-summary" role="status">Last sync: {syncSummary}</p>}
       <div className="stat-grid admin-stat-grid">
-        <StatCard label="Applicant records" value={String(applications.length)} icon={Users} tone="green" />
+        <StatCard label="Application cases" value={String(applicantCases.length)} icon={Users} tone="green" />
         <StatCard label="New · last 30 days" value={String(newCount)} icon={Activity} tone="blue" />
         <StatCard label="Active journeys" value={String(activeCount)} icon={ClipboardList} tone="lavender" />
         <StatCard label="Unassigned programme links" value={String(unassignedCount)} icon={CircleHelp} tone="gold" />
@@ -4494,9 +5174,28 @@ function AdminApplicants({ applications, programs, websiteCatalogue, user, runAc
         </section>
       )}
       <section className="panel table-panel">
-        <div className="table-toolbar"><PanelHeading eyebrow="ALL RECORDS" title={`${filtered.length} of ${applications.length} applicants`} /><div className="inline-actions"><label className="search-field"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name, email, ID or programme" aria-label="Search applicant records" /></label><label className="search-field"><span className="sr-only">Filter by cohort</span><select value={cohortFilter} onChange={(event) => setCohortFilter(event.target.value)}><option value="">All cohorts</option>{cohorts.map((cohort) => <option value={cohort} key={cohort}>{cohort}</option>)}</select></label><label className="search-field"><span className="sr-only">Filter by stage</span><select value={stageFilter} onChange={(event) => setStageFilter(event.target.value)}><option value="all">All stages</option>{STAGE_ORDER.map((stage) => <option value={stage} key={stage}>{APPLICATION_STAGE_LABELS[stage]}</option>)}<option value="closed">Closed outcomes</option></select></label></div></div>
+        <div className="table-toolbar"><PanelHeading eyebrow="BUNDLED BEFORE OFFERS" title={`${filtered.length} of ${applicantCases.length} application cases`} /><div className="inline-actions"><label className="search-field"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name, email, ID or programme" aria-label="Search applicant cases" /></label><label className="search-field"><span className="sr-only">Filter by cohort</span><select value={cohortFilter} onChange={(event) => setCohortFilter(event.target.value)}><option value="">All cohorts</option>{cohorts.map((cohort) => <option value={cohort} key={cohort}>{cohort}</option>)}</select></label><label className="search-field"><span className="sr-only">Filter by stage</span><select value={stageFilter} onChange={(event) => setStageFilter(event.target.value)}><option value="all">All stages</option>{STAGE_ORDER.map((stage) => <option value={stage} key={stage}>{APPLICATION_STAGE_LABELS[stage]}</option>)}<option value="closed">Closed outcomes</option></select></label></div></div>
         <div className="table-scroll"><table><thead><tr><th>Applicant</th><th>Programme</th><th>Cohort</th><th>Stage</th><th>Screening score</th><th>Standing</th><th>Record</th></tr></thead><tbody>
-          {filtered.map((application) => <tr key={application.id}><td><strong>{application.applicantName || "Name not provided"}</strong><small>{application.applicantEmail || "Email not provided"} · {application.reference || application.id}</small></td><td>{application.programName || "Programme to be matched"}</td><td>{cohortForApplication(application, programs) || "—"}</td><td>{APPLICATION_STAGE_LABELS[application.workflowStage] || "Initial screening"}</td><td>{application.screeningScore ?? 0}/100</td><td><span className={`status-pill status-${statusClass(application.status)}`}>{humanize(application.status || "Awaiting review")}</span></td><td><button type="button" className="table-link" onClick={() => onOpenApplicationStage(application.id, applicationStageFilter(application))}>Open case <ArrowRight size={13} /></button></td></tr>)}
+          {filtered.map((application) => {
+            const choices = choicesForCase(application);
+            const stages = [...new Set(choices.map((choice) => choice.workflowStage))];
+            const scores = [...new Set(choices.map((choice) => Number(choice.screeningScore) || 0))];
+            const screeningScore = Math.max(...scores);
+            const representative = applications.find((item) => item.id === application.id) || application;
+            return (
+              <tr key={application.id}>
+                <td><strong>{application.applicantName || "Name not provided"}</strong><small>{application.applicantEmail || "Email not provided"} · {application.reference || application.id}</small></td>
+                <td><div className="bundle-choice-list">{choices.map((choice) => <small key={choice.applicationId}>{choice.preferenceOrder ? <><strong>{choice.preferenceOrder === 1 ? "First choice" : "Second choice"}</strong> · </> : null}{choice.programName}</small>)}</div></td>
+                <td>{cohortForApplication(application, programs) || "—"}</td>
+                <td title={stages.length > 1 ? choices.map((choice) => `${choice.programName}: ${APPLICATION_STAGE_LABELS[choice.workflowStage] || "Initial screening"}`).join(" · ") : ""}>
+                  {stages.length > 1 ? <span className="status-pill status-pending">Progress mismatch</span> : APPLICATION_STAGE_LABELS[stages[0]] || "Initial screening"}
+                </td>
+                <td>{screeningScore}/100{scores.length > 1 && <small>Scores differ · reconcile</small>}</td>
+                <td><span className={`status-pill status-${statusClass(application.status)}`}>{humanize(application.status || "Awaiting review")}</span></td>
+                <td><button type="button" className="table-link" onClick={() => onOpenApplicationStage(representative.id, applicationStageFilter(representative))}>Open case <ArrowRight size={13} /></button></td>
+              </tr>
+            );
+          })}
           {!filtered.length && <tr><td colSpan="7" className="empty-table">No applicant records match these filters.</td></tr>}
         </tbody></table></div>
       </section>
@@ -4672,6 +5371,108 @@ function AdminPrograms({ programs, websiteCatalogue, user, runAction, navigation
   );
 }
 
+function AdminStageJourney({ application, activeStage, stageReviewRecords, onSelectStage }) {
+  const activeIndex = STAGE_ORDER.indexOf(activeStage);
+  const stagePosition = Math.max(0, activeIndex) + 1;
+  const stagePercent = Math.round((stagePosition / STAGE_ORDER.length) * 100);
+  const stageCopy = {
+    screening: {
+      icon: Search,
+      heading: "Start with the applicant's submitted record",
+      description: "Review the evidence, score the five configured criteria and choose the right grade-band assessment. The score guides review; it does not make an admission decision.",
+    },
+    affordability: {
+      icon: HandCoins,
+      heading: "Review the learner's fee plan",
+      description: "Check the declaration and any required proof, then record the review and open assessment booking when the evidence is complete.",
+    },
+    assessment: {
+      icon: CalendarDays,
+      heading: "Coordinate the entrance assessment",
+      description: "Confirm appointments and review submitted attempts. Publish the result only after the authorized assessment review is finalized.",
+    },
+    review: {
+      icon: ClipboardList,
+      heading: "Complete the application review",
+      description: "Record the evidence checks and written assessment. Approved cases move to separate programme eligibility and offer decisions.",
+    },
+    offer: {
+      icon: FileText,
+      heading: "Prepare this programme's decision",
+      description: "Confirm academic eligibility, resolve the linked aid request and review the fee terms. Each programme choice receives its own outcome.",
+    },
+    enrolled: {
+      icon: GraduationCap,
+      heading: "Complete the registration handoff",
+      description: "The accepted offer is ready for registration. Record the handoff and share any required registration or orientation instructions.",
+    },
+  }[activeStage];
+  const StageIcon = stageCopy.icon;
+
+  return (
+    <nav className="admin-stage-journey" aria-label="Application stage history">
+      <div className="admin-stage-focus">
+        <span className="admin-stage-focus-icon"><StageIcon size={25} /></span>
+        <div className="admin-stage-focus-copy">
+          <span className="eyebrow">CURRENT STAGE · {APPLICATION_STAGE_LABELS[activeStage]}</span>
+          <strong>{stageCopy.heading}</strong>
+          <p>{stageCopy.description}</p>
+        </div>
+        <button type="button" className="button button-outline" onClick={() => onSelectStage(activeStage)}>
+          Open stage actions <ArrowRight size={15} />
+        </button>
+      </div>
+      <div className="admin-stage-journey-heading">
+        <div>
+          <span className="eyebrow">APPLICATION JOURNEY</span>
+          <strong>Completed steps remain available as review history</strong>
+        </div>
+        <div className="admin-stage-progress-summary">
+          <span>Stage {stagePosition} of {STAGE_ORDER.length}</span>
+          <div
+            className="admin-stage-progress-track"
+            role="progressbar"
+            aria-label={`Application journey stage ${stagePosition} of ${STAGE_ORDER.length}`}
+            aria-valuemin={1}
+            aria-valuemax={STAGE_ORDER.length}
+            aria-valuenow={stagePosition}
+          >
+            <span style={{ width: `${stagePercent}%` }} />
+          </div>
+          <span className="admin-stage-reference">{application.reference || application.id}</span>
+        </div>
+      </div>
+      <ol>
+        {STAGE_ORDER.map((stage, index) => {
+          const current = stage === activeStage;
+          const completed = index < activeIndex;
+          const hasReview = stageReviewRecords.some((review) => review.stageId === stage);
+          const available = current || (completed && hasReview);
+          return (
+            <li key={stage} className={current ? "current" : completed ? "complete" : "upcoming"}>
+              <button
+                type="button"
+                onClick={() => onSelectStage(stage)}
+                disabled={!available}
+                aria-current={current ? "step" : undefined}
+                title={current ? "View the current stage actions" : completed && hasReview ? "Open the read-only stage review" : "This step is not available yet"}
+              >
+                <span className="admin-stage-journey-marker">
+                  {completed ? <Check size={17} /> : index + 1}
+                </span>
+                <span className="admin-stage-journey-label">
+                  <strong>{APPLICATION_STAGE_LABELS[stage]}</strong>
+                  <small>{current ? "Current work" : completed ? "Review history" : "Not open yet"}</small>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
 function AdminApplicationProgress({ applications, programs, websiteCatalogue, offerTermsTemplate, selectedApplicationId, setSelectedApplicationId, navigationTarget, onOpenAssessmentSettings, aidRequests, user, runAction, downloadPrivateFile }) {
   const [invitationBusy, setInvitationBusy] = useState(false);
   const [invitationFeedback, setInvitationFeedback] = useState({ applicationId: "", message: "" });
@@ -4686,6 +5487,7 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
   const [assessmentFormDraft, setAssessmentFormDraft] = useState({ applicationId: "", values: {} });
   const [offerFormDraft, setOfferFormDraft] = useState({ applicationId: "", values: {} });
   const [offerSubjectDraft, setOfferSubjectDraft] = useState({ applicationId: "", values: [] });
+  const [offerAidDraft, setOfferAidDraft] = useState({ applicationId: "", values: {} });
   const [offerPreviewDraft, setOfferPreviewDraft] = useState({
     applicationId: "",
     open: false,
@@ -4696,6 +5498,8 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
   const [decisionDraft, setDecisionDraft] = useState({ applicationId: "", stageId: "", internalNote: "", applicantFeedback: "" });
   const [fundingBusy, setFundingBusy] = useState(false);
   const [stageReviewBusy, setStageReviewBusy] = useState(false);
+  const [bundleReconcileBusy, setBundleReconcileBusy] = useState(false);
+  const [bundleReconcileFeedback, setBundleReconcileFeedback] = useState({ applicationId: "", message: "" });
   const [programmeLinkBusy, setProgrammeLinkBusy] = useState(false);
   const [awardDraft, setAwardDraft] = useState({ applicationId: "", values: {} });
   const [programmeLinkDraft, setProgrammeLinkDraft] = useState({ applicationId: "", programId: "" });
@@ -4708,22 +5512,34 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
   const programmeCaseCounts = useMemo(
     () => Object.fromEntries(programs.map((item) => [
       item.id,
-      filterApplicationQueue(applications, programs, item.id, "all").length,
+      bundleApplicationCases(
+        filterApplicationQueue(applications, programs, item.id, "all"),
+        applications,
+      ).length,
     ])),
     [applications, programs],
   );
   const programmeApplications = useMemo(
-    () => filterApplicationQueue(applications, programs, programFilter, "all"),
+    () => bundleApplicationCases(
+      filterApplicationQueue(applications, programs, programFilter, "all"),
+      applications,
+    ),
     [applications, programs, programFilter],
   );
   const queueApplications = useMemo(
     () => {
       if (stageViewMode === "reviewed" && stageFilter !== "all") {
         const reviewedIds = new Set(stageReviewHistory.map((review) => review.applicationId));
-        return sortApplicationQueue(filterApplicationQueue(applications, programs, programFilter, "all")
-          .filter((application) => reviewedIds.has(application.id)));
+        return sortApplicationQueue(bundleApplicationCases(
+          filterApplicationQueue(applications, programs, programFilter, "all")
+            .filter((application) => reviewedIds.has(application.id)),
+          applications,
+        ));
       }
-      return sortApplicationQueue(filterApplicationQueue(applications, programs, programFilter, stageFilter));
+      return sortApplicationQueue(bundleApplicationCases(
+        filterApplicationQueue(applications, programs, programFilter, stageFilter),
+        applications,
+      ));
     },
     [applications, programs, programFilter, stageFilter, stageViewMode, stageReviewHistory],
   );
@@ -4766,14 +5582,27 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
     : null;
   const activeStage = selectedApplication?.workflowStage || "screening";
   const linkedProgrammeChoices = getLinkedProgrammeChoices(selectedApplication, applications);
+  const openAdminJourneyStage = (stage) => {
+    if (stage === activeStage) {
+      requestAnimationFrame(() => document.getElementById("admin-current-stage-workspace")?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        block: "start",
+      }));
+      return;
+    }
+    setSelectedApplicationId(selectedApplication?.id || "");
+    setStageFilter(stage);
+    setStageViewMode("reviewed");
+  };
+  const bundleStageMismatch = linkedProgrammeChoices.some((application) => application.workflowStage !== activeStage);
+  const bundleReconcileCandidates = linkedProgrammeChoices.filter((application) => application.workflowStage !== "review");
+  const canReconcileBundleProgress = activeStage === "review"
+    && bundleReconcileCandidates.length > 0
+    && bundleReconcileCandidates.every((application) => (
+      STAGE_ORDER.includes(application.workflowStage)
+      && STAGE_ORDER.indexOf(application.workflowStage) < STAGE_ORDER.indexOf("review")
+    ));
   const assessment = useLiveDoc("applications", selectedApplication?.id, "participant", "assessment");
-  const primaryChoiceOwnerId = getPrimaryChoiceApplicationId(
-    selectedApplication,
-    linkedProgrammeChoices,
-    assessment?.sharedAssessmentApplicationId,
-    selectedApplication?.id,
-  );
-  const primaryChoice = useLiveDoc("applications", primaryChoiceOwnerId, "participant", "primaryChoice");
   useEffect(() => {
     const nextApplicationId = navigationApplication?.id || selectedApplication?.id || "";
     if (selectedApplicationId !== nextApplicationId) setSelectedApplicationId(nextApplicationId);
@@ -4834,10 +5663,23 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
   const isHistoricalView = stageViewMode === "reviewed";
   const finance = useLiveDoc("applications", selectedApplication?.id, "participant", "affordability");
   const offer = useLiveDoc("applications", selectedApplication?.id, "participant", "offer");
+  const groupApplicationIds = new Set([
+    selectedApplication?.id,
+    ...linkedProgrammeChoices.map((application) => application.id),
+  ].filter(Boolean));
   const linkedAidRequests = aidRequests
-    .filter((request) => request.applicationId === selectedApplication?.id)
+    .filter((request) => groupApplicationIds.has(request.applicationId))
     .sort((left, right) => String(left.id).localeCompare(String(right.id)));
-  const hasFundingInterest = Boolean(selectedApplication?.financialAidRequested || linkedAidRequests.length);
+  const selectedApplicationAidRequests = linkedAidRequests
+    .filter((request) => request.applicationId === selectedApplication?.id);
+  const offerAidValues = offerAidDraft.applicationId === selectedApplication?.id
+    ? offerAidDraft.values
+    : {};
+  const hasFundingInterest = Boolean(
+    selectedApplication?.financialAidRequested
+    || linkedProgrammeChoices.some((application) => application.financialAidRequested)
+    || linkedAidRequests.length,
+  );
   const fundingReady = hasFundingInterest
     && finance?.status === "submitted"
     && (!(selectedApplication?.financialProofRequired ?? program?.financialProofRequired) || Boolean(finance.proofPath));
@@ -4893,8 +5735,17 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
     websiteCatalogue,
     selectedApplication,
   );
-  const offerFinancialPreview = program ? calculateOfferFinancials(program, linkedAidRequests) : null;
+  const offerAidPlan = prepareOfferAidDecisions(selectedApplicationAidRequests, offerAidValues, program || {});
+  const offerFinancialPreview = program ? calculateOfferFinancials(program, offerAidPlan.requests) : null;
   const offerAidSummary = summarizeAppliedAid(offerFinancialPreview || {});
+  const offerAidDecisionSnapshot = offerAidPlan.requests.map((request) => ({
+    id: request.id,
+    decision: request.decision || "",
+    status: request.status,
+    approvedAmount: Number(request.approvedAmount) || 0,
+    awardType: request.awardType || "tuition-once-off",
+    approvedMonths: request.approvedMonths || null,
+  }));
   const offerPaymentDetails = program ? getOfferPaymentDetails(program) : null;
   const offerPreviewRecord = offerFinancialPreview
     ? {
@@ -4902,6 +5753,7 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
       ...offerFinancialPreview,
       ...offerPaymentDetails,
       aidSummary: offerAidSummary,
+      aidDecisions: offerAidDecisionSnapshot,
       eligibilitySummary: offerEligibilitySummary,
       status: "draft",
     }
@@ -4939,6 +5791,31 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
     approved: true,
     approvedSnapshot: offerPreviewSignature,
   });
+  const updateOfferAidDraft = (requestId, field, value) => {
+    const currentValues = offerAidDraft.applicationId === selectedApplication?.id
+      ? offerAidDraft.values
+      : Object.fromEntries(selectedApplicationAidRequests.map((request) => [
+        request.id,
+        getOfferAidAwardDraft(request),
+      ]));
+    setOfferAidDraft({
+      applicationId: selectedApplication?.id || "",
+      values: {
+        ...currentValues,
+        [requestId]: {
+          ...(currentValues[requestId]
+            || getOfferAidAwardDraft(selectedApplicationAidRequests.find((request) => request.id === requestId) || {})),
+          [field]: value,
+        },
+      },
+    });
+    setOfferPreviewDraft({
+      applicationId: selectedApplication?.id || "",
+      open: false,
+      approved: false,
+      approvedSnapshot: "",
+    });
+  };
   const openOfferPreview = () => {
     if (Date.parse(`${offerForm.validUntil}T23:59:59.999Z`) <= Date.now()) {
       window.alert("Choose a valid-through date later than today before previewing the offer.");
@@ -4974,15 +5851,16 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
     && offerForm.decision === "selected"
     && offerEligibilitySummary.requirementAvailable
     && offerEligibilitySummary.requirementMet
-    && offerEligibilitySummary.compositeScore != null;
-  const offerPreparationGaps = [
-    !applicationReviewApproved && "approved application review",
-    !assessmentPassed && "finalized passing entrance assessment",
-    !program && "configured programme pricing",
-    !offerEligibilitySummary.requirementAvailable && "published grade requirement and applicant grade",
-    offerEligibilitySummary.requirementAvailable && !offerEligibilitySummary.requirementMet && "programme grade eligibility",
-    offerEligibilitySummary.compositeScore == null && "English, Mathematics/Maths Literacy, three selected major subjects and three assessment section scores",
-  ].filter(Boolean);
+    && offerEligibilitySummary.compositeScore != null
+    && offerAidPlan.errors.length === 0;
+  const offerPreparationGaps = getOfferPreparationGaps({
+    reviewApproved: applicationReviewApproved,
+    assessmentPassed,
+    programAvailable: Boolean(program),
+    eligibility: offerEligibilitySummary,
+    schoolSubjects: schoolSubjectSelection,
+    aidDecisionErrors: offerAidPlan.errors,
+  });
   const offerCanPreview = offerPreparationAllowed
     && /^\d{4}-\d{2}-\d{2}$/.test(offerForm.validUntil)
     && offerForm.terms.trim().length >= 30
@@ -5083,18 +5961,40 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
       const aidRequestRefs = activeStage === "affordability"
         ? (await getDocs(query(
           collection(db, "financialAidRequests"),
-          where("applicationId", "==", selectedApplication.id),
+          where("applicationId", "in", [...groupApplicationIds]),
         ))).docs.map((item) => doc(db, "financialAidRequests", item.id))
         : [];
       const stageReviewRef = doc(collection(db, "applications", selectedApplication.id, "stageReviews"));
       const timelineRef = doc(collection(db, "applications", selectedApplication.id, "timeline"));
       const adminNoteRef = doc(collection(db, "applications", selectedApplication.id, "adminNotes"));
       const feedbackTimelineRef = doc(collection(db, "applications", selectedApplication.id, "timeline"));
+      const linkedReviewRecords = activeStage === "review" && decision === "approved"
+        ? linkedProgrammeChoices
+          .filter((application) => application.workflowStage !== "offer"
+            && !["unsuccessful", "forfeited", "declined"].includes(application.workflowStage))
+          .map((application) => ({
+            application,
+            ref: doc(db, "applications", application.id),
+            reviewRef: doc(collection(db, "applications", application.id, "stageReviews")),
+            timelineRef: doc(collection(db, "applications", application.id, "timeline")),
+          }))
+        : [];
       await runTransaction(db, async (transaction) => {
         const applicationSnapshot = await transaction.get(applicationRef);
+        const linkedSnapshots = await Promise.all(linkedReviewRecords.map(({ ref }) => transaction.get(ref)));
         if (!applicationSnapshot.exists() || applicationSnapshot.data().workflowStage !== activeStage) {
           throw new Error("This case has moved to another stage. Refresh the case before saving a review.");
         }
+        linkedSnapshots.forEach((snapshot) => {
+          const sibling = snapshot.exists() ? snapshot.data() : null;
+          if (!sibling
+            || sibling.workflowStage !== "review"
+            || sibling.applicationGroupId !== selectedApplication.applicationGroupId
+            || !Array.isArray(sibling.relatedApplicationIds)
+            || !sibling.relatedApplicationIds.includes(selectedApplication.id)) {
+            throw new Error("A linked programme choice is not at application review. Refresh and reconcile the bundled case before issuing separate offers.");
+          }
+        });
         let reviewRequests = [];
         let programmeTuition = 0;
         let programmeRegistrationFee = 0;
@@ -5243,6 +6143,21 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
             summary: "Application review approved. Admissions is preparing the programme outcome.",
             createdAt: serverTimestamp(),
           });
+          linkedReviewRecords.forEach(({ application, ref, reviewRef: linkedReviewRef, timelineRef: linkedTimelineRef }) => {
+            transaction.set(linkedReviewRef, { ...reviewRecord, applicationId: application.id });
+            transaction.update(ref, {
+              workflowStage: "offer",
+              status: "Admissions outcome under preparation",
+              updatedAt: serverTimestamp(),
+            });
+            transaction.set(linkedTimelineRef, {
+              actorUid: user.uid,
+              actorName: user.displayName || user.email || "Admissions reviewer",
+              action: "shared-application-review-approved",
+              summary: "Bundled application review approved. This programme choice is now available for separate offer preparation.",
+              createdAt: serverTimestamp(),
+            });
+          });
         }
         awardDecisions.forEach((request) => {
           transaction.update(request.ref, {
@@ -5331,6 +6246,8 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
         linkedRefs.forEach(({ ref, timelineRef: linkedTimelineRef }) => {
           transaction.update(ref, {
             assessmentDefinitionId: assessmentBand,
+            screeningScores: scores,
+            screeningScore: currentScore,
             updatedAt: serverTimestamp(),
           });
           transaction.set(linkedTimelineRef, {
@@ -5346,6 +6263,163 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
       onError: (error) => setInvitationError(error.message || "The review could not be saved. Retry before sending access."),
       silentError: true,
     });
+  };
+
+  const reconcileBundleProgress = () => {
+    if (!selectedApplication || activeStage !== "review" || !linkedProgrammeChoices.length) return;
+    if (!canReconcileBundleProgress) {
+      setBundleReconcileFeedback({
+        applicationId: selectedApplication.id,
+        message: "This group cannot be safely reconciled at its current stage. Contact admissions before changing any choice.",
+      });
+      return;
+    }
+    const linkedChoices = linkedProgrammeChoices.filter((application) => application.workflowStage !== "review");
+    if (!linkedChoices.length) return;
+    if (!window.confirm(
+      `Align ${linkedChoices.length} linked programme choice(s) to the shared review stage? This records an audit event, copies the shared screening score, and does not approve programme eligibility or issue offers.`,
+    )) return;
+    setBundleReconcileFeedback({ applicationId: selectedApplication.id, message: "" });
+    setBundleReconcileBusy(true);
+    return runAction(async () => {
+      const sourceRef = doc(db, "applications", selectedApplication.id);
+      const sourceAssessmentRef = doc(db, "applications", selectedApplication.id, "participant", "assessment");
+      const sourceGradeRef = doc(db, "applications", selectedApplication.id, "assessmentReview", "grade");
+      const actorName = String(user.displayName || user.email || "Admissions administrator").slice(0, 120);
+      const sourceTimelineRef = doc(collection(db, "applications", selectedApplication.id, "timeline"));
+      const linkedRefs = linkedChoices.map((application) => ({
+        application,
+        ref: doc(db, "applications", application.id),
+        assessmentRef: doc(db, "applications", application.id, "participant", "assessment"),
+        gradeRef: doc(db, "applications", application.id, "assessmentReview", "grade"),
+        timelineRef: doc(collection(db, "applications", application.id, "timeline")),
+      }));
+
+      await runTransaction(db, async (transaction) => {
+        const [sourceSnapshot, sourceAssessmentSnapshot, sourceGradeSnapshot] = await Promise.all([
+          transaction.get(sourceRef),
+          transaction.get(sourceAssessmentRef),
+          transaction.get(sourceGradeRef),
+        ]);
+        const [linkedSnapshots, linkedAssessmentSnapshots, linkedGradeSnapshots] = await Promise.all([
+          Promise.all(linkedRefs.map(({ ref }) => transaction.get(ref))),
+          Promise.all(linkedRefs.map(({ assessmentRef }) => transaction.get(assessmentRef))),
+          Promise.all(linkedRefs.map(({ gradeRef }) => transaction.get(gradeRef))),
+        ]);
+        if (!sourceSnapshot.exists() || sourceSnapshot.data().workflowStage !== "review") {
+          throw new Error("The source application is no longer at application review. Refresh the case before reconciling.");
+        }
+        const source = sourceSnapshot.data();
+        const sourceAssessment = sourceAssessmentSnapshot.exists() ? sourceAssessmentSnapshot.data() : null;
+        const sourceGrade = sourceGradeSnapshot.exists() ? sourceGradeSnapshot.data() : null;
+        if (!sourceAssessment
+          || sourceAssessment.status !== "completed"
+          || sourceAssessment.result !== "pass"
+          || sourceAssessment.resultPublished !== true
+          || !sourceGrade
+          || sourceGrade.reviewStatus !== "final"
+          || sourceGrade.result !== "pass") {
+          throw new Error("The shared assessment must have a finalized passing result before linked choices can be reconciled to review.");
+        }
+        if (!source.applicationGroupId
+          || !Array.isArray(source.relatedApplicationIds)
+          || source.relatedApplicationIds.length > 2
+          || !source.relatedApplicationIds.includes(selectedApplication.id)
+          || linkedRefs.length + 1 !== source.relatedApplicationIds.length) {
+          throw new Error("The linked programme-choice group could not be verified as a complete group of at most two choices.");
+        }
+        linkedSnapshots.forEach((snapshot, index) => {
+          const sibling = snapshot.exists() ? snapshot.data() : null;
+          const linked = linkedRefs[index].application;
+          const linkedAssessment = linkedAssessmentSnapshots[index].exists()
+            ? linkedAssessmentSnapshots[index].data()
+            : null;
+          const linkedGrade = linkedGradeSnapshots[index].exists()
+            ? linkedGradeSnapshots[index].data()
+            : null;
+          const siblingProgram = programs.find((item) => item.id === sibling?.programId);
+          const sourceProgram = programs.find((item) => item.id === source.programId);
+          const sourceFaculty = String(sourceProgram?.faculty || source.faculty || "").trim().toLocaleLowerCase();
+          const siblingFaculty = String(siblingProgram?.faculty || sibling?.faculty || "").trim().toLocaleLowerCase();
+          if (!sibling
+            || sibling.id === selectedApplication.id
+            || sibling.applicationGroupId !== source.applicationGroupId
+            || normalizeEmail(sibling.applicantEmail) !== normalizeEmail(source.applicantEmail)
+            || !Array.isArray(sibling.relatedApplicationIds)
+            || !sibling.relatedApplicationIds.includes(selectedApplication.id)
+            || !source.relatedApplicationIds.includes(linked.id)
+            || sibling.workflowStage === "offer"
+            || sibling.workflowStage === "enrolled"
+            || ["unsuccessful", "forfeited", "declined"].includes(sibling.workflowStage)
+            || !sourceFaculty
+            || siblingFaculty !== sourceFaculty) {
+            throw new Error("A linked choice is not a verified, active programme in the same faculty. No records were changed.");
+          }
+          if (sibling.applicantUid && source.applicantUid && sibling.applicantUid !== source.applicantUid) {
+            throw new Error("The linked choice belongs to a different portal account. No records were changed.");
+          }
+          if (sibling.assessmentDefinitionId !== source.assessmentDefinitionId
+            || !linkedAssessment
+            || linkedAssessment.status !== "completed"
+            || linkedAssessment.result !== "pass"
+            || linkedAssessment.resultPublished !== true
+            || linkedAssessment.sharedAssessmentApplicationId !== selectedApplication.id
+            || !linkedGrade
+            || linkedGrade.reviewStatus !== "final"
+            || linkedGrade.result !== "pass"
+            || linkedGrade.gradeAggregate !== sourceGrade.gradeAggregate) {
+            throw new Error("The linked choice's finalized shared assessment does not match this case. Contact admissions rather than overwriting assessment records.");
+          }
+          if (!STAGE_ORDER.includes(sibling.workflowStage)
+            || STAGE_ORDER.indexOf(sibling.workflowStage) >= STAGE_ORDER.indexOf("review")) {
+            throw new Error("A linked choice is not behind the shared review stage. Refresh the case before reconciling.");
+          }
+        });
+
+        const reconciledChoices = linkedRefs.map(({ application }, index) => ({
+          application,
+          current: linkedSnapshots[index].data(),
+        }));
+        const reconciliationDetails = reconciledChoices.map(({ application, current }) => (
+          `${String(current.programName || application.programName || "Programme").slice(0, 60)}: ${APPLICATION_STAGE_LABELS[current.workflowStage] || current.workflowStage} to review`
+        )).join("; ");
+        const auditSummary = `Shared bundle reconciled to review. ${reconciliationDetails}. Screening and finalized assessment progress aligned; eligibility and offers remain choice-specific.`
+          .slice(0, 300);
+        transaction.set(sourceTimelineRef, {
+          actorUid: user.uid,
+          actorName,
+          action: "bundle-progress-reconciled",
+          summary: auditSummary,
+          createdAt: serverTimestamp(),
+        });
+        linkedRefs.forEach(({ application, ref, timelineRef: linkedTimelineRef }, index) => {
+          const sibling = reconciledChoices[index].current;
+          transaction.update(ref, {
+            workflowStage: "review",
+            status: "Application complete — under review",
+            screeningScores: source.screeningScores || {},
+            screeningScore: source.screeningScore ?? 0,
+            assessmentDefinitionId: source.assessmentDefinitionId,
+            ...(sibling.applicantUid || !source.applicantUid ? {} : { applicantUid: source.applicantUid }),
+            updatedAt: serverTimestamp(),
+          });
+          transaction.set(linkedTimelineRef, {
+            actorUid: user.uid,
+            actorName,
+            action: "bundle-progress-reconciled",
+            summary: `Shared bundle reconciled: ${application.programName || "Programme"} moved from ${APPLICATION_STAGE_LABELS[sibling.workflowStage] || sibling.workflowStage} to review. Eligibility and offers remain choice-specific.`
+              .slice(0, 300),
+            createdAt: serverTimestamp(),
+          });
+        });
+      });
+    }, "Bundled progress reconciled with an audit record; programme eligibility and separate offers remain unchanged.", {
+      onError: (error) => setBundleReconcileFeedback({
+        applicationId: selectedApplication.id,
+        message: error.message || "The bundled application could not be reconciled.",
+      }),
+      silentError: true,
+    }).finally(() => setBundleReconcileBusy(false));
   };
 
   const sendAccessInvitation = (decision = "approved") => {
@@ -5422,6 +6496,7 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
       const batch = writeBatch(db);
       batch.update(doc(db, "applications", selectedApplication.id), {
         workflowStage: "unsuccessful",
+        lastActiveStage: activeStage,
         status: "Application unsuccessful",
         updatedAt: serverTimestamp(),
       });
@@ -5438,6 +6513,30 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
         summary: `Application decision: unsuccessful after ${APPLICATION_STAGE_LABELS[activeStage] || "review"}. ${feedback}`,
         createdAt: serverTimestamp(),
       });
+      linkedProgrammeChoices
+        .filter((linked) => linked.workflowStage !== "offer"
+          && !["unsuccessful", "forfeited", "declined"].includes(linked.workflowStage))
+        .forEach((linked) => {
+          batch.update(doc(db, "applications", linked.id), {
+            workflowStage: "unsuccessful",
+            lastActiveStage: activeStage,
+            status: "Application unsuccessful",
+            updatedAt: serverTimestamp(),
+          });
+          batch.set(doc(collection(db, "applications", linked.id, "adminNotes")), {
+            actorUid: user.uid,
+            actorName: user.displayName || user.email,
+            body: note,
+            createdAt: serverTimestamp(),
+          });
+          batch.set(doc(collection(db, "applications", linked.id, "timeline")), {
+            actorUid: user.uid,
+            actorName: user.displayName || user.email,
+            action: "bundled-application-unsuccessful",
+            summary: `Bundled application closed after ${APPLICATION_STAGE_LABELS[activeStage] || "review"}. ${feedback}`,
+            createdAt: serverTimestamp(),
+          });
+        });
       await batch.commit();
       clearDecisionDraft();
     }, "Application closed with a private rationale and applicant-visible feedback.");
@@ -5456,17 +6555,37 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
       const applicationRef = doc(db, "applications", selectedApplication.id);
       const reviewRef = doc(db, "applications", selectedApplication.id, "stageReviews", applicationReviewRecord.id);
       const timelineRef = doc(collection(db, "applications", selectedApplication.id, "timeline"));
+      const linkedReviewRecords = linkedProgrammeChoices
+        .filter((application) => application.workflowStage !== "offer"
+          && !["unsuccessful", "forfeited", "declined"].includes(application.workflowStage))
+        .map((application) => ({
+          application,
+          ref: doc(db, "applications", application.id),
+          reviewRef: doc(collection(db, "applications", application.id, "stageReviews")),
+          timelineRef: doc(collection(db, "applications", application.id, "timeline")),
+        }));
       await runTransaction(db, async (transaction) => {
         const [applicationSnapshot, reviewSnapshot] = await Promise.all([
           transaction.get(applicationRef),
           transaction.get(reviewRef),
         ]);
+        const linkedSnapshots = await Promise.all(linkedReviewRecords.map(({ ref }) => transaction.get(ref)));
         if (!applicationSnapshot.exists() || applicationSnapshot.data().workflowStage !== "review") {
           throw new Error("This case has already moved from application review. Refresh it before continuing.");
         }
         if (!reviewSnapshot.exists() || reviewSnapshot.data().decision !== "approved") {
           throw new Error("The latest application review is no longer approved. Refresh the case before continuing.");
         }
+        linkedSnapshots.forEach((snapshot) => {
+          const sibling = snapshot.exists() ? snapshot.data() : null;
+          if (!sibling
+            || sibling.workflowStage !== "review"
+            || sibling.applicationGroupId !== selectedApplication.applicationGroupId
+            || !Array.isArray(sibling.relatedApplicationIds)
+            || !sibling.relatedApplicationIds.includes(selectedApplication.id)) {
+            throw new Error("A linked programme choice is not at application review. Reconcile the bundled case before continuing.");
+          }
+        });
         transaction.update(applicationRef, {
           workflowStage: "offer",
           status: "Admissions outcome under preparation",
@@ -5478,6 +6597,21 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
           action: "application-review-approved",
           summary: "Application review approved. Admissions is preparing the programme outcome.",
           createdAt: serverTimestamp(),
+        });
+        linkedReviewRecords.forEach(({ application, ref, reviewRef: linkedReviewRef, timelineRef: linkedTimelineRef }) => {
+          transaction.set(linkedReviewRef, { ...reviewSnapshot.data(), applicationId: application.id });
+          transaction.update(ref, {
+            workflowStage: "offer",
+            status: "Admissions outcome under preparation",
+            updatedAt: serverTimestamp(),
+          });
+          transaction.set(linkedTimelineRef, {
+            actorUid: user.uid,
+            actorName: user.displayName || user.email || "Admissions reviewer",
+            action: "shared-application-review-approved",
+            summary: "Bundled application review approved. This programme choice is now available for separate offer preparation.",
+            createdAt: serverTimestamp(),
+          });
         });
       });
       setStageFilter("offer");
@@ -5524,6 +6658,25 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
         summary: `${sharedAssessmentPassed ? "Affordability reviewed. The completed shared assessment qualifies this case for application review." : "Affordability reviewed. Assessment booking is now available."} ${feedback}`,
         createdAt: serverTimestamp(),
       });
+      linkedProgrammeChoices
+        .filter((linked) => linked.workflowStage !== "offer"
+          && !["unsuccessful", "forfeited", "declined"].includes(linked.workflowStage))
+        .forEach((linked) => {
+          batch.update(doc(db, "applications", linked.id), {
+            workflowStage: nextStage,
+            status: sharedAssessmentPassed
+              ? "Application complete — under review"
+              : "Affordability reviewed — assessment booking available",
+            updatedAt: serverTimestamp(),
+          });
+          batch.set(doc(collection(db, "applications", linked.id, "timeline")), {
+            actorUid: user.uid,
+            actorName: user.displayName || user.email,
+            action: "shared-affordability-approved",
+            summary: `Bundled affordability review approved. ${sharedAssessmentPassed ? "The completed shared assessment qualifies this case for application review." : "Assessment booking is available."}`,
+            createdAt: serverTimestamp(),
+          });
+        });
       await batch.commit();
       clearDecisionDraft();
     }, sharedAssessmentPassed
@@ -5863,6 +7016,10 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
       window.alert("Select a valid programme record before issuing an offer.");
       return;
     }
+    if (offerForm.decision === "selected" && offerAidPlan.errors.length > 0) {
+      window.alert(offerAidPlan.errors.join(" "));
+      return;
+    }
     if (offerForm.decision === "selected" && !offerReadyToIssue) {
       window.alert("Review and approve the current offer preview, including its valid-through date, before issuing it.");
       return;
@@ -5967,28 +7124,46 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
           id: item.id,
           ...item.data(),
         })).sort((left, right) => String(left.id).localeCompare(String(right.id)));
-        if (currentAidRequests.some((request) => ["approved", "partially-approved"].includes(request.status)
-          && request.awardType === "monthly-tuition-support"
-          && Number(request.approvedAmount ?? request.requestedAmount) > 0
-          && Number(currentProgram.monthlyInstallment) <= 0)) {
-          throw new Error("Monthly tuition support cannot be applied until the programme has a positive monthly instalment configured.");
+        if (currentAidRequests.some((request) => request.applicationId !== selectedApplication.id)) {
+          throw new Error("A financial-aid request is linked to a different programme choice. Refresh the case before issuing an offer.");
         }
-        const offerFinancials = calculateOfferFinancials(currentProgram, currentAidRequests);
+        const currentAidPlan = prepareOfferAidDecisions(currentAidRequests, offerAidValues, currentProgram);
+        if (currentAidPlan.errors.length > 0) {
+          throw new Error(currentAidPlan.errors.join(" "));
+        }
+        const offerFinancials = calculateOfferFinancials(currentProgram, currentAidPlan.requests);
         const aidSummary = summarizeAppliedAid(offerFinancials);
         const paymentDetails = getOfferPaymentDetails(currentProgram);
+        const currentSchoolSubjects = getSchoolSubjectSelection(
+          currentApplication.sourceFields || {},
+          schoolSubjectSelection.selectedMajorSubjects,
+        );
         const eligibilitySummary = getOfferEligibilitySummary(
           { ...selectedApplication, ...currentApplication },
           assessmentReview,
           currentProgram,
           websiteCatalogue,
-          schoolSubjectSelection.selectedMajorSubjects,
+          currentSchoolSubjects.selectedMajorSubjects,
         );
+        if (!eligibilitySummary.requirementAvailable
+          || !eligibilitySummary.requirementMet
+          || eligibilitySummary.compositeScore == null) {
+          throw new Error("The applicant must meet the published grade requirement and have a complete school-and-assessment composite before an offer can be issued.");
+        }
         const currentPreviewSignature = JSON.stringify({
           offer: {
             ...offerForm,
             ...offerFinancials,
             ...paymentDetails,
             aidSummary,
+            aidDecisions: currentAidPlan.requests.map((request) => ({
+              id: request.id,
+              decision: request.decision || "",
+              status: request.status,
+              approvedAmount: Number(request.approvedAmount) || 0,
+              awardType: request.awardType || "tuition-once-off",
+              approvedMonths: request.approvedMonths || null,
+            })),
             eligibilitySummary,
             status: "draft",
           },
@@ -6009,10 +7184,21 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
         if (currentPreviewSignature !== offerPreviewSignature) {
           throw new Error("Offer details changed after preview approval. Refresh, review the updated document, and approve it again.");
         }
+        currentAidPlan.requests.forEach((request) => {
+          const requestRef = doc(db, "financialAidRequests", request.id);
+          transaction.update(requestRef, {
+            status: request.status,
+            approvedAmount: request.approvedAmount,
+            awardType: request.awardType,
+            approvedMonths: request.approvedMonths,
+            reviewedAt: serverTimestamp(),
+          });
+        });
         transaction.set(offerRef, {
           validUntil: offerForm.validUntil,
           terms: offerForm.terms.trim(),
           ...offerFinancials,
+          registrationPaid: offerFinancials.registrationFee === 0,
           ...paymentDetails,
           aidSummary,
           eligibilitySummary,
@@ -6024,6 +7210,7 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
         });
         transaction.update(applicationRef, {
           workflowStage: "offer",
+          lastActiveStage: "offer",
           status: "Offer of study issued",
           offerDecision: "selected",
           offerDecisionAt: serverTimestamp(),
@@ -6069,10 +7256,13 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
         }
         transaction.update(applicationRef, {
           ...(decision === "rejected" ? { workflowStage: "unsuccessful" } : {}),
+          lastActiveStage: "offer",
           status: decision === "waitlisted" ? "Offer waitlisted" : "Offer rejected",
           offerDecision: decision,
           offerDecisionAt: serverTimestamp(),
           offerDecisionBy: user.uid,
+          offerDecisionFeedback: applicantFeedback.trim(),
+          ...(decision === "rejected" ? { offerOutcomeEmailStatus: "pending" } : {}),
           updatedAt: serverTimestamp(),
         });
         transaction.set(adminNoteRef, {
@@ -6091,6 +7281,12 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
           createdAt: serverTimestamp(),
         });
       });
+      if (decision === "rejected") {
+        const emailResult = await requestOfferRejectionEmail(selectedApplication.id, false, user);
+        if (emailResult.alreadySent) {
+          throw new Error("The rejection outcome is recorded and a rejection email was already sent.");
+        }
+      }
     }, decision === "waitlisted" ? "Offer waitlist decision recorded." : "Offer rejection recorded.");
   };
 
@@ -6186,7 +7382,11 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
             assessmentReview={assessmentReview}
             reviewApproved={applicationReviewApproved}
             assessmentPassed={assessmentPassed}
-            aidRequests={linkedAidRequests}
+            aidRequests={offerAidPlan.requests}
+            aidDraft={offerAidValues}
+            onAidDraftChange={updateOfferAidDraft}
+            canEditAid={offerDecisionReady && offerForm.decision === "selected"}
+            aidDecisionErrors={offerAidPlan.errors}
             aidSummary={offerAidSummary}
           />
           <label>Offer outcome
@@ -6197,14 +7397,14 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
             >
               <option value="selected">Selected · prepare formal offer</option>
               <option value="waitlisted">Waitlisted · no offer email</option>
-              <option value="rejected">Rejected · no offer email</option>
+              <option value="rejected">Rejected · email applicant</option>
             </select>
           </label>
           {offerForm.decision !== "selected" ? (
             <div className="case-reconciliation-note" role="status">
               {offerForm.decision === "waitlisted"
                 ? "This records a waitlist outcome only. It does not create an offer document or send the selected-offer email."
-                : "This records a rejected outcome and closes the application. It does not create an offer document or send the selected-offer email."}
+                : "This records a rejected outcome, closes this programme choice, and sends the applicant a programme-specific rejection notice. It does not create an offer document."}
               <StageDecisionFields
                 internalNote={internalNote}
                 applicantFeedback={applicantFeedback}
@@ -6232,7 +7432,7 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
             <strong>Provisional offer calculation</strong>
             <span>Tuition support {formatMoney(offerFinancialPreview.approvedSupportAmount)} · registration support {formatMoney(offerFinancialPreview.registrationWaiverAmount)} · total payable {formatMoney(offerFinancialPreview.totalPayable)}.</span>
             {offerFinancialPreview.paymentSchedule.length > 0 && <span>Maximum monthly amount due: {formatMoney(offerFinancialPreview.monthlyInstallment)} over {offerFinancialPreview.durationMonths} month(s); the offer will include each month’s support-adjusted amount.</span>}
-            <small>Awards are only applied when a passing assessment allows a formal offer to be issued.</small>
+            <small>Each aid decision is saved atomically with the selected offer; pending requests must be resolved first.</small>
           </div>}
           {!program && <p className="notice notice-error">Offer pricing is unavailable until this application is linked to a programme record.</p>}
           {!offerPreparationAllowed && <p className="case-reconciliation-note" role="status">
@@ -6396,15 +7596,37 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
               </div>
             </div>
             {terminalWorkflow && <p className="case-terminal-status" role="status">This application is closed.</p>}
-            {activeStage === "assessment" && linkedProgrammeChoices.length > 0 && (
-              <div className="info-callout">
-                <BookOpen size={17} />
-                <span>{primaryChoice?.primaryProgramName
-                  ? <>Applicant primary programme preference: <strong>{primaryChoice.primaryProgramName}</strong>.</>
-                  : "The applicant must select a primary programme in their portal after submitting the assessment. Final result disclosure is blocked until this preference is recorded."}</span>
+            <ProgrammeChoicesNotice application={selectedApplication} choices={linkedProgrammeChoices} />
+            {STAGE_ORDER.includes(activeStage) && (
+              <AdminStageJourney
+                application={selectedApplication}
+                activeStage={activeStage}
+                stageReviewRecords={stageReviewRecords}
+                onSelectStage={openAdminJourneyStage}
+              />
+            )}
+            {bundleStageMismatch && (
+              <div className="case-reconciliation-note bundle-progress-mismatch" role="status">
+                <strong>Bundled choices are at different workflow stages.</strong>
+                {[selectedApplication, ...linkedProgrammeChoices].map((choice) => (
+                  <span key={choice.id}>{choice.programName || "Programme"} · {APPLICATION_STAGE_LABELS[choice.workflowStage] || "Initial screening"}</span>
+                ))}
+                <span>Shared screening and assessment progress should move together. Programme eligibility is still reviewed separately when each offer is prepared.</span>
+                {activeStage === "review" && (
+                  <button
+                    className="button button-outline"
+                    type="button"
+                    onClick={reconcileBundleProgress}
+                    disabled={bundleReconcileBusy || !canReconcileBundleProgress}
+                  >
+                    {bundleReconcileBusy ? "Reconciling..." : "Reconcile shared progress"}
+                  </button>
+                )}
+                {bundleReconcileFeedback.applicationId === selectedApplication.id && bundleReconcileFeedback.message && (
+                  <span className="case-action-error" role="alert">{bundleReconcileFeedback.message}</span>
+                )}
               </div>
             )}
-            <ProgrammeChoicesNotice application={selectedApplication} choices={linkedProgrammeChoices} primaryChoice={primaryChoice} />
           </section>
           {activeStage === "affordability" && !program && (
             <section className="panel">
@@ -6627,7 +7849,7 @@ function AdminApplicationProgress({ applications, programs, websiteCatalogue, of
               onSave={saveStageReview}
             />
           )}
-          {!terminalWorkflow && <section className="panel stage-action-panel">
+          {!terminalWorkflow && <section className="panel stage-action-panel" id="admin-current-stage-workspace" tabIndex="-1">
             <PanelHeading eyebrow="FINAL DECISION" title={`${APPLICATION_STAGE_LABELS[activeStage] || "Application"} next step`} />
             <p className="field-note">{activeStage === "offer"
               ? "Review the programme eligibility analysis, assessment, and aid record before recording an outcome. A selected offer remains gated by every required check."
@@ -6730,6 +7952,10 @@ function OfferEligibilityAnalysis({
   reviewApproved,
   assessmentPassed,
   aidRequests,
+  aidDraft,
+  onAidDraftChange,
+  canEditAid,
+  aidDecisionErrors,
   aidSummary,
 }) {
   const schoolRecordsComplete = eligibility.schoolRecords.length === 5 && eligibility.schoolScore != null;
@@ -6860,44 +8086,82 @@ function OfferEligibilityAnalysis({
       </div>
       <div className="offer-aid-review">
         <h4>Financial-aid award record</h4>
-        <p>Read-only status: a checked box means an approved award is recorded. Grant decisions are made in Financial Aid; applicant interest alone does not award support.</p>
+        <p>Resolve each formal request here. Aid decisions are committed together with the selected offer, so the offer and its financial snapshot cannot disagree.</p>
         <div className="table-scroll">
           <table>
-            <thead><tr><th>Award granted</th><th>Award type</th><th>Approved amount</th><th>Award terms</th><th>Request status</th></tr></thead>
+            <thead><tr><th>Decision</th><th>Award type</th><th>Approved amount</th><th>Months</th><th>Request status</th></tr></thead>
             <tbody>{aidRequests.length ? aidRequests.map((request) => {
-              const isApproved = ["approved", "partially-approved"].includes(request.status);
-              const amount = isApproved
-                ? Math.max(0, Number(request.approvedAmount ?? (request.status === "approved" ? request.requestedAmount : 0)) || 0)
-                : 0;
-              const terms = request.awardType === "monthly-tuition-support"
-                ? `Monthly support${request.approvedMonths ? ` · ${request.approvedMonths} months` : ""}`
-                : request.awardType === "registration-waiver"
-                  ? "Registration fee waiver"
-                  : "Once-off tuition support";
+              const draft = aidDraft[request.id] || getOfferAidAwardDraft(request);
+              const decision = draft.decision || "";
               return <tr key={request.id}>
-                <td><input aria-label={`${humanize(request.awardType || "aid")} granted`} type="checkbox" checked={isApproved && amount > 0} disabled /></td>
-                <td>{humanize(request.awardType || "aid request")}</td>
-                <td>{amount > 0 ? formatMoney(amount) : "—"}</td>
-                <td>{amount > 0 ? terms : "No awarded terms"}</td>
-                <td>{humanize(request.status || "pending")}</td>
+                <td>
+                  <select
+                    aria-label={`Offer-stage decision for aid request ${request.id}`}
+                    value={decision}
+                    disabled={!canEditAid}
+                    onChange={(event) => onAidDraftChange(request.id, "decision", event.target.value)}
+                  >
+                    <option value="">Choose decision</option>
+                    <option value="approve">Approve support</option>
+                    <option value="decline">Decline request</option>
+                  </select>
+                </td>
+                <td>
+                  <select
+                    aria-label={`Award type for aid request ${request.id}`}
+                    value={draft.type}
+                    disabled={!canEditAid || decision !== "approve"}
+                    onChange={(event) => onAidDraftChange(request.id, "type", event.target.value)}
+                  >
+                    {FINANCIAL_AID_TYPES.map((type) => <option value={type.id} key={type.id}>{type.label}</option>)}
+                  </select>
+                </td>
+                <td>
+                  <label className="aid-award-input">
+                    <span className="sr-only">Approved amount for aid request {request.id}</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max={request.requestedAmount}
+                      step="0.01"
+                      value={draft.amount}
+                      disabled={!canEditAid || decision !== "approve"}
+                      onChange={(event) => onAidDraftChange(request.id, "amount", event.target.value)}
+                    />
+                  </label>
+                  <small>Requested {formatMoney(request.requestedAmount)}</small>
+                </td>
+                <td>{draft.type === "monthly-tuition-support" ? (
+                  <label className="aid-award-input">
+                    <span className="sr-only">Support duration in months for aid request {request.id}</span>
+                    <input
+                      type="number"
+                      min="1"
+                      max="36"
+                      step="1"
+                      value={draft.months}
+                      disabled={!canEditAid || decision !== "approve"}
+                      onChange={(event) => onAidDraftChange(request.id, "months", event.target.value)}
+                    />
+                  </label>
+                ) : "—"}</td>
+                <td>{humanize(request.status || "pending")}<small>{request.reason}</small></td>
               </tr>;
             }) : (
               <tr>
-                <td><input aria-label="Financial aid not granted" type="checkbox" checked={false} disabled /></td>
-                <td>{financialAidRequested ? "Expression of interest only" : "No formal request"}</td>
-                <td>—</td>
-                <td>No award recorded</td>
-                <td>{financialAidRequested ? "Formal request needed" : "Not requested"}</td>
+                <td colSpan="5">{financialAidRequested
+                  ? "Interest recorded, but no formal amount request is linked to this programme choice."
+                  : "No formal financial-aid request is linked to this programme choice."}</td>
               </tr>
             )}</tbody>
           </table>
         </div>
-        {!aidRequests.length && <p>{financialAidRequested
-          ? "The application records an interest in financial aid, but no formal amount request or approved award is linked. No aid is included in this offer calculation."
-          : "No formal financial-aid request or award is linked. No aid is included in this offer calculation."}</p>}
+        {aidDecisionErrors.length > 0 && <ul className="offer-aid-errors" aria-label="Financial-aid decision requirements">
+          {aidDecisionErrors.map((error) => <li key={error}>{error}</li>)}
+        </ul>}
         {aidHasApprovedRequest && aidSummary.length > 0
-          ? <p className="case-reconciliation-note">Approved awards shown above will be deducted from the corresponding tuition or registration balance in the offer calculation.</p>
-          : aidRequests.length > 0 && <p className="case-reconciliation-note">No approved aid amount is applied to the offer. Pending or declined requests do not reduce fees.</p>}
+          ? <p className="case-reconciliation-note">The approved amounts above will be deducted from the matching tuition or registration balance when the offer is issued.</p>
+          : aidRequests.length > 0 && <p className="case-reconciliation-note">Pending requests are not included in the offer calculation; each must be approved or declined before issue.</p>}
       </div>
     </section>
   );
@@ -7155,9 +8419,10 @@ function HistoricalStageReviewView({ application, stageId, review }) {
   );
 }
 
-function AdminClosedOutcomes({ applications, programs, onOpenApplicationStage }) {
+function AdminClosedOutcomes({ applications, programs, onOpenApplicationStage, runAction }) {
   const [search, setSearch] = useState("");
   const [outcomeFilter, setOutcomeFilter] = useState("all");
+  const [emailBusyId, setEmailBusyId] = useState("");
   const closedApplications = applications.filter((application) => isClosedOutcome(application));
   const filteredApplications = closedApplications.filter((application) => {
     const outcome = getClosedOutcomeLabel(application);
@@ -7192,6 +8457,16 @@ function AdminClosedOutcomes({ applications, programs, onOpenApplicationStage })
     anchor.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
+  const sendRejectionEmail = (application) => {
+    const resend = application.offerOutcomeEmailStatus === "sent";
+    if (resend && !window.confirm("Resend the rejection notice to the applicant?")) return;
+    setEmailBusyId(application.id);
+    return runAction(async () => {
+      const result = await requestOfferRejectionEmail(application.id, resend);
+      if (result.alreadySent) throw new Error("A rejection email has already been sent. No duplicate was sent.");
+    }, resend ? "Rejection email resent." : "Rejection email sent.")
+      .finally(() => setEmailBusyId(""));
+  };
   const outcomeCounts = {
     unsuccessful: closedApplications.filter((application) => getClosedOutcomeLabel(application) === "Unsuccessful").length,
     declined: closedApplications.filter((application) => getClosedOutcomeLabel(application) === "Offer declined").length,
@@ -7215,7 +8490,7 @@ function AdminClosedOutcomes({ applications, programs, onOpenApplicationStage })
             <label className="search-field"><span className="sr-only">Filter closed outcomes</span><select value={outcomeFilter} onChange={(event) => setOutcomeFilter(event.target.value)}><option value="all">All outcomes</option><option value="Unsuccessful">Unsuccessful</option><option value="Offer declined">Offer declined</option><option value="Forfeited">Forfeited</option></select></label>
           </div>
         </div>
-        <div className="table-scroll"><table><thead><tr><th>Application ID</th><th>Programme</th><th>Cohort</th><th>Outcome</th><th>Last updated</th><th>Record</th></tr></thead><tbody>
+        <div className="table-scroll"><table><thead><tr><th>Application ID</th><th>Programme</th><th>Cohort</th><th>Outcome</th><th>Last updated</th><th>Record / applicant email</th></tr></thead><tbody>
           {filteredApplications.map((application) => {
             const programme = getProgrammeForApplication(application, programs);
             return <tr key={application.id}>
@@ -7224,7 +8499,30 @@ function AdminClosedOutcomes({ applications, programs, onOpenApplicationStage })
               <td>{application.cohort || programme?.cohort || "—"}</td>
               <td><span className="status-pill status-neutral">{getClosedOutcomeLabel(application)}</span></td>
               <td>{formatDate(application.updatedAt)}</td>
-              <td><button type="button" className="table-link" onClick={() => onOpenApplicationStage(application.id, "closed")}>View case <ArrowRight size={13} /></button></td>
+              <td>
+                <button type="button" className="table-link" onClick={() => onOpenApplicationStage(application.id, "closed")}>View case <ArrowRight size={13} /></button>
+                {application.offerDecision === "rejected" && (
+                  <div className="closed-outcome-email">
+                    <span className={`status-pill status-${statusClass(application.offerOutcomeEmailStatus || "pending")}`}>
+                      {humanize(application.offerOutcomeEmailStatus || "email not sent")}
+                    </span>
+                    <button
+                      type="button"
+                      className="mini-action approve"
+                      onClick={() => sendRejectionEmail(application)}
+                      disabled={emailBusyId === application.id || application.offerOutcomeEmailStatus === "sending"}
+                    >
+                      {emailBusyId === application.id
+                        ? "Sending…"
+                        : application.offerOutcomeEmailStatus === "sent"
+                          ? "Resend rejection email"
+                          : application.offerOutcomeEmailStatus === "sending"
+                            ? "Email in progress"
+                            : "Send rejection email"}
+                    </button>
+                  </div>
+                )}
+              </td>
             </tr>;
           })}
           {!filteredApplications.length && <tr><td colSpan="6" className="empty-table">{closedApplications.length ? "No closed outcomes match these filters." : "No finalized outcomes have been recorded."}</td></tr>}
@@ -7235,9 +8533,11 @@ function AdminClosedOutcomes({ applications, programs, onOpenApplicationStage })
   );
 }
 
-function AdminRegistration({ applications, programs, onOpenApplicationStage }) {
+function AdminRegistration({ applications, programs, onOpenApplicationStage, user, runAction }) {
   const [search, setSearch] = useState("");
-  const registrationCases = applications
+  const [selectedId, setSelectedId] = useState("");
+  const [pathwayDraft, setPathwayDraft] = useState({ applicationId: "", values: null });
+  const registrationCases = useMemo(() => applications
     .filter((application) => application.workflowStage === "enrolled")
     .filter((application) => [
       application.id,
@@ -7245,26 +8545,215 @@ function AdminRegistration({ applications, programs, onOpenApplicationStage }) {
       application.applicantEmail,
       application.programName,
       application.status,
-    ].some((value) => String(value || "").toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())));
+    ].some((value) => String(value || "").toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))), [applications, search]);
   const activeCount = applications.filter((application) => application.workflowStage === "enrolled").length;
   const stageCounts = countApplicationQueueStages(applications);
+  const selectedApplication = registrationCases.find((application) => application.id === selectedId)
+    || registrationCases[0]
+    || null;
+  const pathwayValues = selectedApplication && pathwayDraft.applicationId === selectedApplication.id
+    ? pathwayDraft.values
+    : selectedApplication
+      ? Object.fromEntries(REGISTRATION_PATHWAY_STEPS.map(({ id }) => {
+        const saved = selectedApplication.registrationPathway?.[id] || {};
+        return [id, {
+          status: ["confirmed", "not-required"].includes(saved.status) ? saved.status : "pending",
+          programmeOrReason: saved.programmeOrReason || "",
+        }];
+      }))
+      : null;
+
+  const pathwayReady = isRegistrationPathwayReady(selectedApplication?.registrationPathway);
+  const confirmedCount = REGISTRATION_PATHWAY_STEPS.filter(({ id }) => (
+    ["confirmed", "not-required"].includes(pathwayValues?.[id]?.status)
+  )).length;
+  const savePathway = async (event) => {
+    event.preventDefault();
+    if (!selectedApplication || !pathwayValues) return;
+    await runAction(async () => {
+      const incompleteEntry = REGISTRATION_PATHWAY_STEPS.find(({ id }) => (
+        pathwayValues[id]?.status !== "pending" && !pathwayValues[id]?.programmeOrReason?.trim()
+      ));
+      if (incompleteEntry) {
+        throw new Error(`Add the programme name or not-required reason for ${incompleteEntry.label.toLocaleLowerCase()}.`);
+      }
+      const registrationPathway = Object.fromEntries(REGISTRATION_PATHWAY_STEPS.map(({ id }) => {
+        const entry = pathwayValues[id];
+        return [id, {
+          status: entry.status,
+          programmeOrReason: entry.programmeOrReason.trim(),
+          confirmedBy: entry.status === "pending" ? "" : user.uid,
+          confirmedAt: entry.status === "pending" ? null : serverTimestamp(),
+        }];
+      }));
+      const pathwayComplete = isRegistrationPathwayReady(registrationPathway);
+      await updateDoc(doc(db, "applications", selectedApplication.id), {
+        registrationPathway,
+        ...(!pathwayComplete ? { lmsAccessEnabled: false, rewardsCenterEnabled: false } : {}),
+        updatedAt: serverTimestamp(),
+      });
+      await addTimelineEvent({
+        applicationId: selectedApplication.id,
+        actorUid: user.uid,
+        actorName: user.displayName || user.email,
+        action: "registration-pathway-confirmed",
+        summary: "Admissions updated the required programme pathway confirmations.",
+      });
+    }, "Registration pathway saved.");
+  };
+
+  const setFeatureAccess = (field, enabled) => runAction(async () => {
+    if (!selectedApplication) throw new Error("Select an active registration case first.");
+    if (enabled && !isRegistrationPathwayReady(selectedApplication.registrationPathway)) {
+      throw new Error("Confirm each pathway component or explicitly mark it not required before unlocking learner access.");
+    }
+    await updateDoc(doc(db, "applications", selectedApplication.id), {
+      [field]: enabled,
+      updatedAt: serverTimestamp(),
+    });
+    await addTimelineEvent({
+      applicationId: selectedApplication.id,
+      actorUid: user.uid,
+      actorName: user.displayName || user.email,
+      action: field === "lmsAccessEnabled" ? "lms-access-updated" : "rewards-access-updated",
+      summary: `${field === "lmsAccessEnabled" ? "e-Skolo" : "Rewards Center"} access ${enabled ? "unlocked" : "locked"} by admissions.`,
+    });
+  }, `${field === "lmsAccessEnabled" ? "e-Skolo" : "Rewards Center"} access ${enabled ? "unlocked" : "locked"}.`);
+
   return (
-    <div className="page-stack">
-      <div className="page-intro"><div><p className="eyebrow">ENROLMENT HANDOFF</p><h2>Registration</h2><p>Track cases whose accepted offer has moved into the registration stage. Registration and orientation details remain managed through the current institute process.</p></div><span className="count-pill">{activeCount} in progress</span></div>
+    <div className="page-stack registration-admin-page">
+      <div className="page-intro">
+        <div>
+          <p className="eyebrow">ENROLMENT HANDOFF</p>
+          <h2>Registration</h2>
+          <p>Verify the learner’s programme pathway before enabling LMS or rewards access. Each programme choice keeps its own auditable readiness record.</p>
+        </div>
+        <span className="count-pill">{activeCount} in progress</span>
+      </div>
       <div className="stat-grid admin-stat-grid">
         <StatCard label="Registration in progress" value={String(activeCount)} icon={BadgeCheck} tone="green" />
         <StatCard label="Applications at offer stage" value={String(stageCounts.offer)} icon={Activity} tone="gold" />
         <StatCard label="Closed admission cases" value={String(stageCounts.closed)} icon={CheckCircle2} tone="blue" />
-        <StatCard label="Current workflow" value="Offer → Registration" icon={ClipboardList} tone="lavender" />
+        <StatCard label="LMS / rewards" value="Admin-unlocked" icon={LockKeyhole} tone="lavender" />
       </div>
       <section className="panel table-panel">
-        <div className="table-toolbar"><PanelHeading eyebrow="ACTIVE REGISTRATION CASES" title={`${registrationCases.length} of ${activeCount} registrations`} /><label className="search-field"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search learner or programme" aria-label="Search registration cases" /></label></div>
-        <div className="table-scroll"><table><thead><tr><th>Learner</th><th>Programme</th><th>Cohort</th><th>Registration status</th><th>Last updated</th><th>Case</th></tr></thead><tbody>
-          {registrationCases.map((application) => <tr key={application.id}><td><strong>{application.applicantName || "Name not provided"}</strong><small>{application.applicantEmail || application.id}</small></td><td>{application.programName || programs.find((program) => program.id === application.programId)?.name || "Programme to be matched"}</td><td>{cohortForApplication(application, programs) || "—"}</td><td><span className={`status-pill status-${statusClass(application.status)}`}>{humanize(application.status || "Registration in progress")}</span></td><td>{formatDate(application.updatedAt)}</td><td><button type="button" className="table-link" onClick={() => onOpenApplicationStage(application.id, "enrolled")}>Open case <ArrowRight size={13} /></button></td></tr>)}
+        <div className="table-toolbar">
+          <PanelHeading eyebrow="ACTIVE REGISTRATION CASES" title={`${registrationCases.length} of ${activeCount} registrations`} />
+          <label className="search-field"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search learner or programme" aria-label="Search registration cases" /></label>
+        </div>
+        <div className="table-scroll"><table><thead><tr><th>Learner</th><th>Programme</th><th>Cohort</th><th>Pathway readiness</th><th>Registration status</th><th>Case</th></tr></thead><tbody>
+          {registrationCases.map((application) => {
+            const ready = isRegistrationPathwayReady(application.registrationPathway);
+            return (
+              <tr key={application.id} className={selectedId === application.id ? "registration-row-selected" : ""}>
+                <td><strong>{application.applicantName || "Name not provided"}</strong><small>{application.applicantEmail || application.id}</small></td>
+                <td>{application.programName || programs.find((program) => program.id === application.programId)?.name || "Programme to be matched"}</td>
+                <td>{cohortForApplication(application, programs) || "—"}</td>
+                <td><span className={`status-pill ${ready ? "status-approved" : "status-neutral"}`}>{ready ? "Ready for access" : "Pathway incomplete"}</span></td>
+                <td><span className={`status-pill status-${statusClass(application.status)}`}>{humanize(application.status || "Registration in progress")}</span></td>
+                <td>
+                  <button type="button" className="table-link" onClick={() => setSelectedId(application.id)} aria-pressed={selectedId === application.id}>Manage pathway <ArrowRight size={13} /></button>
+                  <button type="button" className="table-link" onClick={() => onOpenApplicationStage(application.id, "enrolled")}>Open application <ExternalLink size={13} /></button>
+                </td>
+              </tr>
+            );
+          })}
           {!registrationCases.length && <tr><td colSpan="6" className="empty-table">{activeCount ? "No registration cases match this search." : "No accepted offers have entered registration yet."}</td></tr>}
         </tbody></table></div>
       </section>
-      <p className="page-footnote">The registration queue is a read-only view over the existing application stage. Opening a case continues the established application timeline without creating duplicate records.</p>
+      {selectedApplication && pathwayValues && (
+        <section className="panel registration-pathway-panel">
+          <div className="registration-pathway-heading">
+            <div>
+              <p className="eyebrow">PATHWAY CHECK · {selectedApplication.id}</p>
+              <h3>{selectedApplication.applicantName || selectedApplication.applicantEmail}</h3>
+              <p>{selectedApplication.programName} · {confirmedCount} of {REGISTRATION_PATHWAY_STEPS.length} components complete</p>
+            </div>
+            <span className={`status-pill ${pathwayReady ? "status-approved" : "status-neutral"}`}>{pathwayReady ? "Access may be unlocked" : "Access remains locked"}</span>
+          </div>
+          <form className="registration-pathway-form" onSubmit={savePathway}>
+            {REGISTRATION_PATHWAY_STEPS.map(({ id, label }, index) => (
+              <fieldset className="registration-pathway-step" key={id}>
+                <legend><span>{index + 1}</span>{label}</legend>
+                <label>Status
+                  <select
+                    value={pathwayValues[id].status}
+                    onChange={(event) => setPathwayDraft((current) => {
+                      const values = current.applicationId === selectedApplication.id
+                        ? current.values
+                        : pathwayValues;
+                      return {
+                        applicationId: selectedApplication.id,
+                        values: {
+                          ...values,
+                          [id]: { ...values[id], status: event.target.value },
+                        },
+                      };
+                    })}
+                  >
+                    <option value="pending">Awaiting confirmation</option>
+                    <option value="confirmed">Confirmed</option>
+                    <option value="not-required">Not required for this learner</option>
+                  </select>
+                </label>
+                <label>{pathwayValues[id].status === "not-required" ? "Reason" : "Programme / pathway"}
+                  <input
+                    value={pathwayValues[id].programmeOrReason}
+                    onChange={(event) => setPathwayDraft((current) => {
+                      const values = current.applicationId === selectedApplication.id
+                        ? current.values
+                        : pathwayValues;
+                      return {
+                        applicationId: selectedApplication.id,
+                        values: {
+                          ...values,
+                          [id]: { ...values[id], programmeOrReason: event.target.value },
+                        },
+                      };
+                    })}
+                    maxLength={160}
+                    placeholder={pathwayValues[id].status === "not-required" ? "Explain why it does not apply" : "Record the relevant programme"}
+                  />
+                </label>
+              </fieldset>
+            ))}
+            <div className="registration-pathway-actions">
+              <button type="submit" className="button button-primary">Save pathway confirmations <Check size={16} /></button>
+              <p className="field-note">A confirmation or a reasoned “not required” decision is recorded with the staff member and timestamp.</p>
+            </div>
+          </form>
+          <div className="registration-access-controls">
+            <div>
+              <p className="eyebrow">LEARNER ACCESS</p>
+              <h4>Unlock registration-only tabs</h4>
+              <p>Both controls stay off until the saved pathway is complete and the case is in Registration.</p>
+            </div>
+            <label className="registration-access-toggle">
+              <input
+                type="checkbox"
+                checked={selectedApplication.lmsAccessEnabled === true}
+                disabled={!pathwayReady && selectedApplication.lmsAccessEnabled !== true}
+                onChange={(event) => setFeatureAccess("lmsAccessEnabled", event.target.checked)}
+              />
+              <span><strong>e-Skolo learning link</strong><small>{selectedApplication.lmsAccessEnabled ? "Unlocked for this learner" : "Locked"}</small></span>
+            </label>
+            <label className="registration-access-toggle">
+              <input
+                type="checkbox"
+                checked={selectedApplication.rewardsCenterEnabled === true}
+                disabled={!pathwayReady && selectedApplication.rewardsCenterEnabled !== true}
+                onChange={(event) => setFeatureAccess("rewardsCenterEnabled", event.target.checked)}
+              />
+              <span><strong>Rewards Center</strong><small>{selectedApplication.rewardsCenterEnabled ? "Unlocked for this learner" : "Locked"}</small></span>
+            </label>
+          </div>
+          <div className="registration-integration-note" role="note">
+            <strong>Credential email / SSO provisioning is not connected yet.</strong>
+            <span>This panel records readiness and controls the learner navigation. It does not create an e-Skolo account or send credentials; the LMS-side provisioning and single-sign-on callback must be connected before that final automation can run.</span>
+          </div>
+        </section>
+      )}
+      <p className="page-footnote">Registration remains the handoff source of truth. Pathway decisions, access changes and follow-up integrations are recorded against the relevant application case.</p>
     </div>
   );
 }
@@ -7275,16 +8764,51 @@ function AdminPayments({ payments, applications, user, runAction, downloadPrivat
     if (!payment.applicationId) throw new Error("This payment is not linked to an application and cannot be reviewed.");
     const paymentRef = doc(db, "payments", payment.id);
     const applicationRef = doc(db, "applications", payment.applicationId);
+    const offerRef = doc(db, "applications", payment.applicationId, "participant", "offer");
     const timelineRef = doc(collection(db, "applications", payment.applicationId, "timeline"));
     await runTransaction(db, async (transaction) => {
-      const [paymentSnapshot, applicationSnapshot] = await Promise.all([
+      const [paymentSnapshot, applicationSnapshot, offerSnapshot] = await Promise.all([
         transaction.get(paymentRef),
         transaction.get(applicationRef),
+        transaction.get(offerRef),
       ]);
       if (!paymentSnapshot.exists() || paymentSnapshot.data().status !== "submitted") {
         throw new Error("This payment was already reviewed. Refresh the queue before making another decision.");
       }
       if (!applicationSnapshot.exists()) throw new Error("The linked application no longer exists.");
+      const paymentData = paymentSnapshot.data();
+      let registrationMarkedCovered = false;
+      if (status === "verified") {
+        if (!offerSnapshot.exists()) throw new Error("The linked offer no longer exists.");
+        const offerData = offerSnapshot.data();
+        const registrationFee = Number(offerData.registrationFee) || 0;
+        const explicitRegistrationPayment = ["registration", "registration-and-first-tuition"].includes(paymentData.paymentPurpose);
+        const legacyRegistrationPayment = !paymentData.paymentPurpose
+          && offerData.registrationPaid !== true
+          && registrationFee > 0
+          && Number(paymentData.amount) >= registrationFee;
+        registrationMarkedCovered = explicitRegistrationPayment || legacyRegistrationPayment;
+        if (registrationMarkedCovered) {
+          if (offerData.registrationPaid === true) {
+            throw new Error("The registration fee is already marked as covered. Reject this duplicate payment or refresh the queue.");
+          }
+          let minimumRegistrationPayment = registrationFee;
+          if (paymentData.paymentPurpose === "registration-and-first-tuition") {
+            const firstInstallment = Array.isArray(offerData.paymentSchedule) && offerData.paymentSchedule.length
+              ? Number(offerData.paymentSchedule[0]?.amount) || 0
+              : Number(offerData.monthlyInstallment) || 0;
+            minimumRegistrationPayment += firstInstallment;
+          }
+          if (registrationFee <= 0 || Number(paymentData.amount) < minimumRegistrationPayment) {
+            throw new Error("The submitted payment does not cover the required upfront amount. Reject it or ask the applicant to resubmit.");
+          }
+          transaction.update(offerRef, {
+            registrationPaid: true,
+            registrationPaidAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
       transaction.update(paymentRef, {
         status,
         reviewedAt: serverTimestamp(),
@@ -7294,7 +8818,9 @@ function AdminPayments({ payments, applications, user, runAction, downloadPrivat
         actorUid: user.uid,
         actorName: user.displayName || user.email,
         action: `payment-${status}`,
-        summary: `Payment ${formatMoney(paymentSnapshot.data().amount)} marked ${status}`,
+        summary: registrationMarkedCovered
+          ? `Payment ${formatMoney(paymentData.amount)} verified; registration marked covered`
+          : `Payment ${formatMoney(paymentData.amount)} marked ${status}`,
         createdAt: serverTimestamp(),
       });
     });
@@ -7308,7 +8834,7 @@ function AdminPayments({ payments, applications, user, runAction, downloadPrivat
   );
 }
 
-function AdminAidRequests({ requests, applications, runAction }) {
+function AdminAidRequests({ requests, applications, runAction, onOpenApplicationStage }) {
   const [awardDrafts, setAwardDrafts] = useState({});
   const formalRequestApplicationIds = new Set(requests.map((request) => request.applicationId));
   const interestedApplications = applications.filter((application) => (
@@ -7403,7 +8929,7 @@ function AdminAidRequests({ requests, applications, runAction }) {
   };
   return (
     <div className="page-stack">
-      <div className="page-intro"><div><p className="eyebrow">LEARNER SUPPORT</p><h2>Financial aid requests</h2><p>Set a provisional award type and amount during affordability review. Awards only affect an accepted offer after assessment completion.</p></div></div>
+      <div className="page-intro"><div><p className="eyebrow">LEARNER SUPPORT</p><h2>Financial aid requests</h2><p>Record provisional support during affordability review. At offer stage, finalize each request together with the formal offer and its fee calculation.</p></div></div>
       {interestedApplications.length > 0 && <section className="panel table-panel">
         <PanelHeading eyebrow="INITIAL APPLICATION INTEREST" title="Applicants requesting financial-aid contact" />
         <p className="muted">These applicants asked to be contacted about support on the website application. This is not a formal amount request, so no award can be recorded until the learner submits one in the portal.</p>
@@ -7420,6 +8946,7 @@ function AdminAidRequests({ requests, applications, runAction }) {
         const draft = { ...getAidAwardDraft(request), ...(awardDrafts[request.id] || {}) };
         const application = applications.find((item) => item.id === request.applicationId);
         const isEditable = application?.workflowStage === "affordability";
+        const isOfferStage = application?.workflowStage === "offer";
         return <tr key={request.id}>
           <td>{request.applicantEmail}<small>{application?.programName || request.applicationId}</small><small>{request.applicationId}</small></td>
           <td>{formatMoney(request.requestedAmount)}</td>
@@ -7427,7 +8954,9 @@ function AdminAidRequests({ requests, applications, runAction }) {
           <td><label className="aid-award-input"><span className="sr-only">Approved total for {request.applicantEmail}</span><input type="number" min="0" max={request.requestedAmount} step="0.01" disabled={!isEditable} value={draft.amount} onChange={(event) => setAwardDrafts((current) => ({ ...current, [request.id]: { ...draft, amount: event.target.value } }))} /></label></td>
           <td>{draft.type === "monthly-tuition-support" ? <label className="aid-award-input"><span className="sr-only">Support duration in months for {request.applicantEmail}</span><input type="number" min="1" max="36" step="1" disabled={!isEditable} value={draft.months} onChange={(event) => setAwardDrafts((current) => ({ ...current, [request.id]: { ...draft, months: event.target.value } }))} /></label> : "—"}</td>
           <td className="reason-cell">{request.reason}</td>
-          <td><span className={`status-pill status-${statusClass(request.status)}`}>{humanize(request.status)}</span><small>{isEditable ? "Provisional" : "Locked after affordability"}</small><button type="button" className="mini-action approve" onClick={() => recordAward(request)} disabled={!isEditable}>Save award</button></td>
+          <td><span className={`status-pill status-${statusClass(request.status)}`}>{humanize(request.status)}</span><small>{isEditable ? "Provisional" : isOfferStage ? "Finalize with offer" : "Locked after affordability"}</small>{isEditable
+            ? <button type="button" className="mini-action approve" onClick={() => recordAward(request)}>Save provisional award</button>
+            : isOfferStage && <button type="button" className="mini-action approve" onClick={() => onOpenApplicationStage(request.applicationId, "offer")}>Review in offer</button>}</td>
         </tr>;
       })}{!requests.length && <tr><td colSpan="7" className="empty-table">No aid requests to review.</td></tr>}</tbody></table></div></section>
     </div>
@@ -7559,6 +9088,8 @@ function ApplicationTimeline({ application, affordability, assessment, offer }) 
             ? "Complete"
             : index === stageIndex && stage === "assessment" && assessment?.status === "scheduled"
               ? "Scheduled"
+              : index === stageIndex && stage === "assessment" && assessment?.status === "retake-available"
+                ? assessment.retakeRequested ? "Retake requested" : "Retake available"
               : index === stageIndex && stage === "assessment" && assessment?.status === "requested"
                 ? "Awaiting confirmation"
                 : index === stageIndex && stage === "assessment" && ["submitted", "completed"].includes(assessment?.status)
@@ -7574,10 +9105,21 @@ function ApplicationTimeline({ application, affordability, assessment, offer }) 
   );
 }
 
-function TimelineEvents({ events }) {
+function timelineCategory(event) {
+  const value = `${event.action || ""} ${event.summary || ""}`.toLowerCase();
+  if (/decision|review|offer|outcome|screening|affordability/.test(value)) return "decisions";
+  if (/booking|assessment|schedule|retake|appointment/.test(value)) return "bookings";
+  if (/message|email|feedback|support|invitation/.test(value)) return "messages";
+  return "decisions";
+}
+
+function TimelineEvents({ events, filter = "all" }) {
   const sorted = [...events].sort((a, b) => timestampMillis(b.createdAt) - timestampMillis(a.createdAt));
-  if (!sorted.length) return <p className="muted">No activity recorded yet.</p>;
-  return <div className="event-list">{sorted.slice(0, 12).map((event) => <div className="event-row" key={event.id}><span className="event-marker"><Activity size={14} /></span><div><strong>{event.summary || event.action}</strong><p>{event.actorName || "Admissions"} · {formatDate(event.createdAt)}</p></div></div>)}</div>;
+  const visible = filter === "all"
+    ? sorted
+    : sorted.filter((event) => timelineCategory(event) === filter);
+  if (!visible.length) return <p className="muted">No activity matches this filter yet.</p>;
+  return <div className="event-list">{visible.slice(0, 12).map((event) => <div className="event-row" key={event.id}><span className="event-marker"><Activity size={14} /></span><div><strong>{event.summary || event.action}</strong><p>{event.actorName || "Admissions"} · {formatDate(event.createdAt)}</p></div></div>)}</div>;
 }
 
 function PaymentTable({ payments, downloadPrivateFile }) {
@@ -7884,13 +9426,13 @@ function AccessDeniedScreen({ email, onSignOut }) {
   );
 }
 
-function StatCard({ label, value, icon: Icon, tone, onClick }) {
+function StatCard({ label, value, icon: Icon, tone, onClick, title = "" }) {
   const IconComponent = Icon;
   const className = `stat-card tone-${tone}${onClick ? " stat-card-action" : ""}`;
   const content = <><span className="stat-icon"><IconComponent size={19} /></span><span className="stat-label">{label}</span><strong>{value}</strong>{onClick && <span className="stat-card-hint">Open queue <ArrowRight size={13} /></span>}</>;
   return onClick
-    ? <button type="button" className={className} onClick={onClick}>{content}</button>
-    : <div className={className}>{content}</div>;
+    ? <button type="button" className={className} onClick={onClick} title={title || value}>{content}</button>
+    : <div className={className} title={title || value}>{content}</div>;
 }
 
 function PanelHeading({ eyebrow, title, action, onAction }) {
@@ -7981,6 +9523,11 @@ function stageDescription(stage, index, currentIndex, application, affordability
   }
   if (stage === "assessment" && assessment?.status === "requested") {
     return `Booking requested for ${formatDate(assessment.date)} at ${assessment.time || "your preferred time"}. Admissions will confirm the appointment and email any access details.`;
+  }
+  if (stage === "assessment" && assessment?.status === "retake-available") {
+    return assessment.retakeRequested
+      ? "Your retake request is recorded. Admissions will confirm the new booking and email the access details."
+      : "A retake is available. Request it in My Applications so admissions can confirm a new booking.";
   }
   if (stage === "assessment" && assessment?.status === "completed") {
     return "Assessment submitted. Admissions is reviewing the result and will update your application.";

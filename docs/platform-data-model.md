@@ -10,10 +10,10 @@ uses the modular Firebase Web SDK.
 | --- | --- | --- |
 | `admins/{uid}` | Staff access allowlist. `enabled: true` assigns the staff role. | A user may read their own access record; clients cannot write records. Seed staff through Firebase Console or a trusted server. |
 | `adminProfiles/{uid}` | Verified staff member's name, work location and versioned access acknowledgement. | An enabled administrator may create and update only their own profile; admin data remains inaccessible until setup is complete. Other fully set-up administrators may read staff profiles. |
-| `invitations/{invitationId}` | Random, one-time password-setup capability with recipient, linked application, expiry and delivery/claim state. A resend references its revoked predecessor in `resendOf`. | Staff create and manage invitations after a completed pre-review. Only a signed-in, verified account whose email matches the invitation can read or claim it. |
+| `invitations/{invitationId}` | Random, one-time password-setup capability with recipient, linked application group, bounded IDs of unclaimed sibling choices, expiry and delivery/claim state. A resend references its revoked predecessor in `resendOf`. | Staff create and manage invitations after a completed pre-review. Only a signed-in, verified account whose email matches the invitation can read or claim it. |
 | `users/{uid}` | Verified account identity, portal-access marker, editable profile summary, private Drive picture reference, social-profile URLs and theme preference. | New participant profiles and legacy profiles gain portal access only in a valid invitation claim. The owner may then update only summary, picture, approved social links, theme and update timestamp. Staff can read profiles. |
 | `programs/{programId}` | Programme costs, cohort/intake label, payment instructions, application availability, proof/retake policy, exactly five weighted pre-review criteria and a 0–100 soft-review threshold. | Verified accounts may read; staff create and update. Programmes start closed. |
-| `applications/{applicationId}` | One applicant's case for one programme, with a stable group ID and related case IDs when the website submission included a second choice. Includes screening scores, the assigned grade-band assessment, funding referral status and workflow stage. | Staff create and manage. A verified account can read a matching email record and claim it once by attaching its UID. A verified participant can read an unclaimed sibling case in the same submission group, but cannot claim or alter it except to close it after accepting another linked offer. |
+| `applications/{applicationId}` | One applicant's case for one programme, with a stable group ID and related case IDs when the website submission included a second choice. Includes screening scores, the assigned grade-band assessment, funding referral status, workflow stage, recorded programme outcomes, and registration-only access flags. `registrationPathway` tracks the foundation/gateway programme, main specialization and foundations-in-specialization decision; each is pending, confirmed or explicitly not required, with staff identity and timestamp. | Staff create and manage. A verified account claims the invited case and its verified, unclaimed sibling choices atomically; later linked choices remain readable only within the same applicant group. e-Skolo and Rewards Center flags can be enabled only for an enrolled case with an accepted offer and a complete pathway. |
 | `applications/{applicationId}/participant/{section}` | Participant declarations: `affordability`, `assessment` and `offer`. | Applicant owns their submission fields; staff manage assessment and offer terms. |
 | `applications/{applicationId}/assessmentReview/{reviewId}` | Private assessment grade draft and staff finalization metadata. | Administrators only. A draft is not copied to the participant assessment record until staff finalize and release the result. |
 | `applications/{applicationId}/stageReviews/{reviewId}` | Append-only, stage-specific compliance checks, 0–5 ratings, written evaluation, internal rationale, applicant feedback, reviewer identity and decision. Affordability reviews also snapshot the combined funding award. | Administrators only. The current-stage form preloads the latest review and allows a revised version while the application remains at that stage; saved review documents cannot be edited or deleted. Historical-stage views are read-only. |
@@ -21,10 +21,10 @@ uses the modular Firebase Web SDK.
 | `assessmentSessions/{referenceHash}/events/{eventId}` | Minimal advisory events such as candidate assessment-tab visibility changes. | Server writes only; authorized staff view the report through the assessment API. |
 | `assessmentSessions/{referenceHash}/proctoringData/{eventId}` | Timestamped detector signals and an admin-only text summary. No expiry policy is configured for this metadata. | Server writes only; only authorized staff can view the report through the assessment API. Screenshots and continuous camera, microphone and screen media are not stored or sent to Gemini. |
 | `assessmentRateLimits/{key}` | Hashed network address, request count and rate-limit window for assessment access. | Server-only. |
-| `applications/{applicationId}/timeline/{eventId}` | Append-only activity trail with actor, action, summary and timestamp. | Applicant and staff can read. Applicants may append only fixed summaries for their own affordability, assessment-booking, retake and payment submissions; staff and trusted APIs append other events. Clients cannot edit or delete events. |
+| `applications/{applicationId}/timeline/{eventId}` | Append-only activity trail with actor, action, summary and timestamp. | Applicant and staff can read. Applicants may append only fixed summaries for their own affordability, assessment-booking, retake and payment submissions; staff and trusted APIs append other events, including pathway confirmations and registration feature access changes. Clients cannot edit or delete events. |
 | `applications/{applicationId}/adminNotes/{noteId}` | Private reviewer notes, including an unsuccessful decision rationale. | Staff-only read and append; applicants cannot read or modify notes. |
 | `payments/{paymentId}` | Payment amount, reference, optional private proof path and verification status. | Applicant submits; staff verify or reject. Only verified records reduce the balance. |
-| `financialAidRequests/{requestId}` | Applicant aid request and staff decision. | Applicant submits and reads; staff reviews and updates status. |
+| `financialAidRequests/{requestId}` | Applicant aid request and staff decision. | Applicant submits and reads; staff records provisional support at affordability or finalizes the request together with the selected offer. |
 | `supportTickets/{ticketId}` | Shared support request from Lisakhanya on the website or the admissions portal, owner, category, page context, admin claim, status, last-reply role/time and optional resolution rating. | Applicants read their own portal tickets; staff read the shared queue. Ticket mutations go through the website support API. |
 | `supportTickets/{ticketId}/replies/{replyId}` | Append-only conversation messages with an `authorRole` (`applicant` or `admin`) shared by website follow-up links and portal tickets. | Ticket owner and staff read replies; the support API appends replies and sends email notifications. |
 
@@ -47,29 +47,43 @@ available only through guarded, stage-specific actions, not a free-form stage
 selector. Each action records its audit event. Screening advances after the
 administrator saves the five-criterion review and grade-band assignment and
 Zoho accepts the one-time setup email; the email claim then links the account
-and application atomically.
+and all verified, unclaimed programme choices atomically.
 An invitation may record either a continuation approval or a waitlist decision.
 Both allow the applicant to complete required steps; the waitlist email clearly
 states that completing the steps does not guarantee a place. A later invitation
 can link a second programme case to the same verified account.
 
-Website submissions with two programme choices are synchronized as two
-independently reviewed cases. The website serializes selected programme names
-with commas, and the sync parser matches those names against the programme
-catalogue before creating cases. Both cases share a stable `applicationGroupId`
-and a bounded `relatedApplicationIds` list; screening, affordability, offer and
-decision records remain programme-specific. The grade-band assignment and
-initial entrance-assessment booking/result are shared across the linked cases,
-so the learner sits the same grade-based assessment once. Each choice still
-requires its own affordability and admission-stage approvals. A participant
-can see a linked but not-yet-invited choice as a read-only summary; its
-application steps open after that case's continuation invitation is claimed.
+Website submissions with two programme choices are stored as two application
+documents so each eventual offer can retain its own programme, eligibility
+calculation and fees. The website serializes selected programme names with
+commas, and the sync parser matches those names against the programme
+catalogue. Both documents share a stable `applicationGroupId` and a bounded,
+reciprocal `relatedApplicationIds` list. Before Offer of Study they are grouped
+as one case in applicant views and the admin queue: the continuation invitation,
+affordability decision, assessment booking/result and application-review
+decision advance together. The shared assessment is taken once. When the case
+reaches Offer of Study, the group is deliberately split into one offer per
+programme choice, with separate eligibility calculations and fee schedules.
+Accepting one offer closes the other choice. Offers already issued remain
+independent records and are not regrouped.
 Accepting one presented offer is an atomic, version-checked API operation: it
 records the response, declines any already-presented sibling offer (including
 an offer on an unclaimed sibling case), adds timeline events, and marks active
 sibling cases `forfeited` / `Accepted another offer`, including a sibling that
 has not yet been claimed by the applicant account. Declining an offer updates
 only that case so the sibling remains active.
+
+The Registration queue is limited to accepted offers that have entered the
+`enrolled` stage. Before either registration-only learner tab can be unlocked,
+staff must record the foundation/gateway programme, main specialization, and
+foundations-in-specialization decision for that application. A component may
+be marked `not-required` only with a reason; this decision is stored with the
+reviewing staff UID and timestamp. Firestore rules reject an access unlock
+unless the case remains enrolled, its offer is accepted, and all three pathway
+components are confirmed or explicitly not required. The current portal records
+readiness and unlocks navigation, but does not yet provision an e-Skolo identity,
+send an LMS credential email, or perform an SSO handoff; those actions require
+the LMS-side provisioning endpoint and identity callback.
 
 The five-criterion
 score is calculated using each criterion's configured weight and is compared
@@ -108,11 +122,19 @@ amount, award type and (for monthly support) support period. Awards may be a
 one-off tuition grant, monthly tuition support or a registration discount /
 waiver. Tuition and registration caps are enforced independently. These are
 provisional awards: they affect no balance until a passing assessment permits
-a formal offer. Offer creation re-reads the current application, programme
-pricing, assessment result, latest stage review and aid awards in one
-Firestore transaction. The offer snapshots gross and net fees, support
-breakdown, total payable and a month-by-month schedule showing tuition due,
-monthly support and the learner's amount due.
+a formal offer. At offer stage, staff must resolve each aid request for that
+programme choice. Offer creation re-reads the current application, programme
+pricing, assessment result, latest stage review and choice-specific aid awards
+in one Firestore transaction; it finalizes those aid decisions with the offer.
+The offer snapshots gross and net fees, support breakdown, total payable and a
+month-by-month schedule showing tuition due, monthly support and the learner's
+amount due. Aid requests for another programme choice are never applied to
+this offer.
+
+A rejected programme choice retains its offer-stage position in the applicant
+journey, along with its recorded feedback. The rejection notice is choice-
+specific, and its `pending`, `sending`, `sent` or `failed` status is recorded
+on the application so staff can retry delivery without creating an offer.
 
 Assessment records distinguish `requested`, `scheduled`, `completed` and
 `retake-available`. A shared session is owned by one linked application; the

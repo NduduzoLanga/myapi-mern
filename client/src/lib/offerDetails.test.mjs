@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   buildOfferEligibilitySummary,
+  getOfferPreparationGaps,
   parseSchoolRecords,
   summarizeAppliedAid,
 } from "./offerDetails.mjs";
@@ -89,6 +90,30 @@ test("calculates programme eligibility and the composite only with three section
     { title: "Logic", percentage: 80 },
   ], {}).compositeScore, null);
   assert.equal(buildOfferEligibilitySummary({}, [{ percentage: 70 }], {}).assessmentScore, null);
+});
+
+test("reports the actual missing offer checks without masking completed school and assessment records", () => {
+  const sourceFields = {
+    "Learning Records": "English FAL: 68 | Mathematics: 61 | Siswati HL: 78 | Physical Sciences: 54 | Life Sciences: 69 | Geography: 76 | Life Orientation: 74",
+  };
+  const schoolSubjects = parseSchoolRecords(sourceFields);
+  const eligibility = buildOfferEligibilitySummary(sourceFields, [
+    { title: "Mathematics & Patterns", percentage: 54 },
+    { title: "Language & Comprehension", percentage: 64 },
+    { title: "Cognition & Problem-Solving", percentage: 80 },
+  ], { requiredGrade: 10 }, schoolSubjects.selectedMajorSubjects);
+  const gaps = getOfferPreparationGaps({
+    reviewApproved: true,
+    assessmentPassed: true,
+    programAvailable: true,
+    eligibility,
+    schoolSubjects,
+    aidDecisionErrors: ["Choose approve or decline for aid request aid-1."],
+  });
+
+  assert.ok(gaps.includes("three declared major subjects (0/3 selected)"));
+  assert.ok(gaps.some((gap) => gap.startsWith("financial aid:")));
+  assert.equal(gaps.some((gap) => /English result|Mathematics|assessment sections/.test(gap)), false);
 });
 
 test("summarizes only financial aid amounts actually applied to the offer", () => {

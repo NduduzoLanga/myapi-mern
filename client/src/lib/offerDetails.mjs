@@ -104,6 +104,50 @@ export function buildOfferEligibilitySummary(sourceFields, sectionAggregates, re
   };
 }
 
+export function getOfferPreparationGaps({
+  reviewApproved,
+  assessmentPassed,
+  programAvailable,
+  eligibility,
+  schoolSubjects,
+  aidDecisionErrors = [],
+}) {
+  const gaps = [];
+  if (!reviewApproved) gaps.push("approved application review");
+  if (!assessmentPassed) gaps.push("finalized passing entrance assessment");
+  if (!programAvailable) gaps.push("configured programme pricing");
+  if (!eligibility.requirementAvailable) {
+    gaps.push("published programme grade requirement or applicant grade");
+  } else if (!eligibility.requirementMet) {
+    gaps.push("programme grade eligibility");
+  }
+  if (!schoolSubjects.hasEnglish) gaps.push("English result");
+  if (!schoolSubjects.hasMathematics) gaps.push("Mathematics / Maths Literacy result");
+  if (schoolSubjects.selectedMajorSubjects.length !== 3) {
+    gaps.push(schoolSubjects.majorCandidates.length < 3
+      ? `three additional declared subjects (${schoolSubjects.majorCandidates.length} available)`
+      : `three declared major subjects (${schoolSubjects.selectedMajorSubjects.length}/3 selected)`);
+  }
+  if (eligibility.schoolScore == null
+    && schoolSubjects.hasEnglish
+    && schoolSubjects.hasMathematics
+    && schoolSubjects.selectedMajorSubjects.length === 3) {
+    gaps.push("five selected school results");
+  }
+  if (eligibility.assessmentSections.length !== 3) {
+    gaps.push(`three scored entrance-assessment sections (${eligibility.assessmentSections.length}/3 available)`);
+  }
+  if (eligibility.compositeScore == null
+    && schoolSubjects.selectedMajorSubjects.length === 3
+    && eligibility.assessmentSections.length === 3
+    && eligibility.schoolScore != null
+    && eligibility.assessmentScore != null) {
+    gaps.push("composite score");
+  }
+  gaps.push(...aidDecisionErrors.map((error) => `financial aid: ${error}`));
+  return gaps;
+}
+
 export function summarizeAppliedAid(financials = {}) {
   const summary = [];
   const awards = [

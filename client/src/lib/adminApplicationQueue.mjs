@@ -146,6 +146,80 @@ export function filterApplicationQueue(applications, programs, programFilter, st
   });
 }
 
+export function bundleApplicationCases(visibleApplications, allApplications = visibleApplications, preferredId = "") {
+  const result = [];
+  const processedGroups = new Set();
+  const groupKey = (application) => `${application.applicationGroupId}\u0000${String(application.applicantEmail || "").trim().toLowerCase()}`;
+  const isLinkedChoice = (left, right) => left.id !== right.id
+    && left.applicationGroupId
+    && left.applicationGroupId === right.applicationGroupId
+    && String(left.applicantEmail || "").trim().toLowerCase() === String(right.applicantEmail || "").trim().toLowerCase()
+    && Array.isArray(left.relatedApplicationIds)
+    && left.relatedApplicationIds.includes(right.id)
+    && Array.isArray(right.relatedApplicationIds)
+    && right.relatedApplicationIds.includes(left.id);
+
+  visibleApplications.forEach((application) => {
+    if (application.workflowStage === "offer" || !application.applicationGroupId) {
+      result.push(application);
+      return;
+    }
+
+    const key = groupKey(application);
+    if (processedGroups.has(key)) return;
+    processedGroups.add(key);
+
+    const groupChoices = allApplications.filter((candidate) => (
+      candidate.workflowStage !== "offer"
+      && (candidate.id === application.id || isLinkedChoice(application, candidate))
+    ));
+    if (groupChoices.length < 2) {
+      result.push(application);
+      return;
+    }
+
+    const preferenceSource = groupChoices.find((choice) => Array.isArray(choice.programChoices) && choice.programChoices.length)
+      || application;
+    const declaredChoices = (Array.isArray(preferenceSource.programChoices) ? preferenceSource.programChoices : [])
+      .map((name) => normalizeCatalogueValue(name))
+      .filter(Boolean);
+    const relatedIds = Array.isArray(preferenceSource.relatedApplicationIds)
+      ? preferenceSource.relatedApplicationIds
+      : [];
+    const orderedChoices = [...groupChoices].sort((left, right) => {
+      const leftNameOrder = declaredChoices.indexOf(normalizeCatalogueValue(left.programName));
+      const rightNameOrder = declaredChoices.indexOf(normalizeCatalogueValue(right.programName));
+      const leftRank = leftNameOrder >= 0 ? leftNameOrder : relatedIds.indexOf(left.id);
+      const rightRank = rightNameOrder >= 0 ? rightNameOrder : relatedIds.indexOf(right.id);
+      if (leftRank >= 0 && rightRank >= 0 && leftRank !== rightRank) return leftRank - rightRank;
+      if (leftRank >= 0 && rightRank < 0) return -1;
+      if (rightRank >= 0 && leftRank < 0) return 1;
+      return String(left.id).localeCompare(String(right.id));
+    });
+    const visibleIds = new Set(visibleApplications.map((choice) => choice.id));
+    const visibleGroupChoices = orderedChoices.filter((choice) => visibleIds.has(choice.id));
+    const preferredRepresentative = visibleGroupChoices.find((choice) => choice.id === preferredId);
+    const stageRank = (stage) => ACTIVE_STAGES.indexOf(stage || "screening");
+    const representative = preferredRepresentative || visibleGroupChoices.reduce((furthest, choice) => (
+      stageRank(choice.workflowStage) > stageRank(furthest.workflowStage) ? choice : furthest
+    ), visibleGroupChoices[0]) || application;
+    result.push({
+      ...representative,
+      bundleApplicationIds: orderedChoices.map((choice) => choice.id),
+      bundleProgrammeNames: orderedChoices.map((choice) => choice.programName).filter(Boolean),
+      bundleProgrammeChoices: orderedChoices.map((choice, index) => ({
+        applicationId: choice.id,
+        programName: choice.programName || "Programme to be matched",
+        preferenceOrder: index + 1,
+        workflowStage: choice.workflowStage || "screening",
+        screeningScore: choice.screeningScore ?? 0,
+      })),
+    });
+  });
+
+  return result;
+}
+
 function nameField(sourceFields, fieldNames) {
   const normalizedNames = new Set(fieldNames);
   const entry = Object.entries(sourceFields || {}).find(([key]) => (

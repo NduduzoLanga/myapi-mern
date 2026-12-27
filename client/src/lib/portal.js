@@ -1,5 +1,6 @@
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 import { db } from "../firebase";
+import { getUpfrontPaymentOptions } from "./financialCalculations.mjs";
 
 export const APPLICATION_STAGES = [
   "screening",
@@ -134,6 +135,7 @@ export const downloadStatement = ({ application, payments, totalCost, offer }) =
   const oneTimeTuitionSupport = Number(offer?.oneTimeTuitionSupportAmount) || 0;
   const monthlyTuitionSupport = Number(offer?.monthlySupportAmount) || 0;
   const registrationWaiver = Number(offer?.registrationWaiverAmount) || 0;
+  const upfrontPayments = getUpfrontPaymentOptions(offer);
   const rows = [
     ["Azania Paragon Institute — Fee Statement"],
     ["Applicant", application.applicantName || ""],
@@ -167,6 +169,9 @@ export const downloadStatement = ({ application, payments, totalCost, offer }) =
       ? [["Registration discount / waiver", "", "", "", (-registrationWaiver).toFixed(2)]]
       : []),
     ["Registration fee", "", "", "", registrationFee.toFixed(2)],
+    ["Registration due upfront", "", "", "", upfrontPayments.registrationDue.toFixed(2)],
+    ["First tuition instalment", "", "", "", upfrontPayments.firstTuitionDue.toFixed(2)],
+    ["Combined registration + first tuition option", "", "", "", upfrontPayments.combinedDue.toFixed(2)],
     ["Total payable", "", "", "", Number(totalCost || 0).toFixed(2)],
     ...(Array.isArray(offer?.paymentSchedule) && offer.paymentSchedule.length
       ? [

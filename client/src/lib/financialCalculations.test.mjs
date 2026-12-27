@@ -5,6 +5,8 @@ import {
   getApprovedSupportAmount,
   getApplicationOutstandingBalance,
   getOfferTotalPayable,
+  getUpfrontPaymentOptions,
+  prepareOfferAidDecisions,
 } from "./financialCalculations.mjs";
 
 test("caps approved support at each request and at programme tuition", () => {
@@ -67,6 +69,53 @@ test("applies monthly tuition support to the scheduled payments and keeps regist
   assert.equal(result.totalPayable, 10450);
   assert.deepEqual(result.paymentSchedule.slice(0, 3).map((item) => item.amount), [1400, 1400, 1400]);
   assert.equal(result.paymentSchedule.reduce((sum, item) => sum + item.amount, 0), result.netTuition);
+});
+
+test("requires an explicit offer-stage decision and prepares the approved aid snapshot", () => {
+  const request = { id: "aid-1", status: "pending", requestedAmount: 500 };
+  const undecided = prepareOfferAidDecisions([request], {}, {
+    programCost: 1000,
+    registrationFee: 100,
+    monthlyInstallment: 250,
+  });
+  assert.match(undecided.errors[0], /Choose approve or decline/);
+
+  const decided = prepareOfferAidDecisions([request], {
+    "aid-1": { decision: "approve", amount: "250", type: "tuition-once-off", months: "1" },
+  }, {
+    programCost: 1000,
+    registrationFee: 100,
+    monthlyInstallment: 250,
+  });
+  assert.deepEqual(decided.errors, []);
+  assert.equal(decided.requests[0].status, "partially-approved");
+  assert.equal(decided.requests[0].approvedAmount, 250);
+
+  const declined = prepareOfferAidDecisions([request], {
+    "aid-1": { decision: "decline", amount: "0", type: "tuition-once-off", months: "1" },
+  }, { programCost: 1000, registrationFee: 100, monthlyInstallment: 250 });
+  assert.equal(declined.requests[0].status, "declined");
+  assert.equal(declined.requests[0].approvedAmount, 0);
+});
+
+test("rejects offer aid decisions that exceed catalogue caps or have invalid monthly terms", () => {
+  const result = prepareOfferAidDecisions([
+    { id: "aid-1", status: "pending", requestedAmount: 800 },
+    { id: "aid-2", status: "pending", requestedAmount: 500 },
+    { id: "aid-3", status: "pending", requestedAmount: 200 },
+  ], {
+    "aid-1": { decision: "approve", amount: "800", type: "tuition-once-off" },
+    "aid-2": { decision: "approve", amount: "500", type: "monthly-tuition-support", months: "0" },
+    "aid-3": { decision: "approve", amount: "200", type: "registration-waiver" },
+  }, {
+    programCost: 1000,
+    registrationFee: 100,
+    monthlyInstallment: 500,
+  });
+
+  assert.ok(result.errors.some((error) => /1 to 36 months/.test(error)));
+  assert.ok(result.errors.some((error) => /Combined tuition support/.test(error)));
+  assert.ok(result.errors.some((error) => /Combined registration support/.test(error)));
 });
 
 test("caps tuition and registration support independently", () => {
@@ -136,6 +185,28 @@ test("keeps legacy offers payable while honoring a stored partial award", () => 
     approvedSupportAmount: 3000,
     netTuition: 7000,
   }), 7250);
+});
+
+test("combines registration with the first aid-adjusted tuition instalment or exposes registration alone", () => {
+  assert.deepEqual(getUpfrontPaymentOptions({
+    registrationFee: 450,
+    paymentSchedule: [
+      { month: 1, grossAmount: 2000, supportAmount: 300, amount: 1700 },
+      { month: 2, grossAmount: 2000, supportAmount: 0, amount: 2000 },
+    ],
+  }), {
+    registrationDue: 450,
+    firstTuitionDue: 1700,
+    combinedDue: 2150,
+  });
+  assert.deepEqual(getUpfrontPaymentOptions({
+    registrationFee: 250,
+    monthlyInstallment: 1200,
+  }), {
+    registrationDue: 250,
+    firstTuitionDue: 1200,
+    combinedDue: 1450,
+  });
 });
 
 test("calculates an application's balance from only its own verified payments", () => {

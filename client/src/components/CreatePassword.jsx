@@ -79,11 +79,37 @@ export default function CreatePassword() {
           updatedAt: serverTimestamp(),
         });
       }
-      batch.update(doc(db, "applications", invitation.applicationId), {
-        applicantUid: currentUser.uid,
-        invitationStatus: "claimed",
-        claimedAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+      if (invitation.applicationIdsToClaim !== undefined
+        && !Array.isArray(invitation.applicationIdsToClaim)) {
+        throw new Error("The linked application group is invalid. Contact admissions before continuing.");
+      }
+      const applicationIdsToClaim = Array.isArray(invitation.applicationIdsToClaim)
+        ? invitation.applicationIdsToClaim
+        : [invitation.applicationId];
+      if (applicationIdsToClaim.length < 1
+        || applicationIdsToClaim.length > 2
+        || new Set(applicationIdsToClaim).size !== applicationIdsToClaim.length
+        || !applicationIdsToClaim.includes(invitation.applicationId)
+        || applicationIdsToClaim.some((id) => (
+          typeof id !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(id)
+        ))) {
+        throw new Error("The linked application group is invalid. Contact admissions before continuing.");
+      }
+      applicationIdsToClaim.forEach((applicationId) => {
+        if (applicationId === invitation.applicationId) {
+          batch.update(doc(db, "applications", applicationId), {
+            applicantUid: currentUser.uid,
+            invitationStatus: "claimed",
+            claimedAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          batch.update(doc(db, "applications", applicationId), {
+            applicantUid: currentUser.uid,
+            claimedAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
       });
       await batch.commit();
       window.location.replace("/");
