@@ -277,6 +277,9 @@ a { color: inherit; }
 .programme-choice-detail { display: grid; gap: 4px; padding: 11px 12px; border-left: 3px solid var(--gold); border-radius: 8px; background: var(--surface); }
 .programme-choice-detail strong { font-size: 11px; }
 .programme-choice-detail span { color: var(--muted); font-size: 9px; }
+.primary-choice-panel { display: grid; gap: 11px; padding: 14px; border: 1px solid color-mix(in srgb, var(--gold) 42%, var(--line)); border-radius: 12px; background: var(--surface); }
+.primary-choice-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.primary-choice-actions > span { color: var(--muted); font-size: 10px; line-height: 1.5; }
 .programme-outcome-card { overflow: hidden; padding: 0; }
 .programme-outcome-toggle { display: grid; width: 100%; grid-template-columns: 46px minmax(0, 1fr) auto 18px; gap: 13px; align-items: center; padding: 16px 19px; border: 0; background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; }
 .programme-outcome-symbol { display: grid; width: 44px; height: 44px; place-items: center; border-radius: 14px; background: var(--surface-soft); color: var(--green); }
@@ -899,6 +902,8 @@ td small { margin-top: 4px; color: var(--muted); font-size: 9px; }
   .programme-choice-notice { padding: 14px; }
   .programme-choice-chips { display: grid; grid-template-columns: 1fr; }
   .programme-choice-chips button { width: 100%; justify-content: flex-start; }
+  .primary-choice-actions { align-items: stretch; flex-direction: column; }
+  .primary-choice-actions .button { width: 100%; justify-content: center; }
   .programme-outcome-toggle { grid-template-columns: 42px minmax(0, 1fr) 18px; gap: 10px; padding: 14px; }
   .programme-outcome-toggle .status-pill { grid-column: 2; justify-self: start; }
   .programme-outcome-chevron { grid-column: 3; grid-row: 1 / span 2; }

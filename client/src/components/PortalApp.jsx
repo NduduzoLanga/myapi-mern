@@ -98,6 +98,7 @@ import {
   isUnassignedApplication,
   sortApplicationQueue,
 } from "../lib/adminApplicationQueue.mjs";
+import { getPrimaryChoiceApplicationId } from "../lib/primaryChoice.js";
 import { resolveAssessmentReviewApplicationId } from "../lib/assessmentReviewReference.mjs";
 import { getProgramDurationMonths } from "../lib/programDuration";
 import {
@@ -1681,6 +1682,7 @@ function ApplicantDashboard({ user, profile, applications, programs, program, ap
   const openTickets = tickets.filter(isTicketOpen).length;
   const activeAid = aidRequests.find((request) => request.applicationId === application.id && request.status === "pending");
   const isClosed = ["unsuccessful", "forfeited"].includes(application.workflowStage);
+  const hasLinkedProgrammeChoices = getLinkedProgrammeChoices(application, applications).length > 0;
   const progress = isClosed ? 100 : stageProgress(stage);
   const dueDate = offerAccepted ? getNextDueDate(program?.monthlyDueDay) : null;
   const durationMonths = getProgramDurationMonths(program);
@@ -1718,6 +1720,15 @@ function ApplicantDashboard({ user, profile, applications, programs, program, ap
           description: `Your request for ${formatDate(assessment.date)} at ${assessment.time || "your preferred time"} has been received. Admissions will confirm the appointment and send the secure access details.`,
           button: "View booking request",
         }
+        : stage === "assessment"
+          && assessment?.status === "submitted"
+          && assessment?.resultPublished !== true
+          && hasLinkedProgrammeChoices
+          ? {
+            title: "Choose your primary programme",
+            description: "Select which of your programme choices is primary before admissions finalizes your assessment result.",
+            button: "Choose primary programme",
+          }
         : stage === "assessment" && assessment?.status === "submitted"
           ? {
             title: "Assessment submitted · awaiting feedback",
@@ -1913,6 +1924,8 @@ function ApplicationsPage({ applications, programs, user, runAction, preferredAp
           key={application.applicationGroupId}
           application={application}
           choices={choices}
+          user={user}
+          runAction={runAction}
           onSelectChoice={focusChoice}
         />
       ))}
@@ -1981,8 +1994,26 @@ function LinkedApplicationSummary({ application, programs }) {
   );
 }
 
-function ProgrammeChoicesNotice({ application, choices, onSelectChoice }) {
+function ProgrammeChoicesNotice({ application, choices, user, runAction, onSelectChoice }) {
   const [activeChoice, setActiveChoice] = useState("");
+  const [primaryChoiceSelection, setPrimaryChoiceSelection] = useState({ applicationId: "", id: "" });
+  const [savingPrimaryChoice, setSavingPrimaryChoice] = useState(false);
+  const assessment = useLiveDoc("applications", application?.id, "participant", "assessment");
+  const choiceOwnerApplicationId = getPrimaryChoiceApplicationId(
+    application,
+    choices,
+    assessment?.sharedAssessmentApplicationId || "",
+    application?.id || "",
+  );
+  const savedPrimaryChoice = useLiveDoc(
+    "applications",
+    choiceOwnerApplicationId,
+    "participant",
+    "primaryChoice",
+  );
+  const primaryChoiceDraft = primaryChoiceSelection.applicationId === choiceOwnerApplicationId
+    ? primaryChoiceSelection.id
+    : savedPrimaryChoice?.primaryApplicationId || "";
   if (!application?.applicationGroupId || !choices?.length) return null;
   const groupedChoices = [application, ...choices];
   const namesFromSource = application.programChoices
@@ -1992,6 +2023,34 @@ function ProgrammeChoicesNotice({ application, choices, onSelectChoice }) {
     : groupedChoices;
   const programmeNames = orderedChoices.map((choice) => choice.programName).filter(Boolean);
   if (programmeNames.length < 2) return null;
+  const primaryChoiceAvailable = assessment?.status === "submitted"
+    && assessment.resultPublished !== true
+    && orderedChoices.length > 1;
+  const selectedPrimaryChoice = orderedChoices.find((choice) => choice.id === primaryChoiceDraft);
+  const primaryChoiceAlreadySaved = savedPrimaryChoice?.primaryApplicationId === primaryChoiceDraft
+    && savedPrimaryChoice?.primaryProgramId === selectedPrimaryChoice?.programId
+    && savedPrimaryChoice?.primaryProgramName === selectedPrimaryChoice?.programName;
+  const savePrimaryChoice = () => {
+    if (!selectedPrimaryChoice) return;
+    setSavingPrimaryChoice(true);
+    void runAction(async () => {
+      if (!user?.uid) throw new Error("Sign in again before saving your primary programme choice.");
+      await setDoc(doc(db, "applications", choiceOwnerApplicationId, "participant", "primaryChoice"), {
+        primaryApplicationId: selectedPrimaryChoice.id,
+        primaryProgramId: selectedPrimaryChoice.programId,
+        primaryProgramName: selectedPrimaryChoice.programName,
+        updatedAt: serverTimestamp(),
+      });
+      await addTimelineEvent({
+        applicationId: choiceOwnerApplicationId,
+        actorUid: user.uid,
+        actorName: (user.displayName || user.email || "Applicant").slice(0, 120),
+        action: "primary-program-selected",
+        summary: `Primary programme preference recorded: ${selectedPrimaryChoice.programName}`,
+      });
+    }, "Primary programme choice saved. Admissions can now finalize your assessment result.")
+      .finally(() => setSavingPrimaryChoice(false));
+  };
   return (
     <div className="programme-choice-notice">
       <div className="programme-choice-heading"><BookOpen size={17} /><div><span className="eyebrow">BUNDLED PROGRAMME CHOICES</span><strong>One application journey, two programme preferences</strong></div></div>
@@ -2014,6 +2073,55 @@ function ProgrammeChoicesNotice({ application, choices, onSelectChoice }) {
       </div>
       <p>These choices share screening, affordability and assessment. At the offer stage, each programme receives its own decision and fee breakdown.</p>
       {activeChoice && <div className="programme-choice-detail" role="status"><strong>{activeChoice}</strong><span>Its current standing and next steps are shown below.</span></div>}
+      {primaryChoiceAvailable && (
+        <section className="primary-choice-panel" aria-labelledby={`primary-choice-${application.applicationGroupId}`}>
+          <div className="programme-choice-heading">
+            <CheckCircle2 size={17} />
+            <div>
+              <span className="eyebrow">BEFORE YOUR RESULT IS FINALIZED</span>
+              <strong id={`primary-choice-${application.applicationGroupId}`}>Choose your primary programme</strong>
+            </div>
+          </div>
+          <p>Admissions needs this choice before it can finalize and disclose your assessment result. You may update it until then; it records your preference only and does not change your score or guarantee an offer.</p>
+          <div className="programme-choice-chips" role="group" aria-label="Choose your primary programme">
+            {orderedChoices.map((choice, index) => (
+              <button
+                type="button"
+                key={choice.id}
+                className={primaryChoiceDraft === choice.id ? "active" : ""}
+                aria-pressed={primaryChoiceDraft === choice.id}
+                onClick={() => setPrimaryChoiceSelection({
+                  applicationId: choiceOwnerApplicationId,
+                  id: choice.id,
+                })}
+              >
+                <span>{index + 1}</span><span className="preference-label">Make primary</span>{choice.programName}
+              </button>
+            ))}
+          </div>
+          <div className="primary-choice-actions">
+            <span role="status">
+              {primaryChoiceAlreadySaved
+                ? `Saved primary choice: ${savedPrimaryChoice.primaryProgramName}`
+                : savedPrimaryChoice?.primaryProgramName
+                  ? `Current primary choice: ${savedPrimaryChoice.primaryProgramName}. Save to update it.`
+                  : "No primary programme has been selected yet."}
+            </span>
+            <button
+              type="button"
+              className="button button-primary"
+              disabled={!selectedPrimaryChoice || primaryChoiceAlreadySaved || savingPrimaryChoice}
+              onClick={savePrimaryChoice}
+            >
+              {savingPrimaryChoice
+                ? "Saving choice…"
+                : savedPrimaryChoice?.primaryApplicationId
+                  ? "Update primary choice"
+                  : "Confirm primary choice"}
+            </button>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
