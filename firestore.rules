@@ -393,8 +393,8 @@ service cloud.firestore {
         && application.relatedApplicationIds.hasAll([applicationId, data.primaryApplicationId])
         && exists(selectedApplicationPath)
         && get(selectedApplicationPath).data.applicationGroupId == application.applicationGroupId
+        && get(selectedApplicationPath).data.applicantUid == request.auth.uid
         && get(selectedApplicationPath).data.applicantEmail == application.applicantEmail
-        && get(selectedApplicationPath).data.relatedApplicationIds.hasAll([applicationId])
         && get(selectedApplicationPath).data.programId == data.primaryProgramId
         && get(selectedApplicationPath).data.programName == data.primaryProgramName;
     }
