@@ -891,8 +891,10 @@ function PortalApp() {
   const runAction = async (action, successMessage, options = {}) => {
     setBusy(true);
     try {
-      await action();
-      if (successMessage) notify(successMessage);
+      const result = await action();
+      const message = typeof successMessage === "function" ? successMessage(result) : successMessage;
+      if (message) notify(message);
+      return result;
     } catch (error) {
       if (typeof options.onError === "function") options.onError(error);
       if (!options.silentError) notify(error.message || "The change could not be saved.", "error");
@@ -4137,7 +4139,9 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
       await refresh(false);
       if (result.emailWarning) setError(result.emailWarning);
     }, reviewStatus === "final"
-      ? "Assessment result finalized. Decision-email delivery status is shown in the report."
+      ? (result) => result?.alreadyFinalized
+        ? "This attempt was already finalized; no records were changed."
+        : "Assessment result finalized. Decision-email delivery status is shown in the report."
       : "Assessment mark saved privately for staff review.")
       .finally(() => setSaving(false));
   };
