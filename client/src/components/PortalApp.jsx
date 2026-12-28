@@ -98,6 +98,7 @@ import {
   isUnassignedApplication,
   sortApplicationQueue,
 } from "../lib/adminApplicationQueue.mjs";
+import { resolveAssessmentReviewApplicationId } from "../lib/assessmentReviewReference.mjs";
 import { getProgramDurationMonths } from "../lib/programDuration";
 import {
   calculateOfferFinancials,
@@ -3820,11 +3821,14 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
     || (activeReferencedApplications.length === 1 ? activeReferencedApplications[0] : null)
     || (referencedApplications.length === 1 ? referencedApplications[0] : null)
     || focusedApplication;
-  const resolvedApplicationId = selectedApplication?.id
-    || focusedApplication?.id
-    || application?.id
-    || navigationTarget?.applicationId
-    || "";
+  const resolvedApplicationId = resolveAssessmentReviewApplicationId({
+    selectedSessionId: selected?.id,
+    sessionDetail,
+    selectedApplication,
+    focusedApplication,
+    application,
+    navigationTarget,
+  });
   const sessionApplicationId = selected?.applicationId || resolvedApplicationId;
   const selectedProgram = programs.find((item) => item.id === application?.programId)
     || programs.find((item) => String(item.name || "").trim().toLowerCase() === String(application?.programName || "").trim().toLowerCase());
@@ -4033,6 +4037,10 @@ function AdminAssessmentsPage({ applications, programs, navigationTarget, focuse
   const approveAiProposal = async () => {
     if (!selected || !aiReviewNote.trim()) {
       setAiError("Add an internal review note before approving the AI scoring.");
+      return;
+    }
+    if (!resolvedApplicationId) {
+      setAiError("Refresh the assessment report and confirm its linked applicant before approving.");
       return;
     }
     setAiBusy(true);
